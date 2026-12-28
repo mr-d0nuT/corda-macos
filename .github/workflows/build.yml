@@ -121,6 +121,8 @@ jobs:
       - name: Probar el paso de Cuerda 2.2.0 a Corda
         shell: pwsh
         run: |
+          # La prueba anterior ha abierto Corda aquí. Quien tiene la 2.2.0 aún no tiene esta carpeta.
+          Remove-Item "$env:LOCALAPPDATA\Corda" -Recurse -Force -ErrorAction SilentlyContinue
           $old = Join-Path $env:RUNNER_TEMP "CuerdaSetup.exe"
           Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v2.2.0/CuerdaSetup.exe" -OutFile $old
           $app = "$env:LOCALAPPDATA\Programs\Cuerda"   # se instala encima, en la misma carpeta
