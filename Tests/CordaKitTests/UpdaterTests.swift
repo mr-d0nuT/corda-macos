@@ -1,14 +1,14 @@
 import CryptoKit
 import Foundation
 import XCTest
-@testable import CuerdaKit
+@testable import CordaKit
 
 final class UpdaterTests: XCTestCase {
     private let secret = Curve25519.Signing.PrivateKey()
     private var folder: URL!
 
     override func setUpWithError() throws {
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("CuerdaTests-" + UUID().uuidString, isDirectory: true)
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("CordaTests-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
@@ -24,13 +24,13 @@ final class UpdaterTests: XCTestCase {
     }
 
     func testLeeLaVersionPublicada() throws {
-        let files = ["CuerdaInstalador.pkg", "Cuerda.zip", "Cuerda.zip.firma"]
+        let files = ["CordaInstalador.pkg", "Corda.zip", "Corda.zip.firma"]
         let update = try XCTUnwrap(updater("1.0.0").update(from: release("v1.1.0", files)))
         XCTAssertEqual(update.version, "1.1.0")
         XCTAssertEqual(update.notes, "- Novedad")
-        XCTAssertEqual(update.package.lastPathComponent, "Cuerda.zip")
+        XCTAssertEqual(update.package.lastPathComponent, "Corda.zip")
         XCTAssertNil(try updater("1.1.0").update(from: release("v1.1.0", files)), "ya está al día")
-        XCTAssertNil(try updater("1.0.0").update(from: release("v1.1.0", ["CuerdaInstalador.pkg"])), "sin paquete firmado no se ofrece")
+        XCTAssertNil(try updater("1.0.0").update(from: release("v1.1.0", ["CordaInstalador.pkg"])), "sin paquete firmado no se ofrece")
     }
 
     func testCadaIdiomaConSusNovedades() {
@@ -92,7 +92,7 @@ final class UpdaterTests: XCTestCase {
     private var key: String { secret.rawRepresentation.base64EncodedString() }
 
     private func updater(_ current: String, _ app: URL? = nil) -> Updater {
-        Updater(key: secret.publicKey.rawRepresentation.base64EncodedString(), app: app ?? folder, identifier: "cuerda.pruebas", current: current)
+        Updater(key: secret.publicKey.rawRepresentation.base64EncodedString(), app: app ?? folder, identifier: "corda.pruebas", current: current)
     }
 
     private func release(_ tag: String, _ files: [String]) throws -> Data {
@@ -102,13 +102,13 @@ final class UpdaterTests: XCTestCase {
 
     /// Una app mínima con su sello.
     private func app(_ version: String, in place: String) throws -> URL {
-        let app = folder.appendingPathComponent(place).appendingPathComponent("Cuerda.app", isDirectory: true)
+        let app = folder.appendingPathComponent(place).appendingPathComponent("Corda.app", isDirectory: true)
         for part in ["Contents/MacOS", "Contents/Resources"] {
             try FileManager.default.createDirectory(at: app.appendingPathComponent(part), withIntermediateDirectories: true)
         }
-        let info: NSDictionary = ["CFBundleIdentifier": "cuerda.pruebas", "CFBundleExecutable": "Cuerda", "CFBundlePackageType": "APPL", "CFBundleShortVersionString": version]
+        let info: NSDictionary = ["CFBundleIdentifier": "corda.pruebas", "CFBundleExecutable": "Corda", "CFBundlePackageType": "APPL", "CFBundleShortVersionString": version]
         try info.write(to: app.appendingPathComponent("Contents/Info.plist"))
-        try FileManager.default.copyItem(atPath: "/usr/bin/true", toPath: app.appendingPathComponent("Contents/MacOS/Cuerda").path)
+        try FileManager.default.copyItem(atPath: "/usr/bin/true", toPath: app.appendingPathComponent("Contents/MacOS/Corda").path)
         try Data("dato".utf8).write(to: app.appendingPathComponent("Contents/Resources/dato.txt"))
         try run("/usr/bin/codesign", "--force", "--sign", "-", app.path)
         return app

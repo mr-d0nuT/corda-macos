@@ -20,7 +20,7 @@ final class Clothesline {
     var lasting: [Garment] { inOrder().filter { $0.pinned || $0.kept } }
 
     /// Con la cuerda llena, la suelta más antigua: la próxima en dejar sitio. Los archivos
-    /// guardados en Cuerda no se caen solos ni ocupan plaza.
+    /// guardados en Corda no se caen solos ni ocupan plaza.
     var nextToLeave: Garment? {
         let loose = self.loose.filter { !$0.kept }
         return loose.count >= Self.looseLimit ? loose.reversed().min { $0.arrival < $1.arrival } : nil

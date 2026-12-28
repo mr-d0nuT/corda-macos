@@ -132,7 +132,7 @@ final class LineController: NSObject, NSSearchFieldDelegate {
         garments.forEach(drop)
         line.takeDown(garments)
         let safe = garments.contains { garment in trashed.contains { $0.garment == garment } } ? t("  ·  Archivo en la papelera", "  ·  Fitxer a la paperera")
-            : garments.contains(where: \.kept) ? t("  ·  La copia sigue en la carpeta de Cuerda", "  ·  La còpia continua a la carpeta de Cuerda") : ""
+            : garments.contains(where: \.kept) ? t("  ·  La copia sigue en la carpeta de Corda", "  ·  La còpia continua a la carpeta de Corda") : ""
         view.scene.say((garments.count == 1 ? t("Descolgado", "Despenjat") : t("\(garments.count) prendas descolgadas", "\(garments.count) peces despenjades")) + safe + t("  ·  ⌘Z lo devuelve", "  ·  ⌘Z ho torna a penjar"))
     }
 

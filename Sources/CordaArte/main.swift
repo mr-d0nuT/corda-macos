@@ -1,12 +1,12 @@
-import CuerdaKit
+import CordaKit
 import Foundation
 
-// Uso: swift run CuerdaArte icono CARPETA.iconset
-//      swift run CuerdaArte imagenes CARPETA
-//      swift run CuerdaArte firmar Cuerda.zip   (con la clave privada en CLAVE_ACTUALIZACIONES)
+// Uso: swift run CordaArte icono CARPETA.iconset
+//      swift run CordaArte imagenes CARPETA
+//      swift run CordaArte firmar Corda.zip   (con la clave privada en CLAVE_ACTUALIZACIONES)
 let arguments = CommandLine.arguments
 guard arguments.count == 3 else {
-    print("Uso: CuerdaArte icono|imagenes CARPETA, o firmar ARCHIVO")
+    print("Uso: CordaArte icono|imagenes CARPETA, o firmar ARCHIVO")
     exit(2)
 }
 let target = URL(fileURLWithPath: arguments[2])

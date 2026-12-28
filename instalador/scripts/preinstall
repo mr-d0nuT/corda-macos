@@ -1,4 +1,5 @@
 #!/bin/bash
 # Cierra la versión abierta para poder sustituirla.
-/usr/bin/pkill -x Cuerda || true
+/usr/bin/pkill -x Corda || true
+/usr/bin/pkill -x Cuerda || true   # como se llamaba hasta la 1.1.0
 exit 0

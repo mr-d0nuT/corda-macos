@@ -1,28 +1,28 @@
-# Cuerda para Mac
+# Corda para Mac
 
 **Tu portapapeles, tendido al sol.**
 
-Cuerda tiende bajo la barra de menús las capturas que haces y los textos, enlaces, imágenes y archivos que copias. Acerca el puntero arriba y la cuerda baja; apártalo y se recoge. Para macOS 13 o posterior, con Apple Silicon o Intel, en catalán y en castellano, y sin cuentas.
+Corda tiende bajo la barra de menús las capturas que haces y los textos, enlaces, imágenes y archivos que copias. Acerca el puntero arriba y la cuerda baja; apártalo y se recoge. Para macOS 13 o posterior, con Apple Silicon o Intel, en catalán y en castellano, y sin cuentas.
 
 ![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
 
-También hay [Cuerda para Windows](https://github.com/mr-d0nuT/cuerda-windows).
+Hasta la 1.1.0 se llamaba Cuerda. También hay [Corda para Windows](https://github.com/mr-d0nuT/corda-windows).
 
 ## Instalar
 
-1. Descarga `CuerdaInstalador.pkg` desde [Releases](../../releases/latest) y ábrelo. macOS lo bloqueará, porque la app no está firmada con una cuenta de desarrollador de Apple.
+1. Descarga `CordaInstalador.pkg` desde [Releases](../../releases/latest) y ábrelo. macOS lo bloqueará, porque la app no está firmada con una cuenta de desarrollador de Apple.
 2. Entra en **Ajustes del Sistema › Privacidad y seguridad**, baja hasta **Seguridad** y pulsa **Abrir igualmente**.
-3. Sigue los pasos. Cuerda queda en Aplicaciones y se abre sola.
+3. Sigue los pasos. Corda queda en Aplicaciones y se abre sola.
 
-La primera vez te pregunta si quieres que arranque al iniciar sesión. Puedes cambiarlo cuando quieras en su menú, la camiseta de la barra de menús.
+La primera vez te pregunta si quieres que arranque al iniciar sesión. Puedes cambiarlo cuando quieras en su menú, la camiseta de la barra de menús. Ahí están todas las opciones. Para mover el icono, arrástralo con `⌘`.
 
-macOS puede pedirte permiso para que Cuerda vea la carpeta donde guardas las capturas, que suele ser el Escritorio, y para leer lo que copias. Sin el primero solo cuelga lo que copies; sin el segundo, solo las capturas guardadas.
+macOS puede pedirte permiso para que Corda vea la carpeta donde guardas las capturas, que suele ser el Escritorio, y para leer lo que copias. Sin el primero solo cuelga lo que copies; sin el segundo, solo las capturas guardadas.
 
-Cuerda busca versiones nuevas una vez al día. Cuando hay una, te enseña las novedades y, si pulsas **Actualizar**, la descarga, comprueba su firma, se sustituye y se vuelve a abrir con todo lo que tenías colgado. Después, macOS puede volver a pedirte los permisos. En su menú puedes buscar cuando quieras o desactivar el aviso. **Desde la 1.0.0 hay que pasar a mano**, abriendo el instalador nuevo encima: esa versión aún no sabe actualizarse.
+Corda busca versiones nuevas una vez al día. Cuando hay una, te enseña las novedades y, si pulsas **Actualizar**, la descarga, comprueba su firma, se sustituye y se vuelve a abrir con todo lo que tenías colgado. Después, macOS puede volver a pedirte los permisos. En su menú puedes buscar cuando quieras o desactivar el aviso. **Desde la 1.0.0 hay que pasar a mano**, abriendo el instalador nuevo encima: esa versión aún no sabe actualizarse.
 
 Usa el idioma del Mac. Para cambiarlo, elige **Idioma** en su menú.
 
-Para desinstalar, saca antes de la cuerda los originales que hayas movido a ella, sal de Cuerda y lleva la app a la papelera.
+Para desinstalar, saca antes de la cuerda los originales que hayas movido a ella, sal de Corda y lleva la app a la papelera.
 
 ## Cómo se usa
 
@@ -61,13 +61,13 @@ Los archivos no cuelgan como una tela, sino como una hoja de papel, más pequeñ
 
 - Caben doce prendas sueltas. Al llegar otra, cae la más antigua.
 - **Lo fijado se queda**: cuelga a la izquierda del nudo, con pinzas rojas, no lo empuja nada y sigue ahí al reiniciar.
-- **Los archivos que mueves o copias a la cuerda** se guardan en `~/Library/Application Support/Cuerda/Archivos`, siguen colgados al reiniciar y no se caen solos. La carpeta se abre desde el menú de Cuerda.
-- Si descuelgas un original que solo está en la cuerda, Cuerda avisa y te deja devolverlo a su carpeta o llevarlo a la papelera. Al descolgar una copia, el archivo se queda en esa carpeta.
+- **Los archivos que mueves o copias a la cuerda** se guardan en `~/Library/Application Support/Corda/Archivos`, siguen colgados al reiniciar y no se caen solos. La carpeta se abre desde el menú de Corda.
+- Si descuelgas un original que solo está en la cuerda, Corda avisa y te deja devolverlo a su carpeta o llevarlo a la papelera. Al descolgar una copia, el archivo se queda en esa carpeta.
 - Un acceso directo solo apunta al archivo: descolgarlo no lo toca. Lo que copias con `⌘` `C` en el Finder cuelga así, hasta seis archivos de una vez.
-- Lo demás se olvida al salir de Cuerda. Las imágenes copiadas pasan por `~/Library/Application Support/Cuerda/Copias`, que se limpia sola al abrir la app cuando tienen más de un día.
+- Lo demás se olvida al salir de Corda. Las imágenes copiadas pasan por `~/Library/Application Support/Corda/Copias`, que se limpia sola al abrir la app cuando tienen más de un día.
 - Descolgar una captura no borra su archivo.
 - Se ignoran las contraseñas que los gestores marcan como privadas.
-- Nada de lo que cuelgas sale del Mac. Cuerda solo se conecta a GitHub, para ver si hay una versión nueva y descargarla si la aceptas. El texto de las capturas se lee con el reconocimiento de macOS.
+- Nada de lo que cuelgas sale del Mac. Corda solo se conecta a GitHub, para ver si hay una versión nueva y descargarla si la aceptas. El texto de las capturas se lee con el reconocimiento de macOS.
 
 ## Compilar
 
@@ -75,14 +75,14 @@ Hace falta Xcode 15 o posterior.
 
 ```sh
 swift test                      # pruebas
-bash instalador/empaquetar.sh   # crea dist/CuerdaInstalador.pkg
+bash instalador/empaquetar.sh   # crea dist/CordaInstalador.pkg
 ```
 
-Cada cambio en `main` se compila, se prueba instalándolo en un Mac de GitHub y actualiza la web. Para publicar una versión, cambia `VERSION` y sube una etiqueta con el mismo número, por ejemplo `v1.1.1`. Las novedades que enseña la app salen de `instalador/novedades.md`.
+Cada cambio en `main` se compila, se prueba instalándolo en un Mac de GitHub y actualiza la web. Para publicar una versión, cambia `VERSION` y sube una etiqueta con el mismo número, por ejemplo `v1.2.1`. Las novedades que enseña la app salen de `instalador/novedades.md`.
 
-| En `Sources/CuerdaKit` | De qué se ocupa |
+| En `Sources/CordaKit` | De qué se ocupa |
 | :--- | :--- |
-| `CuerdaApp` | Arranque: crea las piezas y las conecta |
+| `CordaApp` | Arranque: crea las piezas y las conecta |
 | `Clothesline`, `Garment` | Qué cuelga, en qué orden, mover, fijar y deshacer |
 | `ClipboardInbox`, `ScreenshotInbox` | Entradas: portapapeles y carpeta de capturas |
 | `Intake`, `EchoFilter` | Qué se cuelga; evita que una captura salga repetida |
@@ -90,6 +90,7 @@ Cada cambio en `main` se compila, se prueba instalándolo en un Mac de GitHub y 
 | `FallMotion`, `FallingGarment` | La caída al descolgar |
 | `LineController`, `LineView`, `FrameClock` | Mostrar, ocultar, ratón, teclado y búsqueda |
 | `Storage`, `FileVault` | Ajustes, prendas que duran y archivos guardados en la cuerda |
+| `FormerName` | El paso de Cuerda, el nombre de antes, a Corda |
 | `Pictures`, `PagePreview`, `TextRecognizer` | Imágenes, primera página de los documentos y lectura de texto |
 | `Updater`, `UpdateWindow` | Buscar, comprobar e instalar versiones nuevas |
 | `Language` | Los textos en catalán y en castellano |

@@ -1,15 +1,15 @@
 import AppKit
 import XCTest
-@testable import CuerdaKit
+@testable import CordaKit
 
-final class CuerdaKitTests: XCTestCase {
+final class CordaKitTests: XCTestCase {
     private var folder: URL!
     private var line: Clothesline!
     private var settings = Settings()
     private var intake: Intake!
 
     override func setUpWithError() throws {
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("CuerdaTests-" + UUID().uuidString, isDirectory: true)
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("CordaTests-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         settings = Settings()
         line = Clothesline()
@@ -75,7 +75,7 @@ final class CuerdaKitTests: XCTestCase {
     // MARK: Portapapeles
 
     func testPortapapeles() throws {
-        let board = NSPasteboard(name: .init("cuerda.pruebas." + UUID().uuidString))
+        let board = NSPasteboard(name: .init("corda.pruebas." + UUID().uuidString))
         defer { board.releaseGlobally() }
         let inbox = ClipboardInbox(board: board)
         inbox.onPicture = { [unowned self] in intake.picture($0) }
@@ -171,7 +171,7 @@ final class CuerdaKitTests: XCTestCase {
         let photo = folder.appendingPathComponent("foto.png")
         try XCTUnwrap(Pictures.encode(snip())).write(to: photo)
 
-        let board = NSPasteboard(name: .init("cuerda.pruebas." + UUID().uuidString))
+        let board = NSPasteboard(name: .init("corda.pruebas." + UUID().uuidString))
         defer { board.releaseGlobally() }
         let inbox = ClipboardInbox(board: board)
         inbox.onFiles = { [unowned self] in intake.files($0) }
@@ -235,7 +235,7 @@ final class CuerdaKitTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: back, encoding: .utf8), "hola")
     }
 
-    func testCopiarUnArchivoALaCuerdaDejaElOriginal() throws {
+    func testCopiarUnArchivoALaCordaDejaElOriginal() throws {
         let report = folder.appendingPathComponent("informe.txt")
         try Data("hola".utf8).write(to: report)
         drop([report], as: .copy)
@@ -248,7 +248,7 @@ final class CuerdaKitTests: XCTestCase {
         XCTAssertEqual(line.inOrder().count, 2)
     }
 
-    func testCopiarMuchosArchivosNoVaciaLaCuerda() throws {
+    func testCopiarMuchosArchivosNoVaciaLaCorda() throws {
         fill(3)
         let files = try (0..<30).map { number -> URL in
             let file = folder.appendingPathComponent("a\(number).txt")
@@ -268,7 +268,7 @@ final class CuerdaKitTests: XCTestCase {
         XCTAssertTrue(settings.hangFiles)
     }
 
-    func testLaCuerdaLlenaSueltaLaMasAntiguaNuncaUnaFijada() {
+    func testLaCordaLlenaSueltaLaMasAntiguaNuncaUnaFijada() {
         let pinned = fill(1)[0]
         line.togglePin(pinned)
         fill(20)
@@ -463,7 +463,7 @@ final class CuerdaKitTests: XCTestCase {
         XCTAssertTrue(titles.last != "g0", "va detrás de todas")
     }
 
-    func testConLaCuerdaLlenaSeCuelgaDondeSeSuelta() {
+    func testConLaCordaLlenaSeCuelgaDondeSeSuelta() {
         let all = Array(fill(Clothesline.looseLimit).reversed())
         let new = Garment(.note, title: "nueva")
         line.hang(new, at: .before(all.last!))   // la que deja sitio es justo la vecina

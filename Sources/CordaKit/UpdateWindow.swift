@@ -46,7 +46,7 @@ final class Updates {
                 if let update {
                     offer(update, active: onPurpose)
                 } else if onPurpose {
-                    say(t("Cuerda está al día", "Cuerda està al dia"), t("Tienes la versión \(updater.current).", "Tens la versió \(updater.current)."))
+                    say(t("Corda está al día", "Corda està al dia"), t("Tienes la versión \(updater.current).", "Tens la versió \(updater.current)."))
                 }
             } catch {
                 if onPurpose { say(t("No se ha podido buscar", "No s’ha pogut cercar"), t("Comprueba la conexión a internet y vuelve a intentarlo.", "Comprova la connexió a internet i torna-ho a provar.")) }
@@ -73,7 +73,7 @@ final class Updates {
                 try updater.reopenAfterQuitting()
                 NSApp.terminate(nil)
             } catch UpdateError.notAuthentic {
-                window?.showFailure(t("La descarga no lleva la firma de Cuerda, así que no se ha instalado.", "La baixada no porta la signatura de Cuerda, i per això no s’ha instal·lat."))
+                window?.showFailure(t("La descarga no lleva la firma de Corda, así que no se ha instalado.", "La baixada no porta la signatura de Corda, i per això no s’ha instal·lat."))
             } catch UpdateError.unreachable {
                 window?.showFailure(t("No se ha podido descargar. Comprueba la conexión.", "No s’ha pogut baixar. Comprova la connexió."))
             } catch {
@@ -108,16 +108,16 @@ final class UpdateWindow: NSObject, NSWindowDelegate {
     init(_ update: Update, current: String) {
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 440, height: 300), styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
-        panel.title = t("Actualización de Cuerda", "Actualització de Cuerda")
+        panel.title = t("Actualización de Corda", "Actualització de Corda")
         panel.level = .floating
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.delegate = self
 
-        let title = NSTextField(labelWithString: t("Ya está disponible Cuerda \(update.version)", "Ja està disponible Cuerda \(update.version)"))
+        let title = NSTextField(labelWithString: t("Ya está disponible Corda \(update.version)", "Ja està disponible Corda \(update.version)"))
         title.font = .systemFont(ofSize: 16, weight: .semibold)
-        let detail = NSTextField(wrappingLabelWithString: t("Tienes la \(current). Cuerda se cerrará un momento y volverá con todo lo que tienes colgado.", "Tens la \(current). Cuerda es tancarà un moment i tornarà amb tot el que hi tens penjat."))
+        let detail = NSTextField(wrappingLabelWithString: t("Tienes la \(current). Corda se cerrará un momento y volverá con todo lo que tienes colgado.", "Tens la \(current). Corda es tancarà un moment i tornarà amb tot el que hi tens penjat."))
         detail.textColor = .secondaryLabelColor
 
         let notes = NSTextView(frame: NSRect(x: 0, y: 0, width: 400, height: 120))

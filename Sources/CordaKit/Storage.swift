@@ -30,7 +30,7 @@ extension Settings {
     }
 }
 
-/// Ajustes y prendas que duran: lo fijado y los archivos guardados en Cuerda. Lo demás desaparece al salir.
+/// Ajustes y prendas que duran: lo fijado y los archivos guardados en Corda. Lo demás desaparece al salir.
 final class Storage {
     private struct Record: Codable {
         var kind: GarmentKind
@@ -60,7 +60,19 @@ final class Storage {
 
     static func forThisUser() -> Storage {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return Storage(folder: support.appendingPathComponent("Cuerda", isDirectory: true))
+        return inside(support)
+    }
+
+    static func inside(_ support: URL) -> Storage {
+        let (folder, moved) = FormerName.adoptFolder(in: support)
+        let storage = Storage(folder: folder)
+        if moved {
+            // Con el cambio de nombre macOS puede haber olvidado el arranque al iniciar sesión.
+            var settings = storage.loadSettings()
+            settings.askedAboutLogin = false
+            storage.save(settings)
+        }
+        return storage
     }
 
     func loadSettings() -> Settings { load(settingsFile) ?? Settings() }
@@ -81,11 +93,11 @@ final class Storage {
             garment.kept = record.kept
             garment.origin = record.origin
             garment.cameAsFile = record.cameAsFile ?? (record.kind == .picture && record.kept)   // la 1.0.0 no lo anotaba
-            garment.file = record.file
+            garment.file = record.file.map { FormerName.current($0, in: folder) }
             garment.fileIsOwn = record.fileIsOwn
             garment.hungAt = record.hungAt
             if record.kind == .picture {
-                guard let file = record.file, let data = try? Data(contentsOf: file),
+                guard let file = garment.file, let data = try? Data(contentsOf: file),
                       let picture = Pictures.decode(data) else { return nil }
                 garment.picture = picture
                 garment.fingerprint = Pictures.fingerprint(picture)

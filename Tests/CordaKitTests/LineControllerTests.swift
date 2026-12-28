@@ -1,7 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import XCTest
-@testable import CuerdaKit
+@testable import CordaKit
 
 /// La cuerda de verdad, en su ventana, manejada con ratón y teclado.
 @MainActor
@@ -73,7 +73,7 @@ final class LineControllerTests: XCTestCase {
     }
 
     func testDescolgarUnOriginalPreguntaAntes() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("CuerdaTests-" + UUID().uuidString, isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("CordaTests-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let origin = folder.appendingPathComponent("informe.txt")
@@ -121,7 +121,7 @@ final class LineControllerTests: XCTestCase {
     }
 
     func testArrastrarUnArchivoYElegirEnElMenu() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("CuerdaTests-" + UUID().uuidString, isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("CordaTests-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appendingPathComponent("informe.txt")
@@ -171,7 +171,7 @@ final class LineControllerTests: XCTestCase {
     /// Un archivo que llega arrastrado desde otra aplicación.
     @MainActor
     private final class Drag: NSObject, NSDraggingInfo {
-        let draggingPasteboard = NSPasteboard(name: .init("cuerda.pruebas." + UUID().uuidString))
+        let draggingPasteboard = NSPasteboard(name: .init("corda.pruebas." + UUID().uuidString))
         let view: NSView
         var x: CGFloat = 40
 
@@ -212,7 +212,7 @@ final class LineControllerTests: XCTestCase {
     @MainActor
     private final class Stage {
         let line = Clothesline()
-        let board = NSPasteboard(name: .init("cuerda.pruebas." + UUID().uuidString))
+        let board = NSPasteboard(name: .init("corda.pruebas." + UUID().uuidString))
         let controller: LineController
         let panel: OverlayPanel
         let view: LineView

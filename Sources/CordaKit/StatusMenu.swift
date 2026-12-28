@@ -3,7 +3,7 @@ import AppKit
 /// El icono de la barra de menús y sus opciones.
 @MainActor
 final class StatusMenu: NSObject, NSMenuDelegate {
-    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let item = StatusMenu.newItem()
     private let menu = NSMenu()
     private var refreshers: [() -> Void] = []
 
@@ -34,8 +34,19 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         }
         image.isTemplate = true
         item.button?.image = image
-        item.button?.setAccessibilityLabel("Cuerda")
+        item.button?.setAccessibilityLabel("Corda")
         refresh()
+    }
+
+    /// macOS pone los iconos nuevos a la izquierda del todo, y en un Mac con muesca los que no caben
+    /// quedan escondidos detrás. La primera vez se pide sitio a la derecha; después manda donde lo
+    /// deje cada uno al arrastrarlo con ⌘, que macOS apunta en esta misma clave.
+    private static func newItem() -> NSStatusItem {
+        let name = "Corda", place = "NSStatusItem Preferred Position " + name
+        if UserDefaults.standard.object(forKey: place) == nil { UserDefaults.standard.set(0, forKey: place) }
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.autosaveName = name
+        return item
     }
 
     /// Se rehace al cambiar de idioma.
@@ -60,7 +71,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addAction(t("Abrir la carpeta de archivos guardados", "Obre la carpeta de fitxers desats")) { [weak self] in self?.onFolder() }
         menu.addItem(.separator())
         menu.addAction(t("Buscar actualizaciones…", "Cerca actualitzacions…")) { [weak self] in self?.onUpdate() }
-        menu.addAction(t("Salir de Cuerda", "Surt de Cuerda")) { NSApp.terminate(nil) }
+        menu.addAction(t("Salir de Corda", "Surt de Corda")) { NSApp.terminate(nil) }
     }
 
     private func languages() -> NSMenuItem {

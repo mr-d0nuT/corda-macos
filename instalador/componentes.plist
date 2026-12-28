@@ -3,7 +3,7 @@
 <plist version="1.0">
 <array>
     <dict>
-        <key>RootRelativeBundlePath</key><string>Cuerda.app</string>
+        <key>RootRelativeBundlePath</key><string>Corda.app</string>
         <!-- Siempre en Aplicaciones, aunque haya otra copia en otra carpeta. -->
         <key>BundleIsRelocatable</key><false/>
         <key>BundleIsVersionChecked</key><false/>

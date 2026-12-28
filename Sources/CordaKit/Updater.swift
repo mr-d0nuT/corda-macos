@@ -11,7 +11,7 @@ struct Update: Equatable {
 }
 
 enum UpdateError: Error {
-    /// No lleva la firma de Cuerda o el contenido no es el que se firmó.
+    /// No lleva la firma de Corda o el contenido no es el que se firmó.
     case notAuthentic
     /// La app está donde este usuario no puede cambiarla.
     case notReplaceable
@@ -20,9 +20,9 @@ enum UpdateError: Error {
 
 /// Busca versiones nuevas en GitHub, comprueba que son auténticas y sustituye la app.
 struct Updater {
-    static let releases = URL(string: "https://github.com/mr-d0nuT/cuerda-macos/releases/latest")!
+    static let releases = URL(string: "https://github.com/mr-d0nuT/corda-macos/releases/latest")!
 
-    var feed = URL(string: "https://api.github.com/repos/mr-d0nuT/cuerda-macos/releases/latest")!
+    var feed = URL(string: "https://api.github.com/repos/mr-d0nuT/corda-macos/releases/latest")!
     var key = UpdateSignature.publicKey
     var app = Bundle.main.bundleURL
     var identifier = Bundle.main.bundleIdentifier ?? ""
@@ -102,7 +102,7 @@ struct Updater {
         unzip.arguments = ["-x", "-k", zip.path, content.path]
         try unzip.run()
         unzip.waitUntilExit()
-        let fresh = content.appendingPathComponent("Cuerda.app", isDirectory: true)
+        let fresh = content.appendingPathComponent("Corda.app", isDirectory: true)
         // La firma podría ser la de una versión antigua, publicada como si fuera nueva.
         guard unzip.terminationStatus == 0, Self.isIntact(fresh),
               let info = NSDictionary(contentsOf: fresh.appendingPathComponent("Contents/Info.plist")),
@@ -128,18 +128,18 @@ struct Updater {
     func reopenAfterQuitting() throws {
         let wait = Process()
         wait.executableURL = URL(fileURLWithPath: "/bin/sh")
-        wait.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open \"$2\"", "cuerda",
+        wait.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open \"$2\"", "corda",
                           String(ProcessInfo.processInfo.processIdentifier), app.path]
         try wait.run()
     }
 }
 
-/// La firma que demuestra que una versión la ha publicado quien hace Cuerda. La clave privada
+/// La firma que demuestra que una versión la ha publicado quien hace Corda. La clave privada
 /// está en el secreto CLAVE_ACTUALIZACIONES del repositorio; sin ella no se puede firmar.
 public enum UpdateSignature {
     static let publicKey = "8TVKycRtx9dU1KT+kU2iVefLBs9loj2nWMd3fkTs3fQ="
-    static let packageName = "Cuerda.zip"
-    static let signatureName = "Cuerda.zip.firma"
+    static let packageName = "Corda.zip"
+    static let signatureName = "Corda.zip.firma"
 
     static func isValid(_ signature: Data, for package: Data, key: String) -> Bool {
         guard let key = Data(base64Encoded: key).flatMap({ try? Curve25519.Signing.PublicKey(rawRepresentation: $0) }),
@@ -153,7 +153,7 @@ public enum UpdateSignature {
         return Data(try Curve25519.Signing.PrivateKey(rawRepresentation: raw).signature(for: package).base64EncodedString().utf8)
     }
 
-    /// Crea «Cuerda.zip.firma» junto al paquete, y comprueba que las apps instaladas la aceptarán.
+    /// Crea «Corda.zip.firma» junto al paquete, y comprueba que las apps instaladas la aceptarán.
     public static func signFile(_ file: URL, privateKey: String) throws {
         let package = try Data(contentsOf: file)
         let signature = try sign(package, privateKey: privateKey)

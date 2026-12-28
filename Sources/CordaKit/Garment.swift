@@ -15,7 +15,7 @@ final class Garment: Equatable {
 
     /// El archivo colgado o, en las imágenes, el que las contiene.
     var file: URL?
-    /// El archivo se ha movido o copiado a la carpeta de Cuerda. Sigue colgado al reiniciar.
+    /// El archivo se ha movido o copiado a la carpeta de Corda. Sigue colgado al reiniciar.
     var kept = false
     /// De dónde vino, si lo que se movió fue el original.
     var origin: URL?
@@ -28,7 +28,7 @@ final class Garment: Equatable {
 
     // Solo para imágenes
     var picture: CGImage?
-    /// El archivo es una copia guardada por Cuerda, no una captura del usuario.
+    /// El archivo es una copia guardada por Corda, no una captura del usuario.
     var fileIsOwn = false
     var fingerprint = ""
     var recognizedText = ""

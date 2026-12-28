@@ -3,7 +3,7 @@ import Vision
 
 /// Lee el texto de las imágenes con el reconocimiento de macOS, sin conexión.
 enum TextRecognizer {
-    private static let queue = DispatchQueue(label: "cuerda.texto", qos: .utility)
+    private static let queue = DispatchQueue(label: "corda.texto", qos: .utility)
 
     static func read(_ picture: CGImage, then finish: @escaping (String) -> Void) {
         queue.async {

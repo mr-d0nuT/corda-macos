@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 
 @MainActor
-public enum CuerdaApp {
+public enum CordaApp {
     public static func run() {
         let app = NSApplication.shared
         let delegate = AppDelegate()
@@ -15,7 +15,7 @@ public enum CuerdaApp {
 /// Crea las piezas y las conecta.
 @MainActor
 private final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let storage = Storage.forThisUser()
+    private lazy var storage = Storage.forThisUser()   // después de saber que no hay otra abierta
     private let line = Clothesline()
     private let clipboard = ClipboardInbox()
     private let screenshots = ScreenshotInbox(folder: ScreenshotInbox.systemFolder())
@@ -27,6 +27,11 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let id = Bundle.main.bundleIdentifier, NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 {
+            NSApp.terminate(nil)
+            return
+        }
+        if let renamed = FormerName.renameApp(Bundle.main.bundleURL) {
+            try? Updater(app: renamed).reopenAfterQuitting()
             NSApp.terminate(nil)
             return
         }
@@ -70,7 +75,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let toggles = HotKeys.add(kVK_ANSI_T) { controller.toggle() }
         let searches = HotKeys.add(kVK_ANSI_F) { controller.open(search: true, onPurpose: true) }
-        if !toggles || !searches { NSLog("Cuerda: otra aplicación ya usa alguno de los atajos") }
+        if !toggles || !searches { NSLog("Corda: otra aplicación ya usa alguno de los atajos") }
 
         clipboard.start()
         screenshots.start()
@@ -80,7 +85,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         updates.start()
     }
 
-    /// Abrir Cuerda otra vez desde Aplicaciones enseña la cuerda.
+    /// Abrir Corda otra vez desde Aplicaciones enseña la cuerda.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         controller?.open(onPurpose: true)
         return false
@@ -108,7 +113,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
             NSApp.activate(ignoringOtherApps: true)
             let alert = NSAlert()
-            alert.messageText = t("¿Quieres que Cuerda arranque al iniciar sesión?", "Vols que Cuerda s’obri en iniciar la sessió?")
+            alert.messageText = t("¿Quieres que Corda arranque al iniciar sesión?", "Vols que Corda s’obri en iniciar la sessió?")
             alert.informativeText = t("Puedes cambiarlo cuando quieras en su menú, en la barra de menús.", "Ho pots canviar quan vulguis al seu menú, a la barra de menús.")
             alert.addButton(withTitle: t("Sí, arrancar siempre", "Sí, obre-la sempre"))
             alert.addButton(withTitle: t("Ahora no", "Ara no"))

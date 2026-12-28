@@ -1,6 +1,6 @@
 import Foundation
 
-/// Los idiomas de Cuerda. Sin elegir ninguno, el que prefiera el Mac.
+/// Los idiomas de Corda. Sin elegir ninguno, el que prefiera el Mac.
 enum Language: String, Codable {
     case spanish = "es", catalan = "ca"
 

@@ -1,6 +1,6 @@
-# Cuerda para macOS
+# Corda para macOS
 
-App de barra de menús en Swift y AppKit, sin dependencias. Cuelga bajo la barra de menús las capturas y lo que se copia. Es la hermana de [cuerda-windows](https://github.com/mr-d0nuT/cuerda-windows), que ya está publicada: mismo diseño y mismo comportamiento, escrita aparte.
+App de barra de menús en Swift y AppKit, sin dependencias. Cuelga bajo la barra de menús las capturas y lo que se copia. Es la hermana de [corda-windows](https://github.com/mr-d0nuT/corda-windows), que ya está publicada: mismo diseño y mismo comportamiento, escrita aparte.
 
 El README explica el uso y de qué se ocupa cada archivo. Los comentarios y la documentación van en español. Los textos de la app, en castellano y en catalán, juntos en cada `t("…", "…")`: al cambiar uno, cambia el otro.
 
@@ -20,20 +20,28 @@ Si el trabajo `web` falla al activar Pages, hay que elegir **GitHub Actions** en
 
 ## Publicar
 
-`VERSION` manda. Cada cambio en `main` compila, prueba el instalador y actualiza la web. Al subir una etiqueta con el mismo número (`v1.0.0`) se crea además la versión con `CuerdaInstalador.pkg`, `Cuerda.zip` y su firma. Antes, pon en `instalador/novedades.md` lo nuevo, en castellano y en catalán: es lo que enseña el aviso de actualización.
+`VERSION` manda. Cada cambio en `main` compila, prueba el instalador y actualiza la web. Al subir una etiqueta con el mismo número (`v1.0.0`) se crea además la versión con `CordaInstalador.pkg`, `Corda.zip`, `Cuerda.zip` y sus firmas. Antes, pon en `instalador/novedades.md` lo nuevo, en castellano y en catalán: es lo que enseña el aviso de actualización.
 
-Las apps instaladas solo aceptan un `Cuerda.zip` firmado con la clave privada del secreto `CLAVE_ACTUALIZACIONES`. La pública está en `UpdateSignature`. Hay copia de la privada en el Llavero de quien publica («Cuerda: clave para firmar actualizaciones»). Si se pierde, las versiones instaladas ya no podrán actualizarse solas.
+Las apps instaladas solo aceptan un `Corda.zip` firmado con la clave privada del secreto `CLAVE_ACTUALIZACIONES`. La pública está en `UpdateSignature`. Hay copia de la privada en el Llavero de quien publica («Cuerda: clave para firmar actualizaciones»). Si se pierde, las versiones instaladas ya no podrán actualizarse solas.
 
 La app lleva firma local, sin cuenta de desarrollador de Apple. Por eso macOS bloquea el instalador la primera vez, y al actualizar puede volver a pedir los permisos. Con un certificado «Developer ID Application» basta ponerlo en la variable `FIRMA` al ejecutar `empaquetar.sh`; faltaría firmar el `.pkg` y notarizarlo.
+
+## El nombre
+
+Hasta la 1.1.0 la app y el repositorio se llamaban Cuerda (`cuerda-macos`). «La cuerda», en minúscula, es el objeto donde se cuelga y en castellano se sigue diciendo así.
+
+- El identificador sigue siendo `io.github.mr-d0nut.cuerda`: la 1.1.0 no acepta otro al actualizarse.
+- Cada versión publica además `Cuerda.zip`, la misma app con el nombre viejo por fuera, porque es lo único que sabe buscar la 1.1.0. Al abrirse, `FormerName` le cambia el nombre y muda la carpeta de datos.
+- No crees otro repositorio llamado `cuerda-macos`: GitHub dejaría de redirigir a este, y la 1.1.0 no encontraría las versiones nuevas.
 
 ## Decisiones
 
 - Código, diseño, textos e imágenes propios. No copies nada de otras aplicaciones.
-- `CuerdaKit` separa lógica y dibujo de las ventanas: `LineScene` y `FallingArt` no saben nada de AppKit como sistema de ventanas, y las usan igual la app, las pruebas y `CuerdaArte`.
+- `CordaKit` separa lógica y dibujo de las ventanas: `LineScene` y `FallingArt` no saben nada de AppKit como sistema de ventanas, y las usan igual la app, las pruebas y `CordaArte`.
 - En los dibujos, las coordenadas crecen hacia abajo con el origen en la cuerda. Las sombras de CoreGraphics no: se miden en píxeles y hacia arriba.
 - Se mueve el contenido y no la ventana, para que no se vea cruzar un monitor colocado encima.
 - Los duplicados se detectan comparando todos los píxeles (`Pictures.fingerprint`), no el archivo.
-- Lo fijado, los archivos guardados y los ajustes están en `~/Library/Application Support/Cuerda`. Lo demás se olvida al salir.
+- Lo fijado, los archivos guardados y los ajustes están en `~/Library/Application Support/Corda`. Lo demás se olvida al salir.
 - Un original movido a la cuerda no está en ningún otro sitio. Nunca se borra sin preguntar, y va a la papelera; tampoco se cae al llenarse la cuerda.
 - Arrastrar fuera siempre copia. Si se permitiera mover, el Finder se llevaría la captura original.
 - Los archivos son hojas de papel (`Garment.isPaper`) y lo demás es tela. Mientras se arrastra uno solo se usa su icono: leerlo antes de que lo suelten podría hacer que macOS pidiera permiso.
