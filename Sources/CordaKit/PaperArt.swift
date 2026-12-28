@@ -17,7 +17,7 @@ extension GarmentArt {
 
     static func page(_ garment: Garment) -> CGRect {
         var size = blankPage
-        if let photo = garment.picture {
+        if let photo = garment.look {
             let scale = min(largestPhoto.width / CGFloat(photo.width), largestPhoto.height / CGFloat(photo.height))
             size.width = max(44, CGFloat(photo.width) * scale) + photoBorder * 2
             size.height = max(44, CGFloat(photo.height) * scale) + photoBorder * 2
@@ -31,7 +31,7 @@ extension GarmentArt {
 
     /// La etiqueta pisa el bajo de la hoja, pero en las fotos solo el borde.
     private static func label(_ garment: Garment) -> CGRect {
-        CGRect(x: -label.width / 2, y: page(garment).maxY - (garment.picture == nil ? 9 : 2), width: label.width, height: label.height)
+        CGRect(x: -label.width / 2, y: page(garment).maxY - (garment.look == nil ? 9 : 2), width: label.width, height: label.height)
     }
 
     /// Lo que ocupa la hoja con su etiqueta.
@@ -39,7 +39,7 @@ extension GarmentArt {
 
     /// - Parameter arriving: cuántos archivos se están arrastrando, o 0 si ya cuelga.
     static func paperSprite(_ garment: Garment, hovered: Bool, selected: Bool, arriving: Int, scale: CGFloat) -> Sprite {
-        let page = Self.page(garment), label = Self.label(garment), photo = garment.picture != nil
+        let page = Self.page(garment), label = Self.label(garment), photo = garment.look != nil
         // Las fotos se dibujan con más detalle del que cabe: al balancearse se vuelven a muestrear y así no se emborronan.
         let scale = photo ? scale * 1.5 : scale
         return Sprite(paper(garment).insetBy(dx: -26, dy: -24), scale: scale) { context in

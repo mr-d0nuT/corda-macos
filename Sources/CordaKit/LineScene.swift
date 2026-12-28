@@ -71,6 +71,14 @@ final class LineScene {
     /// Lo que se ve de la zona de soltar: aparece y se va poco a poco.
     private var zone: CGFloat = 0
     private var working: (text: String, since: CGFloat)?
+    /// Lo que asoma: la cuerda puede ser mucho más larga que la pantalla. Las posiciones de las prendas
+    /// son siempre las de la pantalla; al desplazarla se mueven todas.
+    private(set) var offset: CGFloat = 0
+    private var length: CGFloat = 0
+    private var panning = false
+    /// A dónde se está yendo sola, si no la mueve nadie con los dedos.
+    private var glide: CGFloat?
+    private var pointer: CGFloat = 0
     /// Las prendas nuevas se desenrollan solo si la cuerda está a la vista.
     var visible = false
 
@@ -117,7 +125,8 @@ final class LineScene {
     /// muevan mientras se descuelgan varias seguidas.
     /// - Returns: el punto de la cuerda y la postura que tenía, de donde parte la caída.
     func letGo(_ garment: Garment) -> (rope: CGPoint, posture: CGAffineTransform)? {
-        guard let hanger = hangers.first(where: { $0.garment == garment && !$0.fallen }) else { return nil }
+        // Una que no se ve no cae: lo haría en la pantalla de al lado.
+        guard let hanger = hangers.first(where: { $0.garment == garment && !$0.fallen }), isInSight(hanger) else { return nil }
         hanger.fallen = true
         return (CGPoint(x: hanger.x.value, y: rope.height(at: hanger.x.value)), posture(hanger))
     }
@@ -138,6 +147,91 @@ final class LineScene {
     /// Una racha al desplegar la cuerda.
     func gust() { hangers.forEach { $0.sway.speed += 40 } }
 
+    // MARK: Desplazar la cuerda
+
+    private var limit: CGFloat { max(0, length - width) }
+    /// No cabe entera en la pantalla.
+    var isLong: Bool { limit > 0 }
+
+    /// Dos dedos sobre el trackpad: la cuerda va con ellos. En los extremos cede un poco, como una goma.
+    /// - Parameter distance: hacia la derecha, positiva.
+    func pan(by distance: CGFloat) {
+        glide = nil
+        panning = true
+        let over = max(-offset, offset - limit, 0)
+        let outward = distance > 0 ? offset <= 0 : offset >= limit
+        shift(by: outward ? -distance * 0.5 / (1 + over / 30) : -distance)
+    }
+
+    /// Los dedos se han levantado: si se había pasado del extremo, vuelve.
+    func panEnded() { panning = false }
+
+    /// La inercia que sigue a los dedos. Se para en los extremos.
+    func coast(by distance: CGFloat) {
+        panning = false
+        glide = nil
+        if (0...limit).contains(offset) { shift(by: -distance) }
+    }
+
+    /// Con la rueda del ratón, que va a saltos: se llega deslizándose.
+    func roll(by distance: CGFloat) { glide = min(limit, max(0, (glide ?? offset) - distance)) }
+
+    /// La trae a la vista, con algo de la vecina.
+    func reveal(_ garment: Garment) {
+        guard let hanger = hangers.first(where: { $0.garment == garment }), !panning else { return }
+        let half = GarmentArt.cloth(garment).width / 2 + Self.margin + 40
+        let place = hanger.target + offset
+        let from = glide ?? offset
+        let wanted = min(limit, max(0, min(place - half, max(from, place + half - width))))
+        guard wanted != from else { return }
+        if visible { glide = wanted } else { shift(by: wanted - offset) }
+    }
+
+    func rewind() {
+        if visible { glide = 0 } else { shift(by: -offset) }
+    }
+
+    private func shift(by step: CGFloat) {
+        guard step != 0 else { return }
+        offset += step
+        for hanger in hangers {
+            hanger.target -= step
+            if hanger.garment == carried { continue }   // esa va con el ratón
+            hanger.x.value -= step
+            hanger.sway.speed = min(150, max(-150, hanger.sway.speed + step * 0.8))   // la tela se queda un poco atrás
+        }
+    }
+
+    /// Lo que se mueve sola: vuelve de los extremos, se desliza o sigue a la prenda que se lleva al borde.
+    private func drift(_ dt: CGFloat) {
+        if carried != nil, isLong {
+            let zone: CGFloat = 80
+            let push = pointer < zone ? (pointer - zone) / zone : max(0, (pointer - (width - zone)) / zone)
+            let step = min(limit - offset, max(-offset, max(-1, min(1, push)) * 1100 * dt))
+            guard push != 0, step != 0 else { return }
+            shift(by: step)
+            carry(to: pointer)
+        } else if let glide {
+            let left = min(limit, max(0, glide)) - offset
+            shift(by: abs(left) < 0.4 ? left : left * min(1, dt * 11))
+            if abs(left) < 0.4 { self.glide = nil }
+        } else if !panning {
+            let back = min(limit, max(0, offset)) - offset
+            shift(by: abs(back) < 0.4 ? back : back * min(1, dt * 12))
+        }
+    }
+
+    private func isInSight(_ hanger: Hanger) -> Bool {
+        let half = GarmentArt.cloth(hanger.garment).width / 2 + 30   // con lo que añade el vaivén
+        return hanger.x.value > -half && hanger.x.value < width + half
+    }
+
+    /// Cuántas quedan fuera a cada lado.
+    var outOfSight: (left: Int, right: Int) {
+        let hanging = hangers.filter { !$0.fallen && !$0.isGuest }
+        return (hanging.filter { $0.x.value < 0 }.count, hanging.filter { $0.x.value > width }.count)
+    }
+
     // MARK: Cambiar de sitio
 
     func pickUp(_ garment: Garment, at x: CGFloat) {
@@ -150,6 +244,7 @@ final class LineScene {
     /// Lleva la prenda recogida hasta el ratón. Las de su lado del nudo le abren sitio.
     func carry(to pointer: CGFloat) {
         guard let carried, let old = hangers.firstIndex(where: { $0.garment == carried }) else { return }
+        self.pointer = pointer
         let hanger = hangers.remove(at: old)
         let x = min(width, max(0, pointer + grip))
         let start = carried.pinned ? 0 : hangers.firstIndex { !$0.garment.pinned } ?? hangers.count
@@ -242,9 +337,9 @@ final class LineScene {
 
     // MARK: Colocación
 
-    /// Reparte las prendas por su anchura. Si no caben, se solapan sin salirse.
+    /// Reparte las prendas por su anchura: centradas si caben y, si no, a lo largo de una cuerda más larga.
     private func arrange(jump: Bool) {
-        guard width > 0, !hangers.isEmpty else { return }
+        guard width > 0 else { return }
         var centers: [CGFloat] = []
         var cursor: CGFloat = 0
         for (index, hanger) in hangers.enumerated() {
@@ -255,14 +350,11 @@ final class LineScene {
             centers.append(cursor + size / 2)
             cursor += size
         }
-        let first = centers[0]
-        let span = centers[centers.count - 1] - first
-        let edges = cursor - span
-        let room = max(0, width - Self.margin * 2 - edges)
-        let squeeze = span > room ? room / span : 1
-        let left = (width - (span * squeeze + edges)) / 2 + first
+        length = cursor + Self.margin * 2
+        if jump { offset = min(limit, max(0, offset)) }
+        let left = max(Self.margin, (width - cursor) / 2) - offset
         for (hanger, center) in zip(hangers, centers) {
-            hanger.target = left + (center - first) * squeeze
+            hanger.target = left + center
             if jump || !hanger.placed {
                 hanger.x = Spring(value: hanger.target)
                 hanger.placed = true
@@ -278,7 +370,6 @@ final class LineScene {
             var edge = hangers[index].x.value + side * (GarmentArt.cloth(carried).width / 2 + Self.gap)
             for next in side < 0 ? Array((0..<index).reversed()) : Array((index + 1)..<hangers.count) where !hangers[next].fallen {
                 let half = GarmentArt.cloth(hangers[next].garment).width / 2
-                // Con la cuerda llena ya van solapadas: se apartan solo un poco.
                 let push = min(90, max(0, side * (edge + side * half - places[next])))
                 places[next] += side * push
                 edge = places[next] + side * (half + Self.gap / 2)
@@ -291,6 +382,7 @@ final class LineScene {
 
     func advance(_ elapsed: CGFloat) {
         guard elapsed > 0 else { return }
+        drift(min(0.1, elapsed))
         // Pasos cortos: los muelles siguen estables aunque se pierda algún fotograma.
         let steps = Int((min(0.1, elapsed) / 0.012).rounded(.up))
         let dt = min(0.1, elapsed) / CGFloat(steps)
@@ -366,35 +458,54 @@ final class LineScene {
     /// Lo que no cambia de una prenda a otra se dibuja una sola vez.
     private struct Pieces {
         let width, scale: CGFloat
-        let rope, knot, cross, hotCross: Sprite
+        let knot, cross, hotCross: Sprite
         let woodPin, redPin: PinArt
 
         init(width: CGFloat, scale: CGFloat) {
             self.width = width
             self.scale = scale
-            rope = GarmentArt.rope(width: width, scale: scale)
             knot = GarmentArt.knot(scale: scale)
             woodPin = PinArt(red: false, scale: scale)
             redPin = PinArt(red: true, scale: scale)
             cross = GarmentArt.crossButton(hot: false, scale: scale)
             hotCross = GarmentArt.crossButton(hot: true, scale: scale)
         }
+
+        /// La cuerda con la trenza corrida: al desplazarla se ve pasar. Se dibuja una vez por postura.
+        private var ropes: [Int: Sprite] = [:]
+        private static let turns = 8
+
+        mutating func rope(at offset: CGFloat) -> Sprite {
+            let part = offset / GarmentArt.braid
+            let turn = Int(((part - part.rounded(.down)) * CGFloat(Self.turns)).rounded()) % Self.turns
+            if let known = ropes[turn] { return known }
+            let rope = GarmentArt.rope(width: width, scale: scale, shifted: GarmentArt.braid * CGFloat(turn) / CGFloat(Self.turns))
+            ropes[turn] = rope
+            return rope
+        }
     }
 
     func render(in context: CGContext) {
         guard width > 0 else { return }
         if pieces?.width != width || pieces?.scale != scale { pieces = Pieces(width: width, scale: scale) }
-        guard let pieces else { return }
+        guard let rope = pieces?.rope(at: offset), let pieces else { return }
         context.interpolationQuality = .high
+        // Donde la ventana es transparente los dedos moverían lo que hay detrás.
+        if isLong { context.fill(CGPath(rect: CGRect(x: 0, y: 0, width: width, height: Self.grasp), transform: nil), rgb(0, 0, 0, Self.barelyThere)) }
         drawZone(context)
-        context.draw(pieces.rope)
+        context.draw(rope)
         if hangers.isEmpty && zone < 0.1 {
-            draw(t("Aún no hay nada tendido. Haz una captura con ⌘⇧4, copia algo o suelta aquí un archivo.", "Encara no hi ha res estès. Fes una captura amb ⌘⇧4, copia alguna cosa o deixa anar aquí un fitxer.", "Nothing hanging yet. Take a screenshot with ⌘⇧4, copy something or drop a file here."), size: 12.5, at: CGPoint(x: width / 2, y: rope.height(at: width / 2) + 36), context)
+            draw(t("Aún no hay nada tendido. Haz una captura con ⌘⇧4, copia algo o suelta aquí un archivo.", "Encara no hi ha res estès. Fes una captura amb ⌘⇧4, copia alguna cosa o deixa anar aquí un fitxer.", "Nothing hanging yet. Take a screenshot with ⌘⇧4, copy something or drop a file here."), size: 12.5, at: CGPoint(x: width / 2, y: self.rope.height(at: width / 2) + 36), context)
         }
         drawKnot(pieces.knot, context)
 
         let loose = hangers.filter { !$0.garment.pinned && !$0.fallen && !$0.isGuest }
         for hanger in stack where !hanger.fallen {
+            guard isInSight(hanger) else {
+                hanger.painted = nil   // se vuelve a dibujar al asomar; mientras, no ocupa memoria
+                hanger.cloth = nil
+                continue
+            }
             let garment = hanger.garment
             let paint = Paint(hovered: garment == hovered, selected: garment == selected, text: garment.text, title: garment.title,
                               kept: garment.kept, origin: garment.origin, hasPage: garment.page != nil, arriving: hanger.arriving, language: .current, scale: scale)
@@ -425,8 +536,20 @@ final class LineScene {
             }
             context.restoreGState()
         }
+        drawOutOfSight(context)
         drawGuestCaption(context)
         if let message, time < message.until { draw(message.text, size: 11.5, at: CGPoint(x: width / 2, y: Self.height - 18), context) }
+    }
+
+    /// Hasta dónde se puede agarrar la cuerda cuando es larga: lo que ocupan las prendas.
+    static let grasp: CGFloat = 156
+    static let barelyThere: CGFloat = 0.012
+
+    /// Cuántas esperan a cada lado, para que se sepa que hay más.
+    private func drawOutOfSight(_ context: CGContext) {
+        let (left, right) = outOfSight
+        if left > 0 { draw("‹  \(left)", size: 11.5, at: CGPoint(x: 34, y: Self.height - 27), context) }
+        if right > 0 { draw("\(right)  ›", size: 11.5, at: CGPoint(x: width - 34, y: Self.height - 27), context) }
     }
 
     /// Un paño claro cosido por el borde, con luz bajo el archivo. Hace falta además de adornar:

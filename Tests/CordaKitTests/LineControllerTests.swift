@@ -24,6 +24,31 @@ final class LineControllerTests: XCTestCase {
         XCTAssertEqual(scene.titles, before)
     }
 
+    func testDosDedosDesplazanLaCuerda() throws {
+        let scene = try Stage(notes: 30)
+        defer { scene.end() }
+        XCTAssertTrue(scene.view.scene.isLong)
+        XCTAssertEqual(scene.view.scene.offset, 0, accuracy: 1, "lo último que llega queda a la vista")
+        scene.swipe(200, 0)
+        XCTAssertEqual(scene.view.scene.offset, 200 * 5, accuracy: 1)
+        scene.swipe(0, 90)
+        XCTAssertEqual(scene.view.scene.offset, 1000, accuracy: 1, "arriba y abajo no es para la cuerda")
+        scene.swipe(-200, 10)
+        scene.wait(0.6)
+        XCTAssertEqual(scene.view.scene.offset, 0, accuracy: 1)
+
+        // Entre dos prendas también se agarra: si no, los dedos moverían la ventana de detrás.
+        let gap = try XCTUnwrap(stride(from: CGFloat(200), to: 1000, by: 1).first { scene.view.scene.garment(at: NSPoint(x: $0, y: 90)) == nil })
+        let place = scene.panel.convertPoint(toScreen: scene.view.convert(NSPoint(x: gap + 8, y: 90), to: nil))
+        XCTAssertEqual(NSWindow.windowNumber(at: place, belowWindowWithWindowNumber: 0), scene.panel.windowNumber)
+
+        for _ in 0..<20 { scene.key(kVK_RightArrow) }
+        scene.wait(1)
+        XCTAssertGreaterThan(scene.view.scene.offset, 1000, "con las flechas la cuerda acompaña")
+        scene.key(kVK_Return)
+        XCTAssertEqual(scene.copied, "n10")
+    }
+
     func testTeclado() throws {
         let scene = try Stage(notes: 4)   // n3 n2 n1 n0
         defer { scene.end() }
@@ -254,6 +279,17 @@ final class LineControllerTests: XCTestCase {
             guard let event = NSEvent.mouseEvent(with: type, location: view.convert(point, to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                                  windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { return }
             panel.sendEvent(event)
+        }
+
+        /// Cinco pasos de dos dedos; con el desplazamiento de fábrica de los eventos creados, al revés que los dedos.
+        func swipe(_ x: Int32, _ y: Int32) {
+            for (step, phase) in [Int64(1), 2, 2, 2, 2, 4].enumerated() {
+                let last = step == 5
+                guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: last ? 0 : y, wheel2: last ? 0 : x, wheel3: 0) else { continue }
+                event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+                event.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+                if let event = NSEvent(cgEvent: event) { view.scrollWheel(with: event) }
+            }
         }
 
         func click(_ point: NSPoint) {

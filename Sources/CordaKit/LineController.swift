@@ -91,6 +91,7 @@ final class LineController: NSObject, NSSearchFieldDelegate {
         if let leaving = line.nextToLeave { drop(leaving) }
         if spot != nil { view.scene.welcome(garment) }
         line.hang(garment, at: spot ?? .first)
+        if isOpen { view.scene.reveal(garment) }
         lookInside(garment)
     }
 
@@ -102,8 +103,10 @@ final class LineController: NSObject, NSSearchFieldDelegate {
                 self?.refresh()
             }
         }
-        guard let picture = garment.picture else { return }
-        TextRecognizer.read(picture) { [weak self] text in
+        guard garment.kind == .picture else { return }
+        // Si ya se había aligerado se lee del archivo cuando le toque, y así no están todas a la vez en memoria.
+        let whole = garment.isWhole ? garment.picture : nil, file = garment.file
+        TextRecognizer.read({ whole ?? file.flatMap { try? Data(contentsOf: $0) }.flatMap(Pictures.decode) }) { [weak self] text in
             garment.recognizedText = text
             if let self, searching { refresh() }
         }
@@ -243,7 +246,7 @@ final class LineController: NSObject, NSSearchFieldDelegate {
     }
 
     private func copy(_ garment: Garment) {
-        if garment.kind == .file && !garment.hasFile { return sayFileIsGone() }
+        if garment.kind == .file && !garment.hasFile || garment.kind == .picture && garment.picture == nil { return sayFileIsGone() }
         if clipboard.write(garment) { view.scene.markCopied(garment) } else { sayClipboardFailed() }
     }
 
@@ -266,6 +269,7 @@ final class LineController: NSObject, NSSearchFieldDelegate {
             NSWorkspace.shared.open(file)
         case .picture:
             guard garment.hasFile, let file = garment.file else {
+                if garment.picture == nil { return sayFileIsGone() }
                 view.scene.say(t("El archivo ya no está. La imagen aún se puede copiar o guardar.", "El fitxer ja no hi és. La imatge encara es pot copiar o desar.", "The file is gone. You can still copy or save the image."))
                 return
             }
@@ -372,6 +376,9 @@ final class LineController: NSObject, NSSearchFieldDelegate {
 
         if !isOpen {
             isOpen = true
+            // Al abrirla se ve lo último que ha llegado, aunque haya mucho fijado delante.
+            view.scene.rewind()
+            if let first = line.loose.first { view.scene.reveal(first) }
             placeSheet()
             panel.orderFrontRegardless()
             view.scene.visible = true
@@ -524,7 +531,9 @@ final class LineController: NSObject, NSSearchFieldDelegate {
             guard !shown.isEmpty else { return true }
             let step = Int(event.keyCode) == kVK_RightArrow ? 1 : -1
             let current = view.scene.selected.flatMap { shown.firstIndex(of: $0) } ?? (step > 0 ? -1 : shown.count)
-            view.scene.selected = shown[(current + step + shown.count) % shown.count]
+            let next = shown[(current + step + shown.count) % shown.count]
+            view.scene.selected = next
+            view.scene.reveal(next)
         case kVK_Delete, kVK_ForwardDelete:
             if let selected = view.scene.selected { takeDown([selected]) }
         default:
@@ -535,7 +544,10 @@ final class LineController: NSObject, NSSearchFieldDelegate {
 
     // MARK: Búsqueda
 
-    func controlTextDidChange(_ notification: Notification) { refresh() }
+    func controlTextDidChange(_ notification: Notification) {
+        refresh()
+        view.scene.rewind()   // los resultados se miran desde el principio
+    }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
         switch command {

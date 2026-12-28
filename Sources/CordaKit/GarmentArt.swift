@@ -23,7 +23,7 @@ enum GarmentArt {
     static func cloth(_ garment: Garment) -> CGRect {
         if garment.isPaper { return paper(garment) }
         var size = maxPicture
-        if let picture = garment.picture {
+        if let picture = garment.look {
             let scale = min(size.width / CGFloat(picture.width), size.height / CGFloat(picture.height))
             size.width = max(minPicture.width, CGFloat(picture.width) * scale)
             size.height = max(minPicture.height, CGFloat(picture.height) * scale)
@@ -119,7 +119,7 @@ enum GarmentArt {
 
     private static func drawPicture(_ garment: Garment, _ area: CGRect, _ context: CGContext) {
         let edge = CGPath.rounded(area, 2)
-        if let picture = garment.picture {
+        if let picture = garment.look {
             // Llena el hueco sin deformarse; lo que sobra se recorta por igual a cada lado.
             let scale = max(area.width / CGFloat(picture.width), area.height / CGFloat(picture.height))
             let size = CGSize(width: CGFloat(picture.width) * scale, height: CGFloat(picture.height) * scale)
@@ -216,7 +216,10 @@ enum GarmentArt {
         }
     }
 
-    static func rope(width: CGFloat, scale: CGFloat) -> Sprite {
+    /// Cada cuánto se repite el dibujo de la trenza.
+    static let braid: CGFloat = 5.8
+
+    static func rope(width: CGFloat, scale: CGFloat, shifted: CGFloat = 0) -> Sprite {
         let shape = RopeShape(width: width)
         let points = (0...90).map { step -> CGPoint in
             let x = -6 + (width + 12) * CGFloat(step) / 90
@@ -231,7 +234,7 @@ enum GarmentArt {
             context.restoreGState()
             context.stroke(path, rgb(138, 104, 62), width: 3.8)
             context.stroke(path, rgb(196, 160, 108), width: 2.8)
-            context.stroke(path, rgb(232, 206, 160), width: 1.7, dash: [2.2, 3.6])   // los cabos trenzados
+            context.stroke(path, rgb(232, 206, 160), width: 1.7, dash: [2.2, braid - 2.2], phase: shifted)   // los cabos trenzados
         }
     }
 

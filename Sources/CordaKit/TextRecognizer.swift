@@ -5,9 +5,10 @@ import Vision
 enum TextRecognizer {
     private static let queue = DispatchQueue(label: "corda.texto", qos: .utility)
 
-    static func read(_ picture: CGImage, then finish: @escaping (String) -> Void) {
+    /// - Parameter picture: se pide en el momento de leerla.
+    static func read(_ picture: @escaping () -> CGImage?, then finish: @escaping (String) -> Void) {
         queue.async {
-            let text = read(picture)
+            guard let text = autoreleasepool(invoking: { picture().map { read($0) } }) else { return }
             DispatchQueue.main.async { finish(text) }
         }
     }

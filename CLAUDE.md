@@ -41,6 +41,9 @@ Hasta la 1.1.0 la app y el repositorio se llamaban Cuerda (`cuerda-macos`). «La
 - Código, diseño, textos e imágenes propios. No copies nada de otras aplicaciones.
 - `CordaKit` separa lógica y dibujo de las ventanas: `LineScene` y `FallingArt` no saben nada de AppKit como sistema de ventanas, y las usan igual la app, las pruebas y `CordaArte`.
 - En los dibujos, las coordenadas crecen hacia abajo con el origen en la cuerda. Las sombras de CoreGraphics no: se miden en píxeles y hacia arriba.
+- La cuerda puede ser más larga que la pantalla. En `LineScene` las posiciones son siempre las de la pantalla y `shift` las mueve todas; las prendas que no se ven no se dibujan.
+- Cuando es larga se pinta un velo casi invisible entre las prendas: donde la ventana es transparente, los dos dedos moverían la aplicación de detrás. Si caben todas no se pone, para que los clics entre ellas sigan pasando.
+- Solo las doce imágenes más recientes están enteras en memoria (`Garment.lighten`). Las demás guardan una pequeña para dibujarse, `look`, y `picture` las vuelve a leer del archivo.
 - Se mueve el contenido y no la ventana, para que no se vea cruzar un monitor colocado encima.
 - Los duplicados se detectan comparando todos los píxeles (`Pictures.fingerprint`), no el archivo.
 - Lo fijado, los archivos guardados y los ajustes están en `~/Library/Application Support/Corda`. Lo demás se olvida al salir.

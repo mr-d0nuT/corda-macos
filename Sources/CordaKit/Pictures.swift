@@ -21,6 +21,18 @@ enum Pictures {
         return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
     }
 
+    /// Con el lado mayor de 640 puntos: de sobra para una prenda, también en Retina. Nil si ya era pequeña.
+    static func shrink(_ picture: CGImage) -> CGImage? {
+        let scale = 640 / CGFloat(max(picture.width, picture.height))
+        guard scale < 1 else { return nil }
+        let size = CGSize(width: max(1, (CGFloat(picture.width) * scale).rounded()), height: max(1, (CGFloat(picture.height) * scale).rounded()))
+        guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.displayP3)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(picture, in: CGRect(origin: .zero, size: size))
+        return context.makeImage()
+    }
+
     static func encode(_ picture: CGImage, as type: UTType = .png) -> Data? {
         let data = NSMutableData()
         guard let target = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else { return nil }

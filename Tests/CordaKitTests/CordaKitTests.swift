@@ -271,10 +271,10 @@ final class CordaKitTests: XCTestCase {
     func testLaCordaLlenaSueltaLaMasAntiguaNuncaUnaFijada() {
         let pinned = fill(1)[0]
         line.togglePin(pinned)
-        fill(20)
+        fill(Clothesline.looseLimit + 8)
         XCTAssertEqual(line.loose.count, Clothesline.looseLimit)
         XCTAssertEqual(line.pinned, [pinned])
-        XCTAssertEqual(line.newest?.title, "g19")
+        XCTAssertEqual(line.newest?.title, "g\(Clothesline.looseLimit + 7)")
     }
 
     func testLoFijadoYLosAjustesSobrevivenAUnReinicio() throws {
@@ -363,17 +363,6 @@ final class CordaKitTests: XCTestCase {
         scene.closeGaps()
         for _ in 0..<200 { scene.advance(0.012) }
         XCTAssertNotNil(scene.garment(at: CGPoint(x: 600, y: spot.y + 60)))
-    }
-
-    func testCabenTodasEnUnaPantallaPequena() {
-        let scene = LineScene()
-        scene.width = 1000
-        let all = fill(12)
-        scene.show(line.inOrder())
-        for garment in all {
-            let x = scene.letGo(garment)!.rope.x
-            XCTAssertTrue((80...920).contains(x), "\(garment.title) en \(x)")
-        }
     }
 
     func testAlMoverUnaPrendaLasDemasLeAbrenSitio() throws {

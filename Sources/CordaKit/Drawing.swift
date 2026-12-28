@@ -56,14 +56,14 @@ extension CGContext {
         fillPath()
     }
 
-    func stroke(_ path: CGPath, _ color: CGColor, width: CGFloat, dash: [CGFloat] = []) {
+    func stroke(_ path: CGPath, _ color: CGColor, width: CGFloat, dash: [CGFloat] = [], phase: CGFloat = 0) {
         saveGState()
         addPath(path)
         setStrokeColor(color)
         setLineWidth(width)
         setLineCap(.round)
         setLineJoin(.round)
-        setLineDash(phase: 0, lengths: dash)
+        setLineDash(phase: phase, lengths: dash)
         strokePath()
         restoreGState()
     }

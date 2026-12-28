@@ -2,7 +2,9 @@ import Foundation
 
 /// Qué cuelga y en qué orden. No sabe nada de ventanas ni de animaciones.
 final class Clothesline {
-    static let looseLimit = 12
+    static let looseLimit = 100
+    /// Las imágenes más recientes se guardan enteras en memoria; de las demás, una pequeña.
+    static let wholePictures = 12
     private static let undoLimit = 30
 
     private var garments: [Garment] = []   // de izquierda a derecha; las nuevas entran por la izquierda
@@ -58,11 +60,18 @@ final class Clothesline {
         arrivals += 1
         garment.arrival = arrivals
         garments.insert(garment, at: index)
+        lighten()
         onChange()
+    }
+
+    private func lighten() {
+        let pictures = garments.filter { $0.kind == .picture }.sorted { $0.arrival > $1.arrival }
+        pictures.dropFirst(Self.wholePictures).forEach { $0.lighten() }
     }
 
     func restore(_ saved: [Garment]) {
         garments += saved
+        lighten()
         onChange()
     }
 

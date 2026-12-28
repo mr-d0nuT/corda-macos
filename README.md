@@ -29,9 +29,10 @@ Para desinstalar, saca antes de la cuerda los originales que hayas movido a ella
 | Con el ratón | |
 | :--- | :--- |
 | Dejar el puntero arriba del todo, en el centro | Baja la cuerda en esa pantalla |
+| Dos dedos a los lados, o la rueda del ratón | Desplaza la cuerda cuando hay más prendas de las que caben en la pantalla; a cada lado pone cuántas quedan |
 | Clic en una prenda | La copia |
 | Doble clic | Abre la imagen, el enlace o el archivo, o edita la nota |
-| Arrastrar a lo largo de la cuerda | Cambia la prenda de sitio |
+| Arrastrar a lo largo de la cuerda | Cambia la prenda de sitio; al llevarla al borde, la cuerda avanza |
 | Arrastrar hacia abajo | Lleva una copia a otra aplicación o carpeta |
 | Soltar un archivo en la cuerda | Lo cuelga donde lo sueltes: pregunta si quieres un acceso directo, mover el original o hacer una copia |
 | Clic en la cruz | La prenda se suelta de las pinzas, cae y desaparece |
@@ -79,7 +80,7 @@ Funciona con el trackpad del portátil y con el Magic Trackpad, no con el Magic 
 
 ## Qué se guarda y qué no
 
-- Caben doce prendas sueltas. Al llegar otra, cae la más antigua.
+- Caben cien prendas sueltas. Al llegar otra, cae la más antigua.
 - **Lo fijado se queda**: cuelga a la izquierda del nudo, con pinzas rojas, no lo empuja nada y sigue ahí al reiniciar.
 - **Los archivos que mueves o copias a la cuerda** se guardan en `~/Library/Application Support/Corda/Archivos`, siguen colgados al reiniciar y no se caen solos. La carpeta se abre desde el menú de Corda.
 - Si descuelgas un original que solo está en la cuerda, Corda avisa y te deja devolverlo a su carpeta o llevarlo a la papelera. Al descolgar una copia, el archivo se queda en esa carpeta.

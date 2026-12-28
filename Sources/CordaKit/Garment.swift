@@ -27,7 +27,16 @@ final class Garment: Equatable {
     var arrival = 0
 
     // Solo para imágenes
-    var picture: CGImage?
+    /// Entera. Si se había aligerado, se vuelve a leer del archivo; nil si ya no está.
+    var picture: CGImage? {
+        get { whole ?? (small == nil ? nil : file.flatMap { try? Data(contentsOf: $0) }.flatMap(Pictures.decode)) }
+        set { (whole, small) = (newValue, nil) }
+    }
+    private var whole: CGImage?
+    private var small: CGImage?
+    var isWhole: Bool { whole != nil }
+    /// Para dibujarla en la cuerda, que no necesita tanto detalle.
+    var look: CGImage? { whole ?? small }
     /// El archivo es una copia guardada por Corda, no una captura del usuario.
     var fileIsOwn = false
     var fingerprint = ""
@@ -43,7 +52,13 @@ final class Garment: Equatable {
 
     var isPaper: Bool { kind == .file || cameAsFile }
     /// Lo que se ve en la hoja.
-    var page: CGImage? { picture ?? preview }
+    var page: CGImage? { look ?? preview }
+
+    /// Una captura entera ocupa decenas de megas en memoria. Se queda una pequeña mientras el archivo esté.
+    func lighten() {
+        guard let whole, hasFile, let small = Pictures.shrink(whole) else { return }
+        (self.whole, self.small) = (nil, small)
+    }
 
     var hasFile: Bool {
         guard let file else { return false }

@@ -90,6 +90,29 @@ final class LineView: NSView, NSDraggingSource {
         onCopy(pressed.garment)
     }
 
+    /// El gesto va a lo ancho; si empezó hacia arriba o hacia abajo no es para la cuerda.
+    private var sideways: Bool?
+
+    /// Dos dedos a lo ancho desplazan la cuerda, siempre hacia donde van ellos. Con ratón, la rueda.
+    override func scrollWheel(with event: NSEvent) {
+        guard !draggingOut else { return }
+        let (x, y) = (event.scrollingDeltaX, event.scrollingDeltaY)
+        guard event.hasPreciseScrollingDeltas else {
+            scene.roll(by: (x != 0 ? x : y) * 60)
+            return
+        }
+        // Con el desplazamiento natural desactivado, macOS lo cuenta al revés de como van los dedos.
+        let distance = event.isDirectionInvertedFromDevice ? x : -x
+        if !event.phase.isDisjoint(with: [.mayBegin, .began]) { sideways = nil }
+        if sideways == nil, x != 0 || y != 0 { sideways = abs(x) >= abs(y) }
+        if !event.phase.isDisjoint(with: [.ended, .cancelled]) {
+            scene.panEnded()
+        } else if sideways == true {
+            if event.phase.isEmpty { scene.coast(by: distance) } else { scene.pan(by: distance) }
+        }
+        if scene.carried == nil { scene.pointerMoved(to: point(event)) }
+    }
+
     override func rightMouseDown(with event: NSEvent) {
         if let hit = scene.garment(at: point(event)) { onMenu(hit.garment, event) }
     }

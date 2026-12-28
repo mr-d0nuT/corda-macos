@@ -89,6 +89,7 @@ final class Storage {
 
     func loadHung() -> [Garment] {
         let records: [Record] = load(hungFile) ?? []
+        var pictures = 0
         return records.compactMap { record in
             let garment = Garment(record.kind, title: record.title, text: record.text)
             garment.pinned = record.pinned
@@ -103,6 +104,8 @@ final class Storage {
                       let picture = Pictures.decode(data) else { return nil }
                 garment.picture = picture
                 garment.fingerprint = Pictures.fingerprint(picture)
+                pictures += 1
+                if pictures > Clothesline.wholePictures { garment.lighten() }
             }
             return garment
         }
