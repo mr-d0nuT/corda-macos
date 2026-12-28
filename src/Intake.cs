@@ -65,15 +65,30 @@ namespace CuerdaWin
 
         public void Text(string text)
         {
-            bool link = WebAddress.IsMatch(text) && Uri.IsWellFormedUriString(text, UriKind.Absolute);
-            if (link ? !_settings.HangLinks : !_settings.HangNotes) return;
-            if (_line.Newest != null && _line.Newest.Text == text) return;
-            Arrived?.Invoke(new Garment
+            if (IsLink(text) ? !_settings.HangLinks : !_settings.HangNotes) return;
+            if (_line.Newest != null && _line.Newest.Kind != GarmentKind.File && _line.Newest.Text == text) return;
+            Arrived?.Invoke(ForText(text));
+        }
+
+        /// <summary>Archivos copiados con Ctrl + C: cuelgan como acceso directo.</summary>
+        public void Files(string[] paths)
+        {
+            if (!_settings.HangFiles || paths.Length == 0) return;
+            if (_line.Newest != null && _line.Newest.Files.AsSpan().SequenceEqual(paths)) return;
+            Arrived?.Invoke(Garment.ForFiles(paths));
+        }
+
+        private static bool IsLink(string text) => WebAddress.IsMatch(text) && Uri.IsWellFormedUriString(text, UriKind.Absolute);
+
+        public static Garment ForText(string text)
+        {
+            bool link = IsLink(text);
+            return new Garment
             {
                 Kind = link ? GarmentKind.Link : GarmentKind.Note,
                 Title = link ? new Uri(text).Host : FirstLine(text),
                 Text = text
-            });
+            };
         }
 
         public static string FirstLine(string text)

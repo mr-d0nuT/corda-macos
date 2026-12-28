@@ -28,6 +28,7 @@ namespace CuerdaWin
         /// <summary>Imagen copiada, en PNG.</summary>
         public event Action<byte[]> PictureCopied;
         public event Action<string> TextCopied;
+        public event Action<string[]> FilesCopied;
 
         public ClipboardInbox(SystemMessages messages, Func<bool> wantsPictures)
         {
@@ -87,8 +88,22 @@ namespace CuerdaWin
                 }
             }
 
+            if (data.GetData(Forms.DataFormats.FileDrop) is string[] files && files.Length > 0)
+            {
+                if (!IsCut(data)) FilesCopied?.Invoke(files);
+                return;
+            }
+
             string text = Forms.Clipboard.ContainsText() ? Forms.Clipboard.GetText().Trim() : "";
             if (text.Length > 0) TextCopied?.Invoke(text);
+        }
+
+        /// <summary>Con Ctrl + X el archivo está a punto de irse a otra carpeta: no hay a qué apuntar.</summary>
+        private static bool IsCut(Forms.IDataObject data)
+        {
+            const int copy = 1, move = 2;
+            return data.GetData("Preferred DropEffect") is MemoryStream effect && effect.Length >= 4 &&
+                   (BitConverter.ToInt32(effect.ToArray(), 0) & (copy | move)) == move;
         }
 
         /// <summary>Los gestores de contraseñas marcan así lo que nadie debe conservar.</summary>
@@ -107,6 +122,14 @@ namespace CuerdaWin
         public void Write(Garment garment)
         {
             Forms.DataObject data = new Forms.DataObject();
+            if (garment.Kind == GarmentKind.File)
+            {
+                StringCollection files = new StringCollection();
+                files.AddRange(Array.FindAll(garment.Files, FileKeeper.Exists));
+                data.SetFileDropList(files);
+                Publish(data);
+                return;
+            }
             if (garment.Kind != GarmentKind.Picture)
             {
                 data.SetText(garment.Text);

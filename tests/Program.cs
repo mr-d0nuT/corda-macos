@@ -1,9 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
+using System.Text;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using ComDataObject = System.Runtime.InteropServices.ComTypes.IDataObject;
 using Drawing = System.Drawing;
 
 namespace CuerdaWin.Tests
@@ -30,6 +35,14 @@ namespace CuerdaWin.Tests
                 Run("La cuerda llena suelta la más antigua, nunca una fijada", LimitSparesPinned);
                 Run("Lo fijado y los ajustes sobreviven a un reinicio", PinnedSurvive);
                 Run("Arrancar con Windows se activa y se quita", StartsWithWindows);
+                Run("Una prenda se cambia de sitio, y al cruzar el nudo se fija", PlaceMovesGarment);
+                Run("Al arrastrar una prenda las demás le hacen sitio", CarryAlongTheLine);
+                Run("Mover un archivo a la cuerda y devolverlo a su carpeta", MoveAndReturn);
+                Run("Mover nunca sustituye otro archivo ni pierde ninguno", MoveNeverOverwrites);
+                Run("Copiar un archivo o una carpeta deja intacto el original", CopyKeepsOriginal);
+                Run("Los archivos movidos y copiados sobreviven a un reinicio", FilesSurvive);
+                Run("Los adjuntos arrastrados desde otra aplicación se guardan", VirtualFiles);
+                Run("Los archivos copiados con Ctrl + C cuelgan una vez", CopiedFiles);
                 Run("La búsqueda ignora mayúsculas y tildes", SearchIgnoresAccents);
                 Run("La prenda descolgada cae y desaparece", GarmentFalls);
             }
@@ -140,7 +153,7 @@ namespace CuerdaWin.Tests
                 File.WriteAllBytes(f, Pictures.EncodePng(Snip(0)));
                 File.SetLastWriteTimeUtc(f, DateTime.UtcNow.AddDays(-9));
             }
-            storage.SavePinned(new[]
+            storage.SaveKept(new[]
             {
                 new Garment { Kind = GarmentKind.Note, Text = "ñandú", Title = "ñandú", Pinned = true },
                 new Garment { Kind = GarmentKind.Picture, FilePath = cached, FileIsCached = true, Pinned = true },
@@ -148,7 +161,7 @@ namespace CuerdaWin.Tests
             });
 
             Storage again = new Storage(folder);
-            List<Garment> pinned = again.LoadPinned();
+            List<Garment> pinned = again.LoadKept();
             Equal(false, again.LoadSettings().HangLinks);
             Equal(2, pinned.Count);
             Equal("ñandú", pinned[0].Text);
@@ -171,6 +184,335 @@ namespace CuerdaWin.Tests
             startup.Set(false);
             startup.Set(false);
             Equal(false, startup.Enabled);
+        }
+
+        private static void PlaceMovesGarment()
+        {
+            Clothesline line = Filled(5);                                   // g4,g3,g2,g1,g0
+            List<Garment> g = line.InOrder("");
+            Equal(true, line.Place(g[0], g[2], g[3]));
+            Equal("g3,g2,g4,g1,g0", Titles(line));
+            Equal("g4", line.Newest.Title);                                 // sigue siendo la última en llegar
+            Equal(false, line.Place(g[0], g[2], g[3]));                     // ya estaba ahí
+            Equal(true, line.Place(g[1], g[4], null));
+            Equal("g2,g4,g1,g0,g3", Titles(line));
+            line.Undo();
+            line.Undo();
+            Equal("g4,g3,g2,g1,g0", Titles(line));
+
+            line.TogglePin(g[4]);                                           // g0 | g4,g3,g2,g1
+            line.TogglePin(g[3]);                                           // g1,g0 | g4,g3,g2
+            Equal("g1,g0,g4,g3,g2", Titles(line));
+            line.Place(g[2], g[3], g[4]);
+            Equal("g1,g2,g0,g4,g3", Titles(line));
+            Equal(true, g[2].Pinned);
+            line.Place(g[2], g[0], g[1]);
+            Equal(false, g[2].Pinned);
+            Equal("g1,g0,g4,g2,g3", Titles(line));
+            line.Undo();
+            line.Undo();
+            Equal(false, g[2].Pinned);
+            Equal("g1,g0,g4,g3,g2", Titles(line));
+
+            // Al llenarse cae la más antigua, no la que esté más a la derecha.
+            Clothesline full = Filled(Clothesline.LooseLimit);
+            List<Garment> f = full.InOrder("");
+            Garment oldest = f[f.Count - 1];
+            full.Place(oldest, null, f[0]);
+            full.Hang(new Garment { Title = "nueva" });
+            Equal(false, full.InOrder("").Contains(oldest));
+            Garment moved = new Garment { Title = "movida", MovedFrom = new[] { "x" } };
+            full.Hang(moved, f[2], f[3]);
+            Equal(f[3], full.InOrder("")[full.InOrder("").IndexOf(moved) + 1]);
+            for (int i = 0; i < 20; i++) full.Hang(new Garment());
+            Equal(true, full.InOrder("").Contains(moved));
+        }
+
+        private static void CarryAlongTheLine()
+        {
+            Clothesline line = Filled(5);
+            LineCanvas canvas = new LineCanvas { Width = 1500, Height = 196 };
+            canvas.Measure(new Size(1500, 196));
+            canvas.Arrange(new Rect(0, 0, 1500, 196));
+            canvas.UpdateLayout();
+            canvas.Show(line.InOrder(""));
+            int copies = 0, out_ = 0;
+            canvas.CopyRequested += g => copies++;
+            canvas.DragRequested += g => out_++;
+            canvas.PlaceRequested += (g, left, right) =>
+            {
+                line.Place(g, left, right);
+                canvas.Show(line.InOrder(""));
+            };
+            // Cinco prendas de 166 con 20 de separación, centradas en 750.
+            Point At(int place) => new Point(750 + (place - 2) * 186, 70);
+
+            canvas.Press(At(0), 1);
+            canvas.CarryTo(At(0) + new Vector(4, 0));                       // un clic que tiembla sigue siendo un clic
+            canvas.Release();
+            Equal(1, copies);
+            Equal("g4,g3,g2,g1,g0", Titles(line));
+
+            canvas.Press(At(0), 1);
+            for (int x = 0; x <= 400; x += 10) canvas.CarryTo(At(0) + new Vector(x, 0));
+            Equal(true, canvas.Carrying);
+            canvas.Release();
+            Equal("g3,g2,g4,g1,g0", Titles(line));
+            Equal(1, copies);
+
+            canvas.Press(At(1), 1);
+            canvas.CarryTo(At(1) + new Vector(300, 20));
+            canvas.CarryTo(At(1) + new Vector(300, 200));                   // sale por abajo: va a otra aplicación
+            Equal(1, out_);
+            Equal(false, canvas.Carrying);
+            Equal("g3,g2,g4,g1,g0", Titles(line));
+        }
+
+        // ---------------------------------------------------------------- archivos
+
+        private static (FileKeeper keeper, string home, string moved, string copies) Files()
+        {
+            string root = Path.Combine(_folder, Guid.NewGuid().ToString("N"));
+            string home = Path.Combine(root, "casa"), moved = Path.Combine(root, "Cuerda"), copies = Path.Combine(root, "copias");
+            Directory.CreateDirectory(home);
+            return (new FileKeeper(moved, copies), home, moved, copies);
+        }
+
+        private static string NewFile(string folder, string name, string text)
+        {
+            string path = Path.Combine(folder, name);
+            File.WriteAllText(path, text);
+            return path;
+        }
+
+        private static Garment Moved(FileKeeper keeper, params string[] paths)
+        {
+            Garment garment = Garment.ForFiles(paths);
+            garment.Files = keeper.Move(paths).ToArray();
+            garment.MovedFrom = paths;
+            return garment;
+        }
+
+        private static void MoveAndReturn()
+        {
+            (FileKeeper keeper, string home, string moved, _) = Files();
+            string file = NewFile(home, "Informe año.txt", "uno");
+            string folder = Path.Combine(home, "Fotos");
+            Directory.CreateDirectory(Path.Combine(folder, "dentro"));
+            NewFile(Path.Combine(folder, "dentro"), "a.txt", "dos");
+
+            Garment garment = Moved(keeper, file, folder);
+            Equal("Informe año.txt y 1 más", garment.Title);
+            Equal(false, File.Exists(file) || Directory.Exists(folder));
+            Equal("uno", File.ReadAllText(Path.Combine(moved, "Informe año.txt")));
+            Equal("dos", File.ReadAllText(Path.Combine(moved, "Fotos", "dentro", "a.txt")));
+            Equal(true, garment.HasFile);
+
+            Equal(true, keeper.Return(garment));
+            Equal("uno", File.ReadAllText(file));
+            Equal("dos", File.ReadAllText(Path.Combine(folder, "dentro", "a.txt")));
+            Equal(0, Directory.GetFileSystemEntries(moved).Length);
+            Equal(true, keeper.Return(garment));                            // devolver dos veces no hace nada
+            Equal(file, garment.Files[0]);
+
+            keeper.Retake(garment);
+            Equal(false, File.Exists(file));
+            Equal("uno", File.ReadAllText(garment.Files[0]));
+            Equal(true, keeper.Return(garment));
+            Equal("uno", File.ReadAllText(file));
+        }
+
+        private static void MoveNeverOverwrites()
+        {
+            (FileKeeper keeper, string home, string moved, string copies) = Files();
+            Directory.CreateDirectory(moved);
+            NewFile(moved, "a.txt", "de antes");
+            string file = NewFile(home, "a.txt", "mío");
+            Garment garment = Moved(keeper, file);
+            Equal("de antes", File.ReadAllText(Path.Combine(moved, "a.txt")));
+            Equal("mío", File.ReadAllText(Path.Combine(moved, "a (2).txt")));
+
+            NewFile(home, "a.txt", "otro que ha ocupado su sitio");
+            Equal(true, keeper.Return(garment));
+            Equal("otro que ha ocupado su sitio", File.ReadAllText(file));
+            Equal("mío", File.ReadAllText(Path.Combine(home, "a (2).txt")));
+
+            // Si el segundo falla, el primero vuelve a su sitio.
+            string good = NewFile(home, "bueno.txt", "bueno");
+            string busy = NewFile(home, "ocupado.txt", "ocupado");
+            using (new FileStream(busy, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                bool failed = false;
+                try { keeper.Move(new[] { good, Path.Combine(home, "no existe.txt") }); }
+                catch { failed = true; }
+                Equal(true, failed);
+                Equal("bueno", File.ReadAllText(good));
+            }
+            Equal("ocupado", File.ReadAllText(busy));
+
+            // Sin carpeta a la que volver, el original se queda a salvo en la de Cuerda.
+            string gone = Path.Combine(home, "se va");
+            Directory.CreateDirectory(gone);
+            Garment orphan = Moved(keeper, NewFile(gone, "b.txt", "huérfano"));
+            Directory.Delete(gone);
+            Equal(false, keeper.Return(orphan));
+            Equal("huérfano", File.ReadAllText(orphan.Files[0]));
+
+            Equal(false, keeper.CanMoveOrCopy(@"C:\"));
+            Equal(false, keeper.CanMoveOrCopy(Path.GetDirectoryName(moved)));
+            Equal(false, keeper.CanMoveOrCopy(copies));
+            Equal(false, keeper.CanMove(orphan.Files[0]));
+            Equal(true, keeper.CanMove(file));
+        }
+
+        private static void CopyKeepsOriginal()
+        {
+            (FileKeeper keeper, string home, _, string copies) = Files();
+            string file = NewFile(home, "a.txt", "uno");
+            string folder = Path.Combine(home, "carpeta");
+            Directory.CreateDirectory(folder);
+            NewFile(folder, "b.txt", "dos");
+            List<string> made = keeper.Copy(new[] { file, folder });
+            Equal("a.txt", Path.GetFileName(made[0]));
+            Equal("uno", File.ReadAllText(made[0]));
+            Equal("dos", File.ReadAllText(Path.Combine(made[1], "b.txt")));
+            Equal("uno", File.ReadAllText(file));
+            Equal("dos", File.ReadAllText(Path.Combine(folder, "b.txt")));
+
+            // Lo antiguo que ya no cuelga va a la papelera. Solo en GitHub, para no llenar la de nadie.
+            string forgotten = keeper.Copy(new[] { file })[0];
+            string recent = keeper.Copy(new[] { file })[0];
+            Directory.SetLastWriteTimeUtc(Path.GetDirectoryName(made[0]), DateTime.UtcNow.AddDays(-9));
+            bool everything = Environment.GetEnvironmentVariable("CI") != null;
+            if (everything) Directory.SetLastWriteTimeUtc(Path.GetDirectoryName(forgotten), DateTime.UtcNow.AddDays(-9));
+            keeper.CleanCopies(made);
+            Equal(true, File.Exists(made[0]) && File.Exists(recent));
+            Equal(!everything, File.Exists(forgotten));
+        }
+
+        private static void FilesSurvive()
+        {
+            string folder = Path.Combine(_folder, "datos con archivos");
+            Storage storage = new Storage(folder);
+            Clothesline line = new Clothesline();
+            Garment moved = Garment.ForFiles(new[] { @"D:\sin conectar\a.txt" });
+            moved.MovedFrom = new[] { @"C:\casa\a.txt" };
+            Garment copy = Garment.ForFiles(new[] { @"C:\copias\b.txt" });
+            copy.FilesAreCopies = true;
+            foreach (Garment g in new[] { Garment.ForFiles(new[] { @"C:\solo enlace.txt" }), copy, moved }) line.Hang(g);
+            storage.SaveKept(line.Kept);
+            List<Garment> kept = new Storage(folder).LoadKept();
+            Equal("a.txt,b.txt", string.Join(",", kept.ConvertAll(g => g.Title)));
+            Equal(@"C:\casa\a.txt", kept[0].MovedFrom[0]);
+            Equal(false, kept[0].Pinned || kept[0].FilesAreCopies);
+            Equal(true, kept[1].FilesAreCopies && kept[1].MovedFrom == null);
+
+            // Lo que guardó la versión 2.0, que solo recordaba lo fijado.
+            File.WriteAllText(Path.Combine(folder, "fijadas.json"), "[{\"Kind\":1,\"Title\":\"t\",\"Text\":\"vieja\"}]");
+            Equal(true, storage.LoadKept()[0].Pinned);
+        }
+
+        private static void VirtualFiles()
+        {
+            (FileKeeper keeper, _, _, string copies) = Files();
+            byte[] big = new byte[200000];
+            new Random(1).NextBytes(big);
+            FakeSource source = new FakeSource(
+                (@"..\..\malo:nombre?.txt", Encoding.UTF8.GetBytes("en memoria"), false),
+                ("adjunto.bin", big, true),
+                ("adjunto.bin", new byte[0], true));
+            DroppedData dropped = DroppedData.Read(new DataObject((object)source), keeper);
+            Equal(3, dropped.Files.Count);
+            Equal(true, dropped.AlreadyCopied);
+            Equal("nombre_.txt", Path.GetFileName(dropped.Files[0]));
+            Equal(true, dropped.Files.TrueForAll(f => f.StartsWith(copies)));
+            Equal("en memoria", File.ReadAllText(dropped.Files[0]));
+            Equal(true, File.ReadAllBytes(dropped.Files[1]).SequenceEqual(big));
+            Equal(0L, new FileInfo(dropped.Files[2]).Length);
+
+            DataObject text = new DataObject();
+            text.SetData(DataFormats.UnicodeText, " https://example.com ");
+            dropped = DroppedData.Read(text, keeper);
+            Equal(0, dropped.Files.Count);
+            Equal(GarmentKind.Link, Intake.ForText(dropped.Text).Kind);
+
+            Equal("archivo", DroppedData.SafeName("..\\"));
+            Equal(120, DroppedData.SafeName(new string('a', 300) + ".pdf").Length);
+        }
+
+        private static void CopiedFiles()
+        {
+            Setup s = new Setup(_folder);
+            s.Intake.Files(new[] { @"C:\a.txt" });
+            s.Intake.Files(new[] { @"C:\a.txt" });
+            Equal(1, s.Line.InOrder("").Count);
+            Equal(false, s.Line.Newest.Stays);
+            s.Intake.Text("a.txt");
+            s.Intake.Files(new[] { @"C:\a.txt", @"C:\b.txt" });
+            Equal(3, s.Line.InOrder("").Count);
+            Equal(true, s.Line.Newest.Matches("b.txt"));
+            s.Settings.HangFiles = false;
+            s.Intake.Files(new[] { @"C:\c.txt" });
+            Equal(3, s.Line.InOrder("").Count);
+        }
+
+        /// <summary>Un programa que ofrece archivos sin tenerlos en el disco, como el correo.</summary>
+        private sealed class FakeSource : ComDataObject
+        {
+            private readonly (string Name, byte[] Data, bool Stream)[] _files;
+            private static readonly short Descriptor = unchecked((short)DataFormats.GetDataFormat("FileGroupDescriptorW").Id);
+            private static readonly short Contents = unchecked((short)DataFormats.GetDataFormat("FileContents").Id);
+
+            public FakeSource(params (string, byte[], bool)[] files) => _files = files;
+
+            public void GetData(ref FORMATETC format, out STGMEDIUM medium)
+            {
+                medium = default;
+                if (format.cfFormat == Descriptor)
+                {
+                    byte[] bytes = new byte[4 + _files.Length * 592];
+                    BitConverter.GetBytes(_files.Length).CopyTo(bytes, 0);
+                    for (int i = 0; i < _files.Length; i++)
+                    {
+                        BitConverter.GetBytes(0x40).CopyTo(bytes, 4 + i * 592);
+                        BitConverter.GetBytes(_files[i].Data.Length).CopyTo(bytes, 4 + i * 592 + 68);
+                        Encoding.Unicode.GetBytes(_files[i].Name).CopyTo(bytes, 4 + i * 592 + 72);
+                    }
+                    medium.tymed = TYMED.TYMED_HGLOBAL;
+                    medium.unionmember = Global(bytes);
+                    return;
+                }
+                (_, byte[] data, bool stream) = _files[format.lindex];
+                medium.tymed = stream ? TYMED.TYMED_ISTREAM : TYMED.TYMED_HGLOBAL;
+                medium.unionmember = Global(data);
+                if (!stream) return;
+                CreateStreamOnHGlobal(medium.unionmember, true, out IStream result);
+                result.SetSize(data.Length);
+                result.Seek(0, 2, IntPtr.Zero);
+                medium.unionmember = Marshal.GetComInterfaceForObject(result, typeof(IStream));
+            }
+
+            private static IntPtr Global(byte[] bytes)
+            {
+                IntPtr handle = GlobalAlloc(0x2, (UIntPtr)(uint)Math.Max(1, bytes.Length));
+                Marshal.Copy(bytes, 0, GlobalLock(handle), bytes.Length);
+                GlobalUnlock(handle);
+                return handle;
+            }
+
+            public int QueryGetData(ref FORMATETC format) => format.cfFormat == Descriptor || format.cfFormat == Contents ? 0 : 1;
+            public void GetDataHere(ref FORMATETC format, ref STGMEDIUM medium) => throw new NotImplementedException();
+            public int GetCanonicalFormatEtc(ref FORMATETC formatIn, out FORMATETC formatOut) { formatOut = default; return 1; }
+            public void SetData(ref FORMATETC formatIn, ref STGMEDIUM medium, bool release) => throw new NotImplementedException();
+            public IEnumFORMATETC EnumFormatEtc(DATADIR direction) => throw new NotImplementedException();
+            public int DAdvise(ref FORMATETC format, ADVF advf, IAdviseSink sink, out int connection) { connection = 0; return 1; }
+            public void DUnadvise(int connection) { }
+            public int EnumDAdvise(out IEnumSTATDATA result) { result = null; return 1; }
+
+            [DllImport("kernel32.dll")] private static extern IntPtr GlobalAlloc(uint flags, UIntPtr size);
+            [DllImport("kernel32.dll")] private static extern IntPtr GlobalLock(IntPtr handle);
+            [DllImport("kernel32.dll")] private static extern bool GlobalUnlock(IntPtr handle);
+            [DllImport("ole32.dll", PreserveSig = false)] private static extern void CreateStreamOnHGlobal(IntPtr handle, bool release, out IStream stream);
         }
 
         private static void SearchIgnoresAccents()
@@ -215,7 +557,7 @@ namespace CuerdaWin.Tests
             public Setup(string folder)
             {
                 Intake = new Intake(Line, Settings, Path.Combine(folder, "cache"));
-                Intake.Arrived += Line.Hang;
+                Intake.Arrived += g => Line.Hang(g);
             }
         }
 

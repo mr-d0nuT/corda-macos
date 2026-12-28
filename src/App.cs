@@ -26,6 +26,8 @@ namespace CuerdaWin
         /// <summary>Monta la aplicación. Al desechar el resultado se liberan atajos, vigilantes e icono.</summary>
         private static IDisposable Start(Application app, string folder)
         {
+            // Lo que se lanza antes de app.Run también debe terminar en el hilo de las ventanas.
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
             Storage storage = new Storage(folder);
             Settings settings = storage.LoadSettings();
             Clothesline line = new Clothesline();
@@ -33,25 +35,32 @@ namespace CuerdaWin
             SystemMessages messages = new SystemMessages();
             ClipboardInbox clipboard = new ClipboardInbox(messages, () => settings.HangPictures);
             ScreenshotInbox screenshots = new ScreenshotInbox(ScreenshotInbox.DefaultFolders());
-            MainWindow window = new MainWindow(line, clipboard, messages);
+            FileKeeper keeper = new FileKeeper(FileKeeper.DefaultMovedFolder(), storage.CopiesFolder);
+            MainWindow window = new MainWindow(line, clipboard, messages, keeper);
             TrayIcon tray = new TrayIcon(settings, StartupShortcut.ForThisUser());
 
-            List<Garment> pinned = storage.LoadPinned();
+            List<Garment> kept = storage.LoadKept();
             HashSet<string> inUse = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (Garment garment in pinned)
+            foreach (Garment garment in kept)
             {
+                inUse.UnionWith(garment.Files);
                 if (garment.Kind != GarmentKind.Picture) continue;
                 garment.Thumbnail = GarmentArt.Thumbnail(garment);
                 inUse.Add(garment.FilePath);
                 window.ReadText(garment);
             }
-            line.Restore(pinned);
-            line.Changed += () => storage.SavePinned(line.Pinned);
-            _ = Task.Run(() => storage.CleanCache(inUse));
+            line.Restore(kept);
+            line.Changed += () => storage.SaveKept(line.Kept);
+            _ = Task.Run(() =>
+            {
+                storage.CleanCache(inUse);
+                keeper.CleanCopies(inUse);
+            });
 
             intake.Arrived += window.Hang;
             clipboard.PictureCopied += png => intake.Picture(png, null);
             clipboard.TextCopied += intake.Text;
+            clipboard.FilesCopied += intake.Files;
             screenshots.ScreenshotSaved += (path, data) => app.Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (settings.HangPictures) intake.Picture(data, path);

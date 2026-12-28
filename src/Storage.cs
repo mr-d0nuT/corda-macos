@@ -11,15 +11,16 @@ namespace CuerdaWin
         public bool HangPictures { get; set; } = true;
         public bool HangNotes { get; set; } = true;
         public bool HangLinks { get; set; } = true;
+        public bool HangFiles { get; set; } = true;
     }
 
     /// <summary>
-    /// Ajustes y prendas fijadas, en %LOCALAPPDATA%\Cuerda. Lo que no se fija no se
-    /// guarda: desaparece al cerrar la aplicación.
+    /// Ajustes, prendas fijadas y archivos movidos o copiados a la cuerda, en
+    /// %LOCALAPPDATA%\Cuerda. Lo demás no se guarda: desaparece al cerrar la aplicación.
     /// </summary>
     internal sealed class Storage
     {
-        private sealed class PinnedRecord
+        private sealed class KeptRecord
         {
             public GarmentKind Kind { get; set; }
             public string Title { get; set; }
@@ -27,6 +28,10 @@ namespace CuerdaWin
             public string FilePath { get; set; }
             public bool FileIsCached { get; set; }
             public DateTime HungAt { get; set; }
+            public bool Pinned { get; set; } = true;   // la versión 2.0 solo guardaba lo fijado
+            public string[] Files { get; set; }
+            public string[] MovedFrom { get; set; }
+            public bool FilesAreCopies { get; set; }
         }
 
         private readonly string _folder;
@@ -38,36 +43,41 @@ namespace CuerdaWin
         }
 
         public string CacheFolder => Path.Combine(_folder, "Cache");
+        public string CopiesFolder => Path.Combine(_folder, "Archivos");
         private string SettingsFile => Path.Combine(_folder, "ajustes.json");
-        private string PinnedFile => Path.Combine(_folder, "fijadas.json");
+        private string KeptFile => Path.Combine(_folder, "fijadas.json");
 
         public Settings LoadSettings() => Load<Settings>(SettingsFile) ?? new Settings();
         public void SaveSettings(Settings settings) => Save(SettingsFile, settings);
 
-        public void SavePinned(IEnumerable<Garment> pinned)
+        public void SaveKept(IEnumerable<Garment> kept)
         {
-            List<PinnedRecord> records = new List<PinnedRecord>();
-            foreach (Garment g in pinned)
+            List<KeptRecord> records = new List<KeptRecord>();
+            foreach (Garment g in kept)
             {
-                records.Add(new PinnedRecord
+                records.Add(new KeptRecord
                 {
+                    Pinned = g.Pinned, Files = g.Files, MovedFrom = g.MovedFrom, FilesAreCopies = g.FilesAreCopies,
                     Kind = g.Kind, Title = g.Title, Text = g.Text,
                     FilePath = g.FilePath, FileIsCached = g.FileIsCached, HungAt = g.HungAt
                 });
             }
-            Save(PinnedFile, records);
+            Save(KeptFile, records);
         }
 
-        public List<Garment> LoadPinned()
+        public List<Garment> LoadKept()
         {
             List<Garment> garments = new List<Garment>();
-            foreach (PinnedRecord r in Load<List<PinnedRecord>>(PinnedFile) ?? new List<PinnedRecord>())
+            foreach (KeptRecord r in Load<List<KeptRecord>>(KeptFile) ?? new List<KeptRecord>())
             {
                 Garment g = new Garment
                 {
-                    Kind = r.Kind, Title = r.Title ?? "", Text = r.Text ?? "", Pinned = true,
-                    FilePath = r.FilePath, FileIsCached = r.FileIsCached, HungAt = r.HungAt
+                    Kind = r.Kind, Title = r.Title ?? "", Text = r.Text ?? "", Pinned = r.Pinned,
+                    FilePath = r.FilePath, FileIsCached = r.FileIsCached, HungAt = r.HungAt,
+                    Files = r.Files ?? Array.Empty<string>(), MovedFrom = r.MovedFrom, FilesAreCopies = r.FilesAreCopies
                 };
+                // Un archivo que falta no se descarta: puede estar en un disco sin conectar.
+                if (g.Kind == GarmentKind.File && g.Files.Length == 0) continue;
                 if (g.Kind == GarmentKind.Picture)
                 {
                     try { g.Picture = g.HasFile ? Pictures.Decode(File.ReadAllBytes(g.FilePath)) : null; }

@@ -17,6 +17,7 @@ namespace CuerdaWin
         private const double GarmentGap = 20.0;
         private const double KnotGap = 26.0;
         private const double SideMargin = 28.0;
+        private const double SlotWidth = 166.0;
 
         /// <summary>Un valor con inercia: muelle amortiguado hacia un objetivo.</summary>
         private struct Spring
@@ -45,7 +46,7 @@ namespace CuerdaWin
             public double Target;
             public bool Placed;
             public bool Fallen;     // ya no cuelga: solo guarda el hueco
-            public (GarmentLook, bool, bool, double, string)? Painted;
+            public (GarmentLook, bool, bool, double, string, string, object)? Painted;
 
             public Hanger()
             {
@@ -58,6 +59,7 @@ namespace CuerdaWin
         }
 
         private readonly VisualCollection _layers;
+        private readonly DrawingVisual _backdrop = new DrawingVisual();
         private readonly DrawingVisual _rope = new DrawingVisual();
         private readonly DrawingVisual _knot = new DrawingVisual();
         private readonly ContainerVisual _garments = new ContainerVisual();
@@ -70,6 +72,11 @@ namespace CuerdaWin
         private bool _crossHovered;
         private Garment _pressed;
         private Point _pressedAt;
+        private List<Garment> _shown = new List<Garment>();
+        private Hanger _carried;        // la que se está llevando a otro sitio de la cuerda
+        private double _grip;           // del ratón al centro de la prenda que se lleva
+        private int _slot = -1;         // hueco abierto para lo que se va a soltar, o -1
+        private bool _catchesDrops;
         private Garment _copied;
         private DateTime _copiedUntil;
         private string _messageText = "";
@@ -82,16 +89,38 @@ namespace CuerdaWin
         public event Action<Garment> TakeDownRequested;
         public event Action<Garment> DragRequested;
         public event Action<Garment> MenuRequested;
+        /// <summary>La prenda se ha dejado entre estas dos; en los extremos, null.</summary>
+        public event Action<Garment, Garment, Garment> PlaceRequested;
+        /// <summary>Se ha soltado algo de fuera entre estas dos prendas, a esta altura de la cuerda.</summary>
+        public event Action<IDataObject, Garment, Garment, double> DropRequested;
 
         public Garment Selected { get; set; }
         public bool ShowNumbers { get; set; }
         public bool HasGaps => _hangers.Exists(h => h.Fallen);
+        public bool Carrying => _carried != null;
+
+        /// <summary>
+        /// Lo transparente de la ventana no recibe nada de lo que se arrastra. Mientras haya
+        /// un botón pulsado se rellena con un color que no se ve, para poder soltar entre prendas.
+        /// </summary>
+        public bool CatchesDrops
+        {
+            get => _catchesDrops;
+            set
+            {
+                if (_catchesDrops == value) return;
+                _catchesDrops = value;
+                using (DrawingContext dc = _backdrop.RenderOpen())
+                    if (value) dc.DrawRectangle(Theme.Brush(1, 128, 128, 128), null, new Rect(0, 0, ActualWidth, ActualHeight));
+            }
+        }
 
         public LineCanvas()
         {
             Focusable = true;
+            AllowDrop = true;
             FocusVisualStyle = null;
-            _layers = new VisualCollection(this) { _rope, _knot, _garments, _message };
+            _layers = new VisualCollection(this) { _backdrop, _rope, _knot, _garments, _message };
             DrawKnot();
             SizeChanged += (s, e) => { Arrange(true); Step(0); };
             // Con la cuerda recogida no se anima nada: ni CPU ni batería.
@@ -116,6 +145,12 @@ namespace CuerdaWin
         /// <summary>Pone las prendas indicadas, de izquierda a derecha, y conserva los huecos abiertos.</summary>
         public void Show(List<Garment> garments)
         {
+            _shown = garments;
+            if (_carried != null && !garments.Contains(_carried.Garment))
+            {
+                _carried = null;
+                ReleaseMouseCapture();
+            }
             List<Hanger> next = new List<Hanger>();
             foreach (Garment garment in garments)
             {
@@ -142,6 +177,7 @@ namespace CuerdaWin
 
             _hangers.Clear();
             _hangers.AddRange(next);
+            _slot = Math.Min(_slot, _hangers.Count);
             if (_hovered != null && !garments.Contains(_hovered)) _hovered = null;
             if (Selected != null && !garments.Contains(Selected)) Selected = null;
             Stack();
@@ -213,10 +249,12 @@ namespace CuerdaWin
             for (int i = 0; i < _hangers.Count; i++)
             {
                 double width = GarmentArt.Cloth(_hangers[i].Garment).Width;
-                if (i > 0) cursor += _hangers[i - 1].Garment.Pinned && !_hangers[i].Garment.Pinned ? KnotGap + GarmentGap : GarmentGap;
+                if (i > 0) cursor += IsPinned(i - 1) && !IsPinned(i) ? KnotGap + GarmentGap : GarmentGap;
+                if (i == _slot) cursor += SlotWidth + GarmentGap;
                 centers[i] = cursor + width / 2;
                 cursor += width;
             }
+            if (_slot == _hangers.Count) cursor += GarmentGap + SlotWidth;
 
             double first = centers[0];
             double span = centers[centers.Length - 1] - first;
@@ -233,6 +271,23 @@ namespace CuerdaWin
                 hanger.X = new Spring { Value = hanger.Target };
                 hanger.Placed = true;
             }
+        }
+
+        /// <summary>De qué lado del nudo está. La que se lleva cambia según por dónde pase.</summary>
+        private bool IsPinned(int index)
+        {
+            Hanger hanger = _hangers[index];
+            if (hanger != _carried) return hanger.Garment.Pinned;
+            Neighbours(index - 1, index + 1, out Garment left, out Garment right);
+            return Clothesline.PinnedBetween(left, hanger.Garment, right);
+        }
+
+        /// <summary>Las prendas colgadas más cercanas, saltando los huecos.</summary>
+        private void Neighbours(int before, int after, out Garment left, out Garment right)
+        {
+            left = right = null;
+            for (int i = before; i >= 0 && left == null; i--) if (!_hangers[i].Fallen) left = _hangers[i].Garment;
+            for (int i = after; i < _hangers.Count && right == null; i++) if (!_hangers[i].Fallen) right = _hangers[i].Garment;
         }
 
         /// <summary>La prenda bajo el ratón se pinta encima de las demás.</summary>
@@ -261,7 +316,7 @@ namespace CuerdaWin
         {
             foreach (Hanger h in _hangers)
             {
-                h.X.Pull(h.Target, 110, 17, dt);
+                if (h != _carried) h.X.Pull(h.Target, 110, 17, dt);
                 if (h.Fallen) continue;
                 // La brisa avanza de izquierda a derecha, como una ola.
                 double wind = 1.7 * Math.Sin(now * 0.95 - h.X.Value * 0.0065) + 0.6 * Math.Sin(now * 2.3 - h.X.Value * 0.013);
@@ -307,7 +362,8 @@ namespace CuerdaWin
                     g == _copied && DateTime.UtcNow < _copiedUntil,
                     ShowNumbers && number <= 9 ? number : 0);
 
-                (GarmentLook, bool, bool, double, string) state = (look, g.Pinned, Theme.IsLight, dpi, g.Text);
+                (GarmentLook, bool, bool, double, string, string, object) state =
+                    (look, g.Pinned, Theme.IsLight, dpi, g.Text, g.Detail, g.Thumbnail);
                 if (h.Painted != state)
                 {
                     h.Painted = state;
@@ -365,7 +421,7 @@ namespace CuerdaWin
 
                 if (_hangers.Count == 0)
                 {
-                    GarmentArt.DrawLabel(dc, "Aún no hay nada tendido. Haz una captura con Win + Mayús + S o copia algo.",
+                    GarmentArt.DrawLabel(dc, "Aún no hay nada tendido. Haz una captura con Win + Mayús + S, copia algo o arrastra un archivo.",
                         new Point(ActualWidth / 2, rope.HeightAt(ActualWidth / 2) + 34), 12.5, dpi);
                 }
             }
@@ -392,8 +448,9 @@ namespace CuerdaWin
         /// <summary>El nudo separa lo fijado, a su izquierda, del resto.</summary>
         private void PlaceKnot()
         {
-            int next = _hangers.FindIndex(h => !h.Garment.Pinned);
-            bool visible = next > 0;
+            int next = 0;
+            while (next < _hangers.Count && IsPinned(next)) next++;
+            bool visible = next > 0 && next < _hangers.Count;
             _knot.Opacity = visible ? 1 : 0;
             if (!visible) return;
             Hanger a = _hangers[next - 1], b = _hangers[next];
@@ -438,6 +495,7 @@ namespace CuerdaWin
         private void Leave()
         {
             _pressed = null;
+            StopCarrying();
             _crossHovered = false;
             if (_hovered == null) return;
             _hovered = null;
@@ -447,6 +505,12 @@ namespace CuerdaWin
         protected override void OnMouseMove(MouseEventArgs e)
         {
             Point p = e.GetPosition(this);
+            if (_pressed != null || _carried != null)
+            {
+                if (e.LeftButton == MouseButtonState.Pressed) CarryTo(p);
+                else ReleaseMouseCapture();
+                return;
+            }
             Hanger hanger = Find(p, out _crossHovered);
             if (hanger?.Garment != _hovered)
             {
@@ -455,38 +519,154 @@ namespace CuerdaWin
                 Stack();
             }
             Cursor = hanger != null ? Cursors.Hand : Cursors.Arrow;
-
-            if (_pressed != null && e.LeftButton == MouseButtonState.Pressed && (p - _pressedAt).Length > 12)
-            {
-                Garment dragged = _pressed;
-                _pressed = null;
-                DragRequested?.Invoke(dragged);
-            }
         }
 
         protected override void OnMouseLeave(MouseEventArgs e)
         {
-            Garment dragged = e.LeftButton == MouseButtonState.Pressed ? _pressed : null;
-            Leave();
-            if (dragged != null) DragRequested?.Invoke(dragged);
+            if (!IsMouseCaptured) Leave();
         }
 
-        protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+        protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) => Press(e.GetPosition(this), e.ClickCount);
+        protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) => Release();
+
+        internal void Press(Point p, int clicks)
         {
             _pressed = null;
-            _pressedAt = e.GetPosition(this);
-            Hanger hanger = Find(_pressedAt, out bool cross);
+            _pressedAt = p;
+            Hanger hanger = Find(p, out bool cross);
             if (hanger == null) return;
             if (cross) TakeDownRequested?.Invoke(hanger.Garment);
-            else if (e.ClickCount == 2) OpenRequested?.Invoke(hanger.Garment);
-            else _pressed = hanger.Garment;
+            else if (clicks == 2) OpenRequested?.Invoke(hanger.Garment);
+            else
+            {
+                _pressed = hanger.Garment;
+                // Sin capturarlo, el ratón se perdería al cruzar lo transparente entre dos prendas.
+                CaptureMouse();
+            }
         }
 
-        protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+        internal void Release()
         {
             Garment clicked = _pressed;
+            Hanger carried = _carried;
+            Garment left = null, right = null;
+            if (carried != null)
+            {
+                int index = _hangers.IndexOf(carried);
+                Neighbours(index - 1, index + 1, out left, out right);
+            }
             _pressed = null;
-            if (clicked != null) CopyRequested?.Invoke(clicked);
+            _carried = null;
+            ReleaseMouseCapture();
+            if (carried != null) PlaceRequested?.Invoke(carried.Garment, left, right);
+            else if (clicked != null) CopyRequested?.Invoke(clicked);
+        }
+
+        protected override void OnLostMouseCapture(MouseEventArgs e)
+        {
+            _pressed = null;
+            StopCarrying();
+        }
+
+        // ---------------------------------------------------------------- llevar una prenda
+
+        /// <summary>La prenda corre por la cuerda con el ratón y las demás le hacen sitio.</summary>
+        internal void CarryTo(Point p)
+        {
+            if (_carried == null)
+            {
+                if ((p - _pressedAt).Length <= 12) return;
+                _carried = _hangers.Find(h => h.Garment == _pressed && !h.Fallen);
+                _pressed = null;
+                if (_carried == null) return;
+                _grip = _carried.X.Value - _pressedAt.X;
+                _hovered = _carried.Garment;
+                _crossHovered = false;
+                Stack();
+            }
+
+            // Fuera de la franja deja de ser un cambio de sitio: se arrastra a otra aplicación.
+            if (p.Y > ActualHeight || p.Y < -40 || p.X < 0 || p.X > ActualWidth)
+            {
+                Garment garment = _carried.Garment;
+                StopCarrying();
+                DragRequested?.Invoke(garment);
+                return;
+            }
+
+            double x = p.X + _grip;
+            // La tela se queda atrás al correr.
+            _carried.Sway.Speed -= Math.Max(-25, Math.Min(25, (x - _carried.X.Value) * 1.5));
+            _carried.X = new Spring { Value = x };
+            int at = _hangers.FindAll(h => h != _carried && h.Target < x).Count;
+            if (at == _hangers.IndexOf(_carried)) return;
+            _hangers.Remove(_carried);
+            _hangers.Insert(at, _carried);
+            Arrange(false);
+        }
+
+        /// <summary>Deja la prenda donde estaba.</summary>
+        public void StopCarrying()
+        {
+            if (_carried == null) return;
+            _carried = null;
+            ReleaseMouseCapture();
+            Show(_shown);
+        }
+
+        // ---------------------------------------------------------------- soltar algo de fuera
+
+        /// <summary>Copiar siempre: si se dijera "mover", el programa de origen borraría el original.</summary>
+        private static DragDropEffects EffectOf(DragEventArgs e)
+        {
+            if (!DroppedData.CanRead(e.Data)) return DragDropEffects.None;
+            if ((e.AllowedEffects & DragDropEffects.Copy) != 0) return DragDropEffects.Copy;
+            return e.AllowedEffects & DragDropEffects.Link;
+        }
+
+        protected override void OnDragEnter(DragEventArgs e) => OnDragOver(e);
+
+        protected override void OnDragOver(DragEventArgs e)
+        {
+            e.Handled = true;
+            e.Effects = EffectOf(e);
+            if (e.Effects == DragDropEffects.None) return;
+            ShowMessage("Suéltalo para colgarlo aquí");
+            OpenSlot(e.GetPosition(this).X);
+        }
+
+        protected override void OnDragLeave(DragEventArgs e)
+        {
+            e.Handled = true;
+            CloseSlot();
+        }
+
+        protected override void OnDrop(DragEventArgs e)
+        {
+            e.Handled = true;
+            e.Effects = EffectOf(e);
+            if (e.Effects == DragDropEffects.None) return;
+            double x = e.GetPosition(this).X;
+            OpenSlot(x);
+            _messageUntil = DateTime.MinValue;
+            Neighbours(_slot - 1, _slot, out Garment left, out Garment right);
+            // El hueco sigue abierto hasta que se decida: lo cierra quien atiende el aviso.
+            DropRequested?.Invoke(e.Data, left, right, x);
+        }
+
+        private void OpenSlot(double x)
+        {
+            int at = _hangers.FindAll(h => h.Target < x).Count;
+            if (at == _slot) return;
+            _slot = at;
+            Arrange(false);
+        }
+
+        public void CloseSlot()
+        {
+            if (_slot < 0) return;
+            _slot = -1;
+            Arrange(false);
         }
 
         protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)

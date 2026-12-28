@@ -28,6 +28,7 @@ namespace CuerdaWin
         [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
         [DllImport("user32.dll")] public static extern bool GetCursorPos(out ScreenPoint point);
         [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr icon);
+        [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
         [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hwnd, int index);
         [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr hwnd, int index, int value);
         [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
@@ -40,6 +41,9 @@ namespace CuerdaWin
             if (clickThrough) style |= StyleTransparent | StyleNoActivate;
             SetWindowLong(hwnd, ExtendedStyle, style);
         }
+
+        /// <summary>Algún botón del ratón está pulsado, en cualquier programa.</summary>
+        public static bool IsMouseButtonDown() => GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0;
 
         /// <summary>Hay un juego, un vídeo o una presentación a pantalla completa.</summary>
         public static bool IsFullScreenBusy()

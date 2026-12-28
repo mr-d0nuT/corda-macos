@@ -2,7 +2,7 @@
 
 **Tu portapapeles, tendido al sol.**
 
-Cuerda tiende en el borde superior de la pantalla las capturas que haces y los textos, enlaces e imágenes que copias. Acerca el ratón arriba y la cuerda baja; apártalo y se recoge. Para Windows 10 y 11, sin conexión y sin cuentas.
+Cuerda tiende en el borde superior de la pantalla las capturas que haces, los textos, enlaces, imágenes y archivos que copias, y los archivos que arrastras hasta ella. Acerca el ratón arriba y la cuerda baja; apártalo y se recoge. Para Windows 10 y 11, sin conexión y sin cuentas.
 
 ![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
 
@@ -20,8 +20,10 @@ Si ya tenías Cuerda, instálala encima: el instalador cierra la versión abiert
 | :--- | :--- |
 | Dejar el puntero arriba, en el centro | Baja la cuerda en ese monitor |
 | Clic en una prenda | La copia |
-| Doble clic | Abre la imagen o el enlace, o edita la nota |
-| Arrastrar | Lleva una copia a otra aplicación o carpeta |
+| Doble clic | Abre la imagen, el enlace o el archivo, o edita la nota |
+| Arrastrar por la cuerda | Cambia la prenda de sitio. Al cruzar el nudo, se fija o deja de estar fijada |
+| Arrastrar hacia abajo, fuera de la cuerda | Lleva una copia a otra aplicación o carpeta |
+| Soltar archivos, enlaces o texto en la cuerda | Los cuelga donde los sueltes |
 | Clic en la cruz | La prenda se suelta de las pinzas, cae y desaparece |
 | Clic derecho | Copiar el texto de la imagen, guardar, fijar, dejar flotando… |
 
@@ -29,26 +31,41 @@ Si ya tenías Cuerda, instálala encima: el instalador cierra la versión abiert
 | :--- | :--- |
 | `Ctrl` + `Alt` + `T` | Muestra u oculta la cuerda |
 | `Ctrl` + `Alt` + `F` | Busca, también dentro de las capturas |
-| `Ctrl` + `1` … `9` | Copia una de las nueve más recientes |
+| `Ctrl` + `1` … `9` | Copia una de las nueve primeras a la derecha del nudo |
 | `←` `→` y `Enter` | Recorre la cuerda y copia |
 | `Supr` | Descuelga la prenda seleccionada |
-| `Ctrl` + `Z` | Devuelve lo último que descolgaste o fijaste |
+| `Ctrl` + `Z` | Deshace lo último que descolgaste, fijaste o cambiaste de sitio |
 | `Esc` | Recoge la cuerda |
 
 Los atajos sin `Alt` funcionan con la cuerda abierta y activa: ábrela con el teclado o haz clic en ella.
 
 ![La prenda se suelta de una pinza, luego de la otra, cae y se desvanece](docs/imagenes/caida.png)
 
+## Archivos
+
+Arrastra archivos o carpetas hasta arriba, en el centro de la pantalla. Cuando baje la cuerda, suéltalos y elige:
+
+| | Dónde queda el original | Al descolgar |
+| :--- | :--- | :--- |
+| **Crear un acceso directo** | En su sitio | No le pasa nada |
+| **Mover el original a la cuerda** | En `Documentos\Cuerda` | Vuelve a su carpeta |
+| **Colgar una copia** | En su sitio | La copia va a la papelera pasado un día, la próxima vez que se abra Cuerda |
+
+- Cuerda nunca borra un original ni sustituye otro archivo: si el nombre está ocupado, añade un número. Si la carpeta de la que salió ya no existe, el original se queda en `Documentos\Cuerda`.
+- Los archivos movidos y las copias siguen colgados al reiniciar. Un acceso directo, solo si lo fijas.
+- Los adjuntos del correo y lo que sale de un `.zip` o del navegador no tienen un original en el disco: se cuelga siempre una copia, sin preguntar.
+- Al copiar un archivo con `Ctrl` + `C` cuelga un acceso directo. Con `Ctrl` + `X`, no.
+
 ## Qué se guarda y qué no
 
-- Caben doce prendas sueltas. Al llegar otra, cae la más antigua.
+- Caben doce prendas de paso. Al llegar otra, cae la más antigua. Lo fijado, lo movido y las copias de archivos no cuentan.
 - **Lo fijado se queda**: cuelga a la izquierda del nudo, con pinzas rojas, no lo empuja nada y sigue ahí al reiniciar.
 - Lo demás se olvida al cerrar Cuerda. Las imágenes copiadas pasan por `%LOCALAPPDATA%\Cuerda\Cache`, que se limpia sola al arrancar cuando tienen más de un día.
 - Descolgar una captura no borra su archivo de la carpeta de capturas.
 - Se ignoran las contraseñas que los gestores marcan como privadas.
 - Nada sale del equipo. El texto de las capturas se lee con el OCR de Windows.
 
-En el menú del icono, junto al reloj, puedes elegir si se cuelgan imágenes, textos o enlaces.
+En el menú del icono, junto al reloj, puedes elegir si se cuelgan imágenes, textos, enlaces o archivos copiados. Lo que arrastras a la cuerda se cuelga siempre.
 
 ## Compilar
 
@@ -67,6 +84,8 @@ Cada cambio en `main` pasa las pruebas, genera el instalador, lo publica en Rele
 | `Clothesline.cs`, `Garment.cs` | Qué cuelga, en qué orden, fijar y deshacer |
 | `ClipboardInbox.cs`, `ScreenshotInbox.cs` | Entradas: portapapeles y carpeta de capturas |
 | `Intake.cs`, `EchoFilter.cs` | Qué se cuelga; evita que una captura salga repetida |
+| `DroppedData.cs`, `HangChoice.cs` | Lo que se suelta en la cuerda y la pregunta de qué hacer con ello |
+| `FileKeeper.cs`, `FileLook.cs` | Mover, devolver y copiar archivos; su icono y tamaño |
 | `LineCanvas.cs`, `RopeShape.cs`, `GarmentArt.cs` | La cuerda, el viento y el dibujo de las prendas |
 | `FallMotion.cs`, `FallingGarment.cs` | La caída al descolgar |
 | `MainWindow.cs` | Mostrar, ocultar, ratón, teclado y búsqueda |

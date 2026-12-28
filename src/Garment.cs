@@ -4,7 +4,7 @@ using System.Windows.Media.Imaging;
 
 namespace CuerdaWin
 {
-    internal enum GarmentKind { Picture, Note, Link }
+    internal enum GarmentKind { Picture, Note, Link, File }
 
     /// <summary>Una prenda: cada cosa que cuelga de la cuerda.</summary>
     internal sealed class Garment
@@ -25,7 +25,36 @@ namespace CuerdaWin
         public string Fingerprint = "";
         public string RecognizedText = "";
 
-        public bool HasFile => !string.IsNullOrEmpty(FilePath) && File.Exists(FilePath);
+        // Solo para archivos y carpetas
+        public string[] Files = Array.Empty<string>();
+        /// <summary>De dónde salió cada original, si se ha movido a la cuerda. Si no, null.</summary>
+        public string[] MovedFrom;
+        /// <summary>Los archivos son copias guardadas por Cuerda.</summary>
+        public bool FilesAreCopies;
+        /// <summary>Tipo y tamaño. Se lee aparte, porque el disco puede ser lento.</summary>
+        public string Detail = "";
+
+        /// <summary>Orden de llegada. No cambia al mover la prenda por la cuerda.</summary>
+        public int Turn;
+
+        /// <summary>Sigue colgada al reiniciar y ninguna prenda nueva la empuja.</summary>
+        public bool Stays => Pinned || MovedFrom != null || FilesAreCopies;
+
+        public bool HasFile => Kind == GarmentKind.File
+            ? Array.Exists(Files, FileKeeper.Exists)
+            : !string.IsNullOrEmpty(FilePath) && File.Exists(FilePath);
+
+        public static Garment ForFiles(string[] paths)
+        {
+            string[] names = Array.ConvertAll(paths, FileKeeper.NameOf);
+            return new Garment
+            {
+                Kind = GarmentKind.File,
+                Title = names[0] + (names.Length > 1 ? " y " + (names.Length - 1) + " más" : ""),
+                Text = string.Join("\n", names),
+                Files = paths
+            };
+        }
 
         public bool Matches(string query)
         {

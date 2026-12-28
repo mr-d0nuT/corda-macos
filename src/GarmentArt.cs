@@ -32,6 +32,10 @@ namespace CuerdaWin
         private static readonly Color DenimThread = Color.FromRgb(222, 178, 108);
         private static readonly Color DenimInk = Color.FromRgb(244, 246, 250);
         private static readonly Color DenimFaint = Color.FromRgb(190, 204, 226);
+        private static readonly Color Sage = Color.FromRgb(214, 225, 206);
+        private static readonly Color SageThread = Color.FromRgb(120, 146, 108);
+        private static readonly Color SageInk = Color.FromRgb(36, 48, 34);
+        private static readonly Color SageFaint = Color.FromRgb(78, 96, 72);
 
         private static readonly Typeface Regular = Face(FontWeights.Normal);
         private static readonly Typeface Strong = Face(FontWeights.SemiBold);
@@ -100,9 +104,8 @@ namespace CuerdaWin
         {
             Rect cloth = Cloth(garment);
             Rect inside = Inside(cloth);
-            bool denim = garment.Kind == GarmentKind.Link;
-            Color fabric = denim ? Denim : Linen;
-            Color thread = denim ? DenimThread : LinenThread;
+            Color fabric = garment.Kind == GarmentKind.Link ? Denim : garment.Kind == GarmentKind.File ? Sage : Linen;
+            Color thread = garment.Kind == GarmentKind.Link ? DenimThread : garment.Kind == GarmentKind.File ? SageThread : LinenThread;
 
             Geometry shape = ClothShape(cloth);
             DrawShadow(dc, shape, cloth, look.Hovered ? 1.35 : 1.0);
@@ -118,6 +121,10 @@ namespace CuerdaWin
             else if (garment.Kind == GarmentKind.Note)
             {
                 DrawNote(dc, garment, inside, dpi);
+            }
+            else if (garment.Kind == GarmentKind.File)
+            {
+                DrawFile(dc, garment, inside, dpi);
             }
             else
             {
@@ -252,6 +259,25 @@ namespace CuerdaWin
             if (rest.Length > 0)
                 dc.DrawText(Text(rest, Regular, 9.5, DenimFaint, dpi, r.Width - 8, 27), new Point(r.X + 4, r.Top + 60));
             DrawTime(dc, garment, r, DenimFaint, dpi);
+        }
+
+        private static void DrawFile(DrawingContext dc, Garment garment, Rect r, double dpi)
+        {
+            Rect icon = new Rect(r.X + 4, r.Top + 9, 42, 42);
+            if (garment.Thumbnail != null)
+            {
+                double scale = Math.Min(icon.Width / garment.Thumbnail.PixelWidth, icon.Height / garment.Thumbnail.PixelHeight);
+                Size size = new Size(garment.Thumbnail.PixelWidth * scale, garment.Thumbnail.PixelHeight * scale);
+                dc.DrawImage(garment.Thumbnail, new Rect(new Point(
+                    icon.X + (icon.Width - size.Width) / 2, icon.Y + (icon.Height - size.Height) / 2), size));
+            }
+            string origin = garment.MovedFrom != null ? "Original" : garment.FilesAreCopies ? "Copia" : "Acceso directo";
+            dc.DrawText(Text(origin, Regular, 9.5, SageFaint, dpi, r.Width - 56, 14), new Point(icon.Right + 7, r.Top + 24));
+            // Un nombre sin espacios también puede partirse, detrás de estos signos.
+            string name = garment.Title.Replace("_", "_\u200B").Replace("-", "-\u200B").Replace(".", ".\u200B");
+            dc.DrawText(Text(name, Strong, 11, SageInk, dpi, r.Width - 8, 30), new Point(r.X + 4, r.Top + 55));
+            dc.DrawText(Text(garment.Detail, Regular, 8.2, SageFaint, dpi, r.Width - 44, 12), new Point(r.X + 4, r.Bottom - 12));
+            DrawTime(dc, garment, r, SageFaint, dpi);
         }
 
         private static void DrawTime(DrawingContext dc, Garment garment, Rect r, Color color, double dpi)

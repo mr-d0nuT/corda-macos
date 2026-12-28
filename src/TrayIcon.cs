@@ -27,6 +27,7 @@ namespace CuerdaWin
             menu.Items.Add(Option("Colgar imágenes y capturas", settings.HangPictures, on => settings.HangPictures = on));
             menu.Items.Add(Option("Colgar textos", settings.HangNotes, on => settings.HangNotes = on));
             menu.Items.Add(Option("Colgar enlaces", settings.HangLinks, on => settings.HangLinks = on));
+            menu.Items.Add(Option("Colgar archivos copiados", settings.HangFiles, on => settings.HangFiles = on));
             menu.Items.Add(new ToolStripSeparator());
             ToolStripMenuItem withWindows = new ToolStripMenuItem("Arrancar con Windows");
             withWindows.Click += (s, e) =>
@@ -63,7 +64,7 @@ namespace CuerdaWin
         /// <summary>Una camiseta tendida; en gris si no se cuelga nada.</summary>
         private void Redraw()
         {
-            bool active = _settings.HangPictures || _settings.HangNotes || _settings.HangLinks;
+            bool active = _settings.HangPictures || _settings.HangNotes || _settings.HangLinks || _settings.HangFiles;
             Icon previous = _icon.Icon;
             using (Bitmap bitmap = new Bitmap(32, 32))
             {
