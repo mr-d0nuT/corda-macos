@@ -36,7 +36,7 @@ Para desinstalar, saca antes de la cuerda los originales que hayas movido a ella
 | Arrastrar hacia abajo | Lleva una copia a otra aplicación o carpeta |
 | Soltar un archivo en la cuerda | Lo cuelga donde lo sueltes: pregunta si quieres un acceso directo, mover el original o hacer una copia |
 | Clic en la cruz | La prenda se suelta de las pinzas, cae y desaparece |
-| Clic en la chincheta, al otro lado | La fija o la suelta. Lo fijado no tiene cruz |
+| Clic en la chincheta, encima de la cruz | La fija o la suelta. Lo fijado no tiene cruz |
 | Clic derecho | Copiar el texto de la imagen, guardar, fijar, dejar flotando… |
 
 | Con el teclado | |
