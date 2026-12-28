@@ -728,6 +728,7 @@ namespace CordaWin.Tests
             Equal(null, Find(Answer("v2.1.9", file)));
             Equal(null, Find(Answer("nocturna", file)));
             Equal(null, Find(Answer("v9.0.0", file, digest: false)));
+            Equal(new Version(9, 0, 0), Find(Answer("v9.0.0", file, Published.Replace("corda-windows", "cuerda-windows"))).Version);
             Equal(null, Find(Answer("v9.0.0", file, "https://github.com/otra-persona/corda-windows/releases/download/v9.0.0/CordaSetup.exe")));
             Equal(null, Find("{\"tag_name\":\"v9.0.0\",\"assets\":[]}"));
             Equal(true, Updater.Command("x.exe", true).ArgumentList.Contains("/MERGETASKS=startup"));
