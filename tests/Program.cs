@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -29,6 +30,13 @@ namespace CuerdaWin.Tests
         [STAThread]
         private static int Main()
         {
+            Native.SkipWindowsCleanup();
+            if (Environment.GetEnvironmentVariable("CUERDA_SALIDA") is string left)
+            {
+                // Lo que lanza LeavesAfterFiles: sale con un archivo a medio mover.
+                new Thread(() => { Thread.Sleep(700); File.WriteAllText(left, "entero"); }).Start();
+                return 7;
+            }
             Texts.Use("es");
             _folder = Path.Combine(Path.GetTempPath(), "CuerdaTests_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_folder);
@@ -59,6 +67,7 @@ namespace CuerdaWin.Tests
                 Run("Una descarga que no es la publicada se rechaza", DownloadIsVerified);
                 Run("La búsqueda ignora mayúsculas y tildes", SearchIgnoresAccents);
                 Run("La prenda descolgada cae y desaparece", GarmentFalls);
+                Run("Al salir se espera a los archivos que se están moviendo", LeavesAfterFiles);
             }
             finally
             {
@@ -480,7 +489,7 @@ namespace CuerdaWin.Tests
         {
             string home = Path.Combine(_folder, Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(home);
-            FileLook Look(string path) => FileLook.Read(new[] { path });
+            FileLook Look(string path) => FileLook.ReadAsync(new[] { path }).Result;
 
             FileLook text = Look(NewFile(home, "notas.txt", "Lista de la compra\r\nPan"));
             Equal(FileShape.Page, text.Shape);
@@ -620,6 +629,20 @@ namespace CuerdaWin.Tests
             File.WriteAllText(note, "spanish");
             storage.TakeInstallerLanguage(settings, note);
             Equal("ca", settings.Language);
+        }
+
+        private static void LeavesAfterFiles()
+        {
+            string file = Path.Combine(_folder, "salida.txt");
+            ProcessStartInfo again = new ProcessStartInfo(Environment.ProcessPath) { UseShellExecute = false };
+            if (Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "dotnet") again.ArgumentList.Add(typeof(Program).Assembly.Location);
+            again.Environment["CUERDA_SALIDA"] = file;
+            using (Process process = Process.Start(again))
+            {
+                Equal(true, process.WaitForExit(20000));
+                Equal(7, process.ExitCode);
+            }
+            Equal("entero", File.ReadAllText(file));
         }
 
         // ---------------------------------------------------------------- actualizaciones

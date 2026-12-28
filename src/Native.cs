@@ -21,6 +21,18 @@ namespace CuerdaWin
         [StructLayout(LayoutKind.Sequential)]
         public struct ScreenPoint { public int X; public int Y; }
 
+        /// <summary>
+        /// Al cerrarse el proceso, lo que usa Windows para dibujar los PDF falla al soltar la
+        /// tarjeta gráfica. Se sale sin pasar por ahí, cuando ya no queda nada nuestro por
+        /// hacer: .NET avisa después de esperar a los hilos que mueven o copian archivos.
+        /// </summary>
+        public static void SkipWindowsCleanup()
+        {
+            AppDomain.CurrentDomain.ProcessExit += (s, e) => TerminateProcess(GetCurrentProcess(), (uint)Environment.ExitCode);
+        }
+
+        [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentProcess();
+        [DllImport("kernel32.dll")] private static extern bool TerminateProcess(IntPtr process, uint code);
         [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint key);
         [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr hwnd, int id);
         [DllImport("user32.dll")] public static extern bool AddClipboardFormatListener(IntPtr hwnd);

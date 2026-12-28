@@ -17,6 +17,7 @@ namespace CuerdaWin
             using (new Mutex(true, "Local\\Cuerda.UnaSolaVez", out bool first))
             {
                 if (!first) return;
+                Native.SkipWindowsCleanup();
                 Application app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 string folder = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cuerda");

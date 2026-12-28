@@ -143,7 +143,7 @@ namespace CuerdaWin
         private static async void LoadLook(Garment garment)
         {
             string[] files = garment.Files;
-            FileLook look = await Task.Run(() => FileLook.Read(files));
+            FileLook look = await FileLook.ReadAsync(files);
             if (garment.Files == files) garment.Look = look;
         }
 

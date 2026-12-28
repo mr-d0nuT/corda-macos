@@ -5,9 +5,11 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Windows.Data.Pdf;
 using Windows.Storage;
 using Windows.Storage.Streams;
@@ -51,7 +53,30 @@ namespace CuerdaWin
 
         private static string Extension(string path) => Path.GetExtension(path).ToLowerInvariant();
 
-        public static FileLook Read(string[] paths)
+        /// <summary>
+        /// Lee en un hilo propio, que se cierra al acabar. WPF deja una ventana oculta en cada
+        /// hilo en que crea una imagen: en los de Task.Run nadie la cierra, y al salir falla.
+        /// </summary>
+        public static Task<FileLook> ReadAsync(string[] paths)
+        {
+            TaskCompletionSource<FileLook> done = new TaskCompletionSource<FileLook>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Thread thread = new Thread(() =>
+            {
+                FileLook look = new FileLook();
+                try { look = Read(paths); }
+                catch { }
+                finally
+                {
+                    Dispatcher.CurrentDispatcher.InvokeShutdown();
+                    done.SetResult(look);
+                }
+            }) { IsBackground = true };
+            thread.SetApartmentState(ApartmentState.STA);   // lo piden las vistas previas de Windows
+            thread.Start();
+            return done.Task;
+        }
+
+        internal static FileLook Read(string[] paths)
         {
             string path = paths[0];
             FileLook look = new FileLook { Detail = Describe(paths) };
@@ -105,7 +130,8 @@ namespace CuerdaWin
         {
             try
             {
-                return Task.Run(async () =>
+                // En otro hilo solo se sacan los píxeles; la imagen se crea en este.
+                (byte[] pixels, int width, int height) = Task.Run(async () =>
                 {
                     using (FileStream file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                     {
@@ -123,13 +149,13 @@ namespace CuerdaWin
                             Imaging.ColorManagementMode.ColorManageToSRgb);
                         // Una foto girada por la cámara sale con el ancho y el alto cambiados.
                         bool turned = decoder.OrientedPixelWidth != decoder.PixelWidth;
-                        int width = (int)(turned ? transform.ScaledHeight : transform.ScaledWidth);
-                        int height = (int)(turned ? transform.ScaledWidth : transform.ScaledHeight);
-                        BitmapSource image = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, data.DetachPixelData(), width * 4);
-                        image.Freeze();
-                        return image;
+                        return (data.DetachPixelData(), (int)(turned ? transform.ScaledHeight : transform.ScaledWidth),
+                            (int)(turned ? transform.ScaledWidth : transform.ScaledHeight));
                     }
                 }).GetAwaiter().GetResult();
+                BitmapSource image = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, width * 4);
+                image.Freeze();
+                return image;
             }
             catch
             {
@@ -175,7 +201,7 @@ namespace CuerdaWin
             try
             {
                 string type = Extension(path);
-                if (type == ".pdf") Picture = FirstPdfPage(path).GetAwaiter().GetResult();
+                if (type == ".pdf") Picture = Pictures.Decode(Task.Run(() => FirstPdfPage(path)).GetAwaiter().GetResult());
                 else if (type == ".docx") PageText = WordText(path);
                 else if (TextTypes.Contains(type)) PageText = StartOf(path);
             }
@@ -183,7 +209,7 @@ namespace CuerdaWin
             if (Picture != null || PageText.Length > 0) Shape = FileShape.Page;
         }
 
-        private static async Task<BitmapSource> FirstPdfPage(string path)
+        private static async Task<byte[]> FirstPdfPage(string path)
         {
             StorageFile file = await StorageFile.GetFileFromPathAsync(path).AsTask().ConfigureAwait(false);
             PdfDocument document = await PdfDocument.LoadFromFileAsync(file).AsTask().ConfigureAwait(false);
@@ -198,7 +224,7 @@ namespace CuerdaWin
                 {
                     source.Position = 0;
                     source.CopyTo(copy);
-                    return Pictures.Decode(copy.ToArray());
+                    return copy.ToArray();
                 }
             }
         }
