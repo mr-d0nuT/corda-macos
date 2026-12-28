@@ -6,7 +6,7 @@ Corda tiende bajo la barra de menús las capturas que haces y los textos, enlace
 
 ![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
 
-Hasta la 1.1.0 se llamaba Cuerda. También hay [Corda para Windows](https://github.com/mr-d0nuT/corda-windows).
+Hasta la 1.1.0 se llamaba Cuerda. También hay [Corda para Windows](https://github.com/mr-d0nuT/cuerda-windows).
 
 ## Instalar
 

@@ -1,6 +1,6 @@
 # Corda para macOS
 
-App de barra de menús en Swift y AppKit, sin dependencias. Cuelga bajo la barra de menús las capturas y lo que se copia. Es la hermana de [corda-windows](https://github.com/mr-d0nuT/corda-windows), que ya está publicada: mismo diseño y mismo comportamiento, escrita aparte.
+App de barra de menús en Swift y AppKit, sin dependencias. Cuelga bajo la barra de menús las capturas y lo que se copia. Es la hermana de [Corda para Windows](https://github.com/mr-d0nuT/cuerda-windows), que ya está publicada: mismo diseño y mismo comportamiento, escrita aparte.
 
 El README explica el uso y de qué se ocupa cada archivo. Los comentarios y la documentación van en español. Los textos de la app, en castellano y en catalán, juntos en cada `t("…", "…")`: al cambiar uno, cambia el otro.
 
