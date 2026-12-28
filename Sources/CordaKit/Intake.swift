@@ -32,9 +32,11 @@ final class Intake {
         if echoes.isEcho(fingerprint, hanging: hanging != nil, newest: hanging != nil && hanging == line.newest) {
             // El archivo definitivo llega el último: la prenda pasa a apuntar a él.
             if let file, let hanging, hanging.fileIsOwn {
-                hanging.file = file
-                hanging.fileIsOwn = false
+                attach(file, to: hanging, asFile: asFile)
                 hanging.title = file.lastPathComponent
+                line.edited()
+            } else if let file, let hanging, hanging.file != file, !asFile, settings().screenshotsOnlyHere {
+                _ = try? vault.trash(file)   // la misma captura otra vez: ya cuelga
             }
             return
         }
@@ -44,10 +46,9 @@ final class Intake {
         garment.picture = image
         garment.fingerprint = fingerprint
         if let file {
-            garment.file = file
+            attach(file, to: garment, asFile: asFile)
         } else {
-            let copy = folder.appendingPathComponent("captura_\(Self.stamp.string(from: Date())).png")
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let copy = newCopy("png")
             if (try? data.write(to: copy, options: .atomic)) != nil {
                 garment.file = copy
                 garment.fileIsOwn = true
@@ -55,6 +56,29 @@ final class Intake {
         }
         garment.title = garment.file?.lastPathComponent ?? t("Imagen", "Imatge", "Image")
         onArrival(garment, nil)
+    }
+
+    /// Una captura en una carpeta del usuario se queda allí, con una copia por si la borra, o se muda a la de Corda.
+    private func attach(_ file: URL, to garment: Garment, asFile: Bool) {
+        let own = garment.fileIsOwn ? garment.file : nil
+        garment.fileIsOwn = false
+        if !asFile, settings().screenshotsOnlyHere, let moved = try? vault.keep(file, moving: true) {
+            garment.file = moved
+            garment.kept = true
+            garment.onlyHere = true
+            return
+        }
+        garment.file = file
+        garment.spare = own
+        guard own == nil, !asFile else { return }
+        let copy = newCopy(file.pathExtension)
+        // En el disco del Mac no ocupa más: macOS comparte el contenido entre las dos.
+        if (try? FileManager.default.copyItem(at: file, to: copy)) != nil { garment.spare = copy }
+    }
+
+    private func newCopy(_ suffix: String) -> URL {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent("captura_\(Self.stamp.string(from: Date())).\(suffix)")
     }
 
     func text(_ copied: String) {

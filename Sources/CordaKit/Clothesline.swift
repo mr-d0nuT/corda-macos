@@ -1,8 +1,7 @@
 import Foundation
 
-/// Qué cuelga y en qué orden. No sabe nada de ventanas ni de animaciones.
+/// Qué cuelga y en qué orden. Nada se cae solo: solo sale lo que se descuelga. No sabe nada de ventanas ni de animaciones.
 final class Clothesline {
-    static let looseLimit = 100
     /// Las imágenes más recientes se guardan enteras en memoria; de las demás, una pequeña.
     static let wholePictures = 12
     private static let undoLimit = 30
@@ -17,16 +16,6 @@ final class Clothesline {
     var newest: Garment? { garments.max { $0.arrival < $1.arrival } }
     var loose: [Garment] { garments.filter { !$0.pinned } }
     var pinned: [Garment] { garments.filter(\.pinned) }
-
-    /// Lo que sigue colgado al reiniciar.
-    var lasting: [Garment] { inOrder().filter { $0.pinned || $0.kept } }
-
-    /// Con la cuerda llena, la suelta más antigua: la próxima en dejar sitio. Los archivos
-    /// guardados en Corda no se caen solos ni ocupan plaza.
-    var nextToLeave: Garment? {
-        let loose = self.loose.filter { !$0.kept }
-        return loose.count >= Self.looseLimit ? loose.reversed().min { $0.arrival < $1.arrival } : nil
-    }
 
     /// De izquierda a derecha: primero lo fijado y después lo demás.
     func inOrder(matching query: String = "") -> [Garment] {
@@ -53,10 +42,6 @@ final class Clothesline {
         case .before(let neighbour): index = garments.firstIndex(of: neighbour) ?? 0
         case .last: index = garments.count
         }
-        if let leaving = nextToLeave, let old = garments.firstIndex(of: leaving) {
-            garments.remove(at: old)
-            if old < index { index -= 1 }
-        }
         arrivals += 1
         garment.arrival = arrivals
         garments.insert(garment, at: index)
@@ -71,6 +56,10 @@ final class Clothesline {
 
     func restore(_ saved: [Garment]) {
         garments += saved
+        for garment in saved.sorted(by: { $0.hungAt < $1.hungAt }) {
+            arrivals += 1
+            garment.arrival = arrivals
+        }
         lighten()
         onChange()
     }

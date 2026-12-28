@@ -28,6 +28,7 @@ final class CordaKitTests: XCTestCase {
         let png = try XCTUnwrap(Pictures.encode(snip()))
         let tiff = try XCTUnwrap(Pictures.encode(snip(), as: .tiff))
         let file = folder.appendingPathComponent("Captura.png")
+        try png.write(to: file)
         intake.picture(png)
         intake.picture(tiff)
         intake.picture(png, file: file)
@@ -155,12 +156,12 @@ final class CordaKitTests: XCTestCase {
         XCTAssertEqual(titles, ["g1", "g3", "g2", "g0"])
     }
 
-    func testAlLlenarseCaeLaMasAntiguaAunqueSeHayaMovido() {
-        let all = fill(Clothesline.looseLimit)
-        line.move(all[0], before: all[5])
-        XCTAssertEqual(line.nextToLeave, all[0])
-        fill(1)
-        XCTAssertFalse(line.inOrder().contains(all[0]))
+    func testNadaSeCaeSoloYVaciarRespetaLoFijado() {
+        let all = fill(250)
+        XCTAssertEqual(line.inOrder().count, 250)
+        line.togglePin(all[3])
+        line.takeDown(line.loose)
+        XCTAssertEqual(line.inOrder(), [all[3]])
     }
 
     // MARK: Archivos
@@ -201,7 +202,6 @@ final class CordaKitTests: XCTestCase {
         XCTAssertEqual(line.inOrder().count, 0)
         drop([report], as: .shortcut)
         XCTAssertEqual(titles, ["informe.txt"])
-        XCTAssertEqual(line.lasting, [])
     }
 
     func testMoverElOriginalYDevolverlo() throws {
@@ -217,10 +217,8 @@ final class CordaKitTests: XCTestCase {
         XCTAssertEqual(garment.origin, report)
 
         // Ni caerse, ni descolgarlo, ni reiniciar lo pierden.
-        fill(Clothesline.looseLimit + 3)
-        XCTAssertTrue(line.inOrder().contains(garment))
         let storage = Storage(folder: folder.appendingPathComponent("datos"))
-        storage.saveHung(line.lasting)
+        storage.saveHung(line.inOrder())
         let restored = storage.loadHung()
         XCTAssertEqual(restored.map(\.origin), [report])
         XCTAssertEqual(restored.map(\.kept), [true])
@@ -268,15 +266,6 @@ final class CordaKitTests: XCTestCase {
         XCTAssertTrue(settings.hangFiles)
     }
 
-    func testLaCordaLlenaSueltaLaMasAntiguaNuncaUnaFijada() {
-        let pinned = fill(1)[0]
-        line.togglePin(pinned)
-        fill(Clothesline.looseLimit + 8)
-        XCTAssertEqual(line.loose.count, Clothesline.looseLimit)
-        XCTAssertEqual(line.pinned, [pinned])
-        XCTAssertEqual(line.newest?.title, "g\(Clothesline.looseLimit + 7)")
-    }
-
     func testLoFijadoYLosAjustesSobrevivenAUnReinicio() throws {
         let storage = Storage(folder: folder.appendingPathComponent("datos"))
         storage.save(Settings(hangLinks: false))
@@ -304,6 +293,83 @@ final class CordaKitTests: XCTestCase {
         again.cleanCopies(keeping: pinned)
         XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: forgotten.path))
+    }
+
+    func testTodoSigueColgadoAlReiniciar() throws {
+        settings.hangFiles = true
+        let shot = folder.appendingPathComponent("Captura.png"), photo = folder.appendingPathComponent("foto.png")
+        try XCTUnwrap(Pictures.encode(snip(1))).write(to: shot)
+        try XCTUnwrap(Pictures.encode(snip(2))).write(to: photo)
+        intake.text("una nota")
+        intake.text("https://example.com")
+        intake.picture(try XCTUnwrap(Pictures.encode(snip(0))))
+        intake.picture(try Data(contentsOf: shot), file: shot)
+        intake.files([photo])
+        let hung = line.inOrder()
+        XCTAssertEqual(hung.count, 5)
+        hung[1].recognizedText = "leído"
+        hung[1].hungAt = Date(timeIntervalSinceNow: 60)
+        let storage = Storage(folder: folder.appendingPathComponent("datos"))
+        storage.saveHung(hung)
+
+        // Aunque se borren los archivos de sus carpetas.
+        try FileManager.default.removeItem(at: shot)
+        try FileManager.default.removeItem(at: photo)
+        XCTAssertTrue(hung[1].hasFile, "queda la copia de reserva")
+        XCTAssertNotNil(hung[1].picture)
+        let again = storage.loadHung()
+        XCTAssertEqual(again.map(\.title), hung.map(\.title))
+        XCTAssertEqual(again.map(\.kind), [.file, .picture, .picture, .link, .note], "la foto que ya no está conserva su sitio")
+        XCTAssertEqual(again[1].recognizedText, "leído")
+        XCTAssertNil(again[2].recognizedText)
+        XCTAssertEqual(again[1].fingerprint, hung[1].fingerprint)
+        let line = Clothesline()
+        line.restore(again)
+        XCTAssertEqual(line.newest, again[1], "la última en llegar sigue siéndolo")
+    }
+
+    func testLasCapturasSoloEnLaCuerdaNoSeQuedanEnElEscritorio() throws {
+        final class Vault: FileVault {
+            var thrown: [URL] = []
+            override func trash(_ file: URL) throws -> URL { thrown.append(file); return file }
+        }
+        let vault = Vault(folder: folder.appendingPathComponent("archivos"))
+        settings.screenshotsOnlyHere = true
+        let intake = Intake(line: line, folder: folder.appendingPathComponent("copias"), vault: vault) { [unowned self] in self.settings }
+        intake.onArrival = { [unowned self] in self.line.hang($0, at: $1 ?? .first) }
+        func shoot(_ name: String, _ variant: Int = 0) throws -> (URL, Data) {
+            let file = folder.appendingPathComponent(name), png = try XCTUnwrap(Pictures.encode(snip(variant)))
+            try png.write(to: file)
+            return (file, png)
+        }
+        let (first, png) = try shoot("Captura 1.png")
+        intake.picture(png, file: first)
+        let garment = try XCTUnwrap(line.newest)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))
+        XCTAssertTrue(garment.onlyHere && garment.hasFile && !garment.isPaper)
+        XCTAssertTrue(vault.contains(try XCTUnwrap(garment.file)))
+
+        let (same, _) = try shoot("Captura 2.png")
+        intake.picture(png, file: same)
+        XCTAssertEqual(line.inOrder().count, 1)
+        XCTAssertEqual(vault.thrown, [same], "repetida: ya cuelga")
+
+        // Si además se copia, el archivo que llega después también se muda.
+        let (late, other) = try shoot("Captura 3.png", 1)
+        intake.picture(other)
+        intake.picture(other, file: late)
+        XCTAssertEqual(line.inOrder().count, 2)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: late.path))
+        XCTAssertEqual(line.newest?.onlyHere, true)
+
+        // Un archivo copiado en el Finder no es una captura: no se toca.
+        let (photo, _) = try shoot("foto.png", 2)
+        intake.files([photo])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: photo.path))
+
+        let storage = Storage(folder: folder.appendingPathComponent("datos"))
+        storage.saveHung(line.inOrder())
+        XCTAssertEqual(storage.loadHung().map(\.onlyHere), [false, true, true])
     }
 
     func testLaBusquedaIgnoraMayusculasYTildes() {
@@ -450,13 +516,6 @@ final class CordaKitTests: XCTestCase {
         XCTAssertEqual(titles.count, 6)
         XCTAssertEqual(titles.first, "g1")
         XCTAssertTrue(titles.last != "g0", "va detrás de todas")
-    }
-
-    func testConLaCordaLlenaSeCuelgaDondeSeSuelta() {
-        let all = Array(fill(Clothesline.looseLimit).reversed())
-        let new = Garment(.note, title: "nueva")
-        line.hang(new, at: .before(all.last!))   // la que deja sitio es justo la vecina
-        XCTAssertEqual(line.inOrder(), all.dropLast() + [new])
     }
 
     func testLasFotosDelMovilSalenDerechas() throws {

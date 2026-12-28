@@ -27,7 +27,7 @@ public enum DocumentationArt {
         // Se busca la cruz de la cuarta prenda recorriendo la escena, como haría el ratón.
         search: for x in stride(from: CGFloat(0), to: 1440, by: 4) {
             for y in stride(from: CGFloat(40), to: 90, by: 4) {
-                if let hit = scene.garment(at: CGPoint(x: x, y: y)), hit.garment == garments[3], hit.onCross {
+                if let hit = scene.garment(at: CGPoint(x: x, y: y)), hit.garment == garments[3], hit.part == .cross {
                     scene.pointerMoved(to: CGPoint(x: x, y: y))
                     break search
                 }

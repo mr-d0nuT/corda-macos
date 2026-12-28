@@ -1,5 +1,8 @@
 import AppKit
 
+/// Dónde cae el ratón dentro de una prenda.
+enum GarmentPart { case cloth, cross, pin }
+
 /// Dibuja las prendas. El origen es el punto de la cuerda del que cuelgan: la tela se
 /// dobla un poco por encima y dos pinzas de madera la sujetan por las esquinas. Los archivos,
 /// que son de papel, están en `PaperArt`, y las pinzas en `PinArt`.
@@ -45,6 +48,12 @@ enum GarmentArt {
         }
         let inside = Self.inside(Self.cloth(garment))
         return CGPoint(x: inside.maxX - 11, y: inside.minY + 21)
+    }
+
+    /// La chincheta, enfrente de la cruz. En la tela asoma por el borde, para no tapar el principio del texto.
+    static func pinButton(_ garment: Garment) -> CGPoint {
+        let cross = Self.cross(garment)
+        return CGPoint(x: garment.isPaper ? -cross.x : cloth(garment).minX + 2, y: cross.y)
     }
 
     // MARK: Prendas
@@ -188,14 +197,34 @@ enum GarmentArt {
 
     // MARK: Piezas comunes
 
-    static func crossButton(hot: Bool, scale: CGFloat) -> Sprite {
+    private static let idleButton = rgb(52, 46, 40)
+
+    private static func button(_ color: CGColor, scale: CGFloat, _ symbol: @escaping (CGContext) -> Void) -> Sprite {
         Sprite(CGRect(x: -14, y: -14, width: 28, height: 28), scale: scale) { context in
             func circle(_ radius: CGFloat, _ y: CGFloat = 0) -> CGPath {
                 CGPath(ellipseIn: CGRect(x: -radius, y: y - radius, width: radius * 2, height: radius * 2), transform: nil)
             }
             context.fill(circle(10.6, 1), rgb(0, 0, 0, 0.24))
-            context.fill(circle(9.6), hot ? rgb(206, 66, 48) : rgb(52, 46, 40))
+            context.fill(circle(9.6), color)
             context.stroke(circle(9.6), rgb(255, 255, 255, 0.82), width: 1.1)
+            symbol(context)
+        }
+    }
+
+    /// Una chincheta. Con lo ya fijado va en azul, y pulsarla lo suelta.
+    static func pinButton(on: Bool, hot: Bool, scale: CGFloat) -> Sprite {
+        button(on ? (hot ? rgb(96, 146, 220) : Theme.accent) : hot ? Theme.accent : idleButton, scale: scale) { context in
+            let white = rgb(255, 255, 255)
+            context.rotate(by: .pi / 5)
+            context.fill(.rounded(CGRect(x: -3.7, y: -6.4, width: 7.4, height: 2.2), 1), white)
+            context.fill(.through([CGPoint(x: -2, y: -4.4), CGPoint(x: 2, y: -4.4), CGPoint(x: 2.5, y: -0.6), CGPoint(x: -2.5, y: -0.6)], closed: true), white)
+            context.fill(.rounded(CGRect(x: -4.3, y: -0.9, width: 8.6, height: 2), 1), white)
+            context.stroke(.through([CGPoint(x: 0, y: 1), CGPoint(x: 0, y: 6.4)], closed: false), white, width: 1.3)
+        }
+    }
+
+    static func crossButton(hot: Bool, scale: CGFloat) -> Sprite {
+        button(hot ? rgb(206, 66, 48) : idleButton, scale: scale) { context in
             for side: CGFloat in [-1, 1] {
                 context.stroke(.through([CGPoint(x: -3.1 * side, y: -3.1), CGPoint(x: 3.1 * side, y: 3.1)], closed: false), rgb(255, 255, 255), width: 1.7)
             }

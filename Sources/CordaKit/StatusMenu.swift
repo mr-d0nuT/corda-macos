@@ -57,6 +57,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         hint(menu.addAction(t("Buscar", "Cerca", "Search")) { [weak self] in self?.onSearch() }, "f")
         menu.addItem(.separator())
         option(t("Colgar imágenes y capturas", "Penja imatges i captures", "Hang Images and Screenshots"), \.hangPictures)
+        let shots = menu.addAction(t("Guardar las capturas solo en la cuerda", "Desa les captures només a la corda", "Keep Screenshots Only on the Line")) { [weak self] in
+            self?.change {
+                $0.screenshotsOnlyHere.toggle()
+                if $0.screenshotsOnlyHere { $0.hangPictures = true }   // si no se cuelgan, no haría nada
+            }
+            self?.refresh()
+        }
+        refreshers.append { [weak self] in shots.state = self?.settings().screenshotsOnlyHere == true && self?.settings().hangPictures == true ? .on : .off }
         option(t("Colgar textos", "Penja textos", "Hang Text"), \.hangNotes)
         option(t("Colgar enlaces", "Penja enllaços", "Hang Links"), \.hangLinks)
         option(t("Colgar archivos copiados", "Penja fitxers copiats", "Hang Copied Files"), \.hangFiles)

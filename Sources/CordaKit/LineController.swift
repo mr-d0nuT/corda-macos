@@ -59,6 +59,7 @@ final class LineController: NSObject, NSSearchFieldDelegate {
         view.onCopy = { [weak self] in self?.copy($0) }
         view.onOpen = { [weak self] in self?.open($0) }
         view.onTakeDown = { [weak self] in self?.takeDown([$0]) }
+        view.onPin = { [weak self] in self?.togglePin($0) }
         view.onMenu = { [weak self] in self?.showMenu($0, $1) }
         view.onMove = { [weak self] garment, neighbour in
             guard let self else { return }
@@ -88,7 +89,6 @@ final class LineController: NSObject, NSSearchFieldDelegate {
     /// - Parameter spot: dónde, si se ha soltado a mano. Entonces ocupa el sitio de la hoja que esperaba.
     func hang(_ garment: Garment, at spot: Clothesline.Spot? = nil) {
         view.scene.closeGaps()
-        if let leaving = line.nextToLeave { drop(leaving) }
         if spot != nil { view.scene.welcome(garment) }
         line.hang(garment, at: spot ?? .first)
         if isOpen { view.scene.reveal(garment) }
@@ -103,31 +103,40 @@ final class LineController: NSObject, NSSearchFieldDelegate {
                 self?.refresh()
             }
         }
-        guard garment.kind == .picture else { return }
+        guard garment.kind == .picture, garment.recognizedText == nil else { return }
         // Si ya se había aligerado se lee del archivo cuando le toque, y así no están todas a la vez en memoria.
         let whole = garment.isWhole ? garment.picture : nil, file = garment.file
         TextRecognizer.read({ whole ?? file.flatMap { try? Data(contentsOf: $0) }.flatMap(Pictures.decode) }) { [weak self] text in
             garment.recognizedText = text
-            if let self, searching { refresh() }
+            self?.line.edited()   // se guarda, y no hay que volver a leerla al reiniciar
         }
     }
 
     /// Descuelga las prendas. Si alguna es un original que solo está en la cuerda, antes pregunta.
     func takeDown(_ wanted: [Garment]) {
-        var garments = wanted
+        var garments = wanted, stuck: [Garment] = [], choice = OriginalsChoice.trash
         let originals = garments.filter { $0.origin != nil && $0.hasFile }
         if !originals.isEmpty {
             menuOpen = true
-            let choice = askAboutOriginals(originals)
+            choice = askAboutOriginals(originals)
             menuOpen = false
             awaySince = nil
             stayUntil = Date().addingTimeInterval(2.5)   // que dé tiempo a ver la caída
             guard choice != .cancel else { return }
-            let stuck = originals.filter { choice == .giveBack ? !giveBack($0) : !throwAway($0) }
-            garments.removeAll(where: stuck.contains)
-            if !stuck.isEmpty { return sayStuck(stuck, choice, thenTakeDown: garments) }
+            stuck = originals.filter { choice == .giveBack ? !giveBack($0) : !throwAway($0) }
         }
-        letDown(garments)
+        if stuck.isEmpty {
+            stuck = garments.filter { $0.onlyHere && $0.hasFile && !throwAway($0) }
+            if !stuck.isEmpty { choice = .trash }
+        }
+        garments.removeAll(where: stuck.contains)
+        if stuck.isEmpty { letDown(garments) } else { sayStuck(stuck, choice, thenTakeDown: garments) }
+    }
+
+    private func togglePin(_ garment: Garment) {
+        line.togglePin(garment)
+        view.scene.say(garment.pinned ? t("Fijado: no se descuelga al vaciar la cuerda", "Fixat: no es despenja en buidar la corda", "Pinned: it stays when you clear the line")
+            : t("Ya no está fijado", "Ja no està fixat", "No longer pinned"))
     }
 
     private func letDown(_ garments: [Garment]) {
@@ -307,10 +316,10 @@ final class LineController: NSObject, NSSearchFieldDelegate {
     private func showMenu(_ garment: Garment, _ event: NSEvent) {
         let menu = NSMenu()
         menu.addAction(t("Copiar", "Copia", "Copy")) { [weak self] in self?.copy(garment) }
-        if !garment.recognizedText.isEmpty {
+        if let text = garment.recognizedText, !text.isEmpty {
             menu.addAction(t("Copiar el texto de la imagen", "Copia el text de la imatge", "Copy Text from Image")) { [weak self] in
                 guard let self else { return }
-                if clipboard.write(garment.recognizedText) { view.scene.markCopied(garment) } else { sayClipboardFailed() }
+                if clipboard.write(text) { view.scene.markCopied(garment) } else { sayClipboardFailed() }
             }
         }
         menu.addAction(garment.kind == .note ? t("Editar", "Edita", "Edit") : t("Abrir", "Obre", "Open")) { [weak self] in self?.open(garment) }
@@ -329,7 +338,7 @@ final class LineController: NSObject, NSSearchFieldDelegate {
                 if giveBack(garment) { view.scene.say(t("Devuelto a su carpeta", "Tornat a la seva carpeta", "Returned to its folder")) } else { sayStuck([garment], .giveBack, thenTakeDown: []) }
             }
         }
-        menu.addAction(garment.pinned ? t("Dejar de fijar", "Deixa de fixar", "Unpin") : t("Fijar", "Fixa", "Pin")) { [weak self] in self?.line.togglePin(garment) }
+        menu.addAction(garment.pinned ? t("Dejar de fijar", "Deixa de fixar", "Unpin") : t("Fijar", "Fixa", "Pin")) { [weak self] in self?.togglePin(garment) }
         if garment.kind != .file {
             menu.addAction(t("Dejar flotando en pantalla", "Deixa flotant a la pantalla", "Float on Screen")) { [weak self] in
                 FloatingWindow.show(garment)

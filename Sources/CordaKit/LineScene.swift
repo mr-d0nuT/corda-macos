@@ -60,7 +60,7 @@ final class LineScene {
     private var pieces: Pieces?
 
     private(set) var hovered: Garment?
-    private(set) var crossHovered = false
+    private(set) var hoveredPart = GarmentPart.cloth
     var selected: Garment?
     var showsNumbers = false
     /// Hay un archivo en el aire: la cuerda enseña dónde soltarlo.
@@ -432,12 +432,14 @@ final class LineScene {
         return hangers.filter { $0.garment != top } + hangers.filter { $0.garment == top }
     }
 
-    func garment(at point: CGPoint) -> (garment: Garment, onCross: Bool)? {
+    func garment(at point: CGPoint) -> (garment: Garment, part: GarmentPart)? {
         for hanger in stack.reversed() where !hanger.fallen && !hanger.isGuest {
             let local = point.applying(placement(hanger).inverted())
+            func isOn(_ button: CGPoint) -> Bool { hypot(local.x - button.x, local.y - button.y) <= 12 }
+            if isOn(GarmentArt.pinButton(hanger.garment)) { return (hanger.garment, .pin) }
             guard GarmentArt.cloth(hanger.garment).contains(local) else { continue }
-            let cross = GarmentArt.cross(hanger.garment)
-            return (hanger.garment, hypot(local.x - cross.x, local.y - cross.y) <= 12)
+            // Lo fijado no tiene cruz: para descolgarlo con ella hay que soltarlo antes.
+            return (hanger.garment, !hanger.garment.pinned && isOn(GarmentArt.cross(hanger.garment)) ? .cross : .cloth)
         }
         return nil
     }
@@ -445,7 +447,7 @@ final class LineScene {
     /// - Parameter point: posición del ratón, o nil si ha salido de la cuerda.
     func pointerMoved(to point: CGPoint?) {
         let hit = point.flatMap(garment(at:))
-        crossHovered = hit?.onCross ?? false
+        hoveredPart = hit?.part ?? .cloth
         guard hit?.garment != hovered else { return }
         hovered = hit?.garment
         if let point, let hanger = hangers.first(where: { $0.garment == hovered }) {
@@ -459,6 +461,7 @@ final class LineScene {
     private struct Pieces {
         let width, scale: CGFloat
         let knot, cross, hotCross: Sprite
+        let pin, hotPin, unpin, hotUnpin: Sprite
         let woodPin, redPin: PinArt
 
         init(width: CGFloat, scale: CGFloat) {
@@ -469,6 +472,10 @@ final class LineScene {
             redPin = PinArt(red: true, scale: scale)
             cross = GarmentArt.crossButton(hot: false, scale: scale)
             hotCross = GarmentArt.crossButton(hot: true, scale: scale)
+            pin = GarmentArt.pinButton(on: false, hot: false, scale: scale)
+            hotPin = GarmentArt.pinButton(on: false, hot: true, scale: scale)
+            unpin = GarmentArt.pinButton(on: true, hot: false, scale: scale)
+            hotUnpin = GarmentArt.pinButton(on: true, hot: true, scale: scale)
         }
 
         /// La cuerda con la trenza corrida: al desplazarla se ve pasar. Se dibuja una vez por postura.
@@ -527,7 +534,11 @@ final class LineScene {
             if let cloth = hanger.cloth { context.draw(cloth) }
             for posture in pins { pin.drawFront(in: context, posture: posture, open: open) }
 
-            if garment == hovered && garment != carried { context.draw(crossHovered ? pieces.hotCross : pieces.cross, at: GarmentArt.cross(garment)) }
+            if garment == hovered && garment != carried {
+                let onPin = hoveredPart == .pin
+                context.draw(garment.pinned ? (onPin ? pieces.hotUnpin : pieces.unpin) : onPin ? pieces.hotPin : pieces.pin, at: GarmentArt.pinButton(garment))
+                if !garment.pinned { context.draw(hoveredPart == .cross ? pieces.hotCross : pieces.cross, at: GarmentArt.cross(garment)) }
+            }
             let foot = CGPoint(x: 0, y: GarmentArt.cloth(garment).maxY + 4)
             if let copied, copied.garment == garment, time < copied.until {
                 draw(t("✓  Copiado", "✓  Copiat", "✓  Copied"), size: 11, at: foot, context)

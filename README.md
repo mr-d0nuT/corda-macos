@@ -36,6 +36,7 @@ Para desinstalar, saca antes de la cuerda los originales que hayas movido a ella
 | Arrastrar hacia abajo | Lleva una copia a otra aplicación o carpeta |
 | Soltar un archivo en la cuerda | Lo cuelga donde lo sueltes: pregunta si quieres un acceso directo, mover el original o hacer una copia |
 | Clic en la cruz | La prenda se suelta de las pinzas, cae y desaparece |
+| Clic en la chincheta, al otro lado | La fija o la suelta. Lo fijado no tiene cruz |
 | Clic derecho | Copiar el texto de la imagen, guardar, fijar, dejar flotando… |
 
 | Con el teclado | |
@@ -80,13 +81,14 @@ Funciona con el trackpad del portátil y con el Magic Trackpad, no con el Magic 
 
 ## Qué se guarda y qué no
 
-- Caben cien prendas sueltas. Al llegar otra, cae la más antigua.
-- **Lo fijado se queda**: cuelga a la izquierda del nudo, con pinzas rojas, no lo empuja nada y sigue ahí al reiniciar.
-- **Los archivos que mueves o copias a la cuerda** se guardan en `~/Library/Application Support/Corda/Archivos`, siguen colgados al reiniciar y no se caen solos. La carpeta se abre desde el menú de Corda.
+- **Todo lo que cuelga se queda** hasta que lo descuelgas, también al reiniciar, y no hay un máximo.
+- **Lo fijado** cuelga a la izquierda del nudo, con pinzas rojas. No tiene cruz y no se va con **Descolgar todo lo que no esté fijado**.
+- **Las capturas** se quedan en el Escritorio, o donde las guardes, y cuelgan de la cuerda. Si borras el archivo, la prenda sigue: Corda guarda una copia. Con **Guardar las capturas solo en la cuerda** el archivo se muda a la carpeta de Corda y, al descolgarla, va a la papelera. Solo ocurre con Corda abierta, y no con las grabaciones de pantalla.
+- **Los archivos que mueves o copias a la cuerda** se guardan en `~/Library/Application Support/Corda/Archivos`. La carpeta se abre desde el menú de Corda.
 - Si descuelgas un original que solo está en la cuerda, Corda avisa y te deja devolverlo a su carpeta o llevarlo a la papelera. Al descolgar una copia, el archivo se queda en esa carpeta.
 - Un acceso directo solo apunta al archivo: descolgarlo no lo toca. Lo que copias con `⌘` `C` en el Finder cuelga así, hasta seis archivos de una vez.
-- Lo demás se olvida al salir de Corda. Las imágenes copiadas pasan por `~/Library/Application Support/Corda/Copias`, que se limpia sola al abrir la app cuando tienen más de un día.
-- Descolgar una captura no borra su archivo.
+- Las imágenes copiadas y las copias de las capturas están en `~/Library/Application Support/Corda/Copias`. Al abrir la app se borran las que ya no cuelgan, cuando tienen más de un día.
+- Descolgar una captura que está en el Escritorio no borra su archivo.
 - Se ignoran las contraseñas que los gestores marcan como privadas.
 - Nada de lo que cuelgas sale del Mac. Corda solo se conecta a GitHub, para ver si hay una versión nueva y descargarla si la aceptas. El texto de las capturas se lee con el reconocimiento de macOS.
 

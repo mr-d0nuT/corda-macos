@@ -1,18 +1,15 @@
-- **Los bordes del trackpad se encienden al elegir cualquier opción.** Antes había que marcar además «Activar» y, si no, no hacían nada.
-- **Una cuerda mucho más larga.** Caben cien prendas en vez de doce, y ya no se amontonan. Con la cuerda a la vista, desliza dos dedos por el trackpad hacia los lados y se desplaza con todo lo que cuelga. Con ratón, usa la rueda.
-- **Los bordes del trackpad son mandos.** Desliza un dedo por un lado para cambiar el volumen, la luz de la pantalla, la del teclado o la canción. Viene desactivado: enciéndelo en la camiseta › Bordes del trackpad › Activar, y ahí mismo elige qué hace cada borde. No pide permisos.
-- **Corda también habla inglés**, además de castellano y catalán.
+- **Todo lo que cuelgas se queda.** Sigue ahí al reiniciar, aunque no lo fijes, y ya no hay un máximo. Si borras una captura del Escritorio, su prenda no se pierde.
+- **Fija con un clic.** Al acercarte a una prenda aparece una chincheta, al otro lado de la cruz. Lo fijado no tiene cruz y no se va al vaciar la cuerda.
+- **Capturas solo en la cuerda.** Con esta opción del menú, las capturas ya no se quedan en el Escritorio. Al descolgarlas van a la papelera.
 
 ## En català
 
-- **Les vores del trackpad s’engeguen en triar qualsevol opció.** Abans calia marcar també «Activa» i, si no, no feien res.
-- **Una corda molt més llarga.** Hi caben cent peces en lloc de dotze, i ja no s’amunteguen. Amb la corda a la vista, fes lliscar dos dits pel trackpad cap als costats i es desplaça amb tot el que hi penja. Amb ratolí, fes servir la roda.
-- **Les vores del trackpad són comandaments.** Fes lliscar un dit per un costat per canviar el volum, la llum de la pantalla, la del teclat o la cançó. Ve desactivat: engega-ho a la samarreta › Vores del trackpad › Activa, i allà mateix tria què fa cada vora. No demana permisos.
-- **Corda també parla anglès**, a més de castellà i català.
+- **Tot el que penges s’hi queda.** Continua allà en reiniciar, encara que no ho fixis, i ja no hi ha un màxim. Si esborres una captura de l’Escriptori, la seva peça no es perd.
+- **Fixa amb un clic.** En acostar-te a una peça apareix una xinxeta, a l’altra banda de la creu. El que està fixat no té creu i no se’n va en buidar la corda.
+- **Captures només a la corda.** Amb aquesta opció del menú, les captures ja no es queden a l’Escriptori. En despenjar-les van a la paperera.
 
 ## In English
 
-- **Trackpad edges turn on when you pick any option.** Before, you also had to choose “Turn On”, or they did nothing.
-- **A much longer line.** It holds a hundred items instead of twelve, and they no longer pile up. With the line showing, slide two fingers sideways on the trackpad and it moves along with everything on it. With a mouse, use the wheel.
-- **The trackpad edges are controls.** Slide a finger along a side to change the volume, screen brightness, keyboard light or track. It is off by default: turn it on under the T-shirt icon › Trackpad Edges › Turn On, and choose there what each edge does. It needs no permissions.
-- **Corda now speaks English**, as well as Spanish and Catalan.
+- **Everything you hang stays.** It is still there after a restart, even if you don’t pin it, and there is no longer a limit. If you delete a screenshot from the Desktop, its item is not lost.
+- **Pin with one click.** Move close to an item and a pushpin appears, opposite the cross. Pinned items have no cross and stay when you clear the line.
+- **Screenshots only on the line.** With this menu option, screenshots no longer stay on the Desktop. When you take them down, they go to the Trash.

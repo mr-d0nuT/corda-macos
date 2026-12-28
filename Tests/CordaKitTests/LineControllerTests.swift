@@ -11,7 +11,7 @@ final class LineControllerTests: XCTestCase {
         defer { scene.end() }
         let middle = scene.line.inOrder()[1]
         let before = scene.titles
-        try scene.click(scene.spot(middle, cross: true))
+        try scene.click(scene.spot(middle, on: .cross))
         XCTAssertEqual(scene.line.inOrder().count, 2)
         XCTAssertFalse(scene.line.inOrder().contains(middle))
         if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -22,6 +22,23 @@ final class LineControllerTests: XCTestCase {
         }
         XCTAssertTrue(scene.shortcut("z", kVK_ANSI_Z))
         XCTAssertEqual(scene.titles, before)
+    }
+
+    func testLaChinchetaFijaYQuitaLaCruz() throws {
+        let scene = try Stage(notes: 3)   // n2 n1 n0
+        defer { scene.end() }
+        let middle = scene.line.inOrder()[1]
+        try scene.click(scene.spot(middle, on: .pin))
+        XCTAssertTrue(middle.pinned)
+        XCTAssertEqual(scene.titles, ["n1", "n2", "n0"])
+        XCTAssertNil(scene.copied, "no es un clic en la prenda")
+        scene.wait(1.2)
+        XCTAssertNil(scene.find(middle, .cross), "lo fijado no tiene cruz")
+        scene.controller.takeDown(scene.line.loose)
+        XCTAssertEqual(scene.titles, ["n1"])
+        try scene.click(scene.spot(middle, on: .pin))
+        XCTAssertFalse(middle.pinned)
+        _ = try scene.spot(middle, on: .cross)
     }
 
     func testDosDedosDesplazanLaCuerda() throws {
@@ -121,13 +138,13 @@ final class LineControllerTests: XCTestCase {
             asked += 1
             return answer
         }
-        try scene.click(scene.spot(garment, cross: true))
+        try scene.click(scene.spot(garment, on: .cross))
         XCTAssertEqual(asked, 1)
         XCTAssertTrue(scene.line.inOrder().contains(garment), "cancelar no toca nada")
         XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path))
 
         answer = .trash
-        try scene.click(scene.spot(garment, cross: true))
+        try scene.click(scene.spot(garment, on: .cross))
         XCTAssertFalse(scene.line.inOrder().contains(garment))
         XCTAssertFalse(FileManager.default.fileExists(atPath: kept.path))
         XCTAssertTrue(scene.shortcut("z", kVK_ANSI_Z))
@@ -136,7 +153,7 @@ final class LineControllerTests: XCTestCase {
 
         answer = .giveBack
         scene.wait(0.5)
-        try scene.click(scene.spot(garment, cross: true))
+        try scene.click(scene.spot(garment, on: .cross))
         XCTAssertFalse(scene.line.inOrder().contains(garment))
         XCTAssertEqual(try String(contentsOf: origin, encoding: .utf8), "hola")
 
@@ -266,13 +283,17 @@ final class LineControllerTests: XCTestCase {
         }
 
         /// Un punto de la prenda, o de su cruz, recorriendo la escena como haría el ratón.
-        func spot(_ garment: Garment, cross: Bool = false) throws -> NSPoint {
+        func spot(_ garment: Garment, on part: GarmentPart = .cloth) throws -> NSPoint {
+            try XCTUnwrap(find(garment, part), "no se encuentra \(garment.title)")
+        }
+
+        func find(_ garment: Garment, _ part: GarmentPart) -> NSPoint? {
             for y in stride(from: CGFloat(40), to: 150, by: 4) {
                 for x in stride(from: CGFloat(0), to: view.bounds.width, by: 4) {
-                    if let hit = view.scene.garment(at: NSPoint(x: x, y: y)), hit.garment == garment, hit.onCross == cross { return NSPoint(x: x + 2, y: y + 2) }
+                    if let hit = view.scene.garment(at: NSPoint(x: x, y: y)), hit.garment == garment, hit.part == part { return NSPoint(x: x + 2, y: y + 2) }
                 }
             }
-            return try XCTUnwrap(nil, "no se encuentra \(garment.title)")
+            return nil
         }
 
         func mouse(_ type: NSEvent.EventType, _ point: NSPoint) {

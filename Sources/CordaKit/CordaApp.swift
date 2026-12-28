@@ -71,7 +71,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         let updates = Updates(settings: { [unowned self] in settings }, checked: { [unowned self] in
             settings.lastUpdateCheck = $0
             storage.save(settings)
-        }, beforeRestart: { [storage, line] in storage.saveHung(line.inOrder()) })
+        })
         self.updates = updates
         status.onUpdate = { updates.check(onPurpose: true) }
 
@@ -105,12 +105,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         line.restore(hung)
         hung.forEach(controller.lookInside)
         storage.cleanCopies(keeping: hung)
-        // Tras una actualización vuelve todo; al salir otra vez solo queda lo que dura.
-        storage.saveHung(line.lasting)
         let refresh = line.onChange
         line.onChange = { [storage, line] in
             refresh()
-            storage.saveHung(line.lasting)
+            storage.saveHung(line.inOrder())
         }
     }
 

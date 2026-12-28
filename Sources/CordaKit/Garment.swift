@@ -13,10 +13,21 @@ final class Garment: Equatable {
     var hungAt = Date()
     var pinned = false
 
-    /// El archivo colgado o, en las imágenes, el que las contiene.
-    var file: URL?
+    /// El archivo colgado o, en las imágenes, el que las contiene. Si lo han borrado, la copia de reserva.
+    var file: URL? {
+        get {
+            guard let spare, let chosen, !FileManager.default.fileExists(atPath: chosen.path) else { return chosen }
+            return spare
+        }
+        set { chosen = newValue }
+    }
+    private var chosen: URL?
+    /// Copia de una captura que está en una carpeta del usuario: aunque la borre de allí, sigue colgada.
+    var spare: URL?
     /// El archivo se ha movido o copiado a la carpeta de Corda. Sigue colgado al reiniciar.
     var kept = false
+    /// Es una captura que solo está en la cuerda: al descolgarla, su archivo va a la papelera.
+    var onlyHere = false
     /// De dónde vino, si lo que se movió fue el original.
     var origin: URL?
     /// Es una imagen, pero llegó como archivo y no como captura: cuelga como una hoja.
@@ -40,7 +51,8 @@ final class Garment: Equatable {
     /// El archivo es una copia guardada por Corda, no una captura del usuario.
     var fileIsOwn = false
     var fingerprint = ""
-    var recognizedText = ""
+    /// Nil si aún no se ha leído.
+    var recognizedText: String?
 
     init(_ kind: GarmentKind, title: String = "", text: String = "") {
         self.kind = kind
@@ -68,7 +80,7 @@ final class Garment: Equatable {
     /// Todas las palabras tienen que aparecer, sin distinguir mayúsculas ni tildes.
     func matches(_ query: String) -> Bool {
         query.split(whereSeparator: \.isWhitespace).allSatisfy { word in
-            [title, text, recognizedText].contains {
+            [title, text, recognizedText ?? ""].contains {
                 $0.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil
             }
         }

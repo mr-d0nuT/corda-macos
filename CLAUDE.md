@@ -46,8 +46,9 @@ Hasta la 1.1.0 la app y el repositorio se llamaban Cuerda (`cuerda-macos`). «La
 - Solo las doce imágenes más recientes están enteras en memoria (`Garment.lighten`). Las demás guardan una pequeña para dibujarse, `look`, y `picture` las vuelve a leer del archivo.
 - Se mueve el contenido y no la ventana, para que no se vea cruzar un monitor colocado encima.
 - Los duplicados se detectan comparando todos los píxeles (`Pictures.fingerprint`), no el archivo.
-- Lo fijado, los archivos guardados y los ajustes están en `~/Library/Application Support/Corda`. Lo demás se olvida al salir.
-- Un original movido a la cuerda no está en ningún otro sitio. Nunca se borra sin preguntar, y va a la papelera; tampoco se cae al llenarse la cuerda.
+- Todo lo que cuelga y los ajustes están en `~/Library/Application Support/Corda`. Nada se cae solo ni se olvida al salir: solo se va lo que se descuelga. Fijar quita la cruz y protege al vaciar la cuerda.
+- De una captura guardada en una carpeta del usuario se hace una copia (`Garment.spare`) por si la borra. Las que solo están en la cuerda (`onlyHere`) van a la papelera al descolgarlas, sin preguntar.
+- Un original movido a la cuerda no está en ningún otro sitio. Nunca se borra sin preguntar, y va a la papelera.
 - Arrastrar fuera siempre copia. Si se permitiera mover, el Finder se llevaría la captura original.
 - Los archivos son hojas de papel (`Garment.isPaper`) y lo demás es tela. Mientras se arrastra uno solo se usa su icono: leerlo antes de que lo suelten podría hacer que macOS pidiera permiso.
 - Los bordes del trackpad usan funciones de macOS sin interfaz pública (`SystemLibrary`): no hay otra forma de leer el trackpad entero ni de regular la luz. Si faltan, esa parte deja de estar disponible y la app sigue igual. No piden permisos, y así debe seguir.

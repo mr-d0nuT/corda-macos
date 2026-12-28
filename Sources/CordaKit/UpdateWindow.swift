@@ -7,15 +7,13 @@ final class Updates {
     private let settings: () -> Settings
     private let checked: (Date) -> Void
     /// Guarda lo que está colgado, para que siga ahí al volver a abrirse.
-    private let beforeRestart: () -> Void
     private var window: UpdateWindow?
     private var busy = false
 
-    init(updater: Updater = Updater(), settings: @escaping () -> Settings, checked: @escaping (Date) -> Void, beforeRestart: @escaping () -> Void) {
+    init(updater: Updater = Updater(), settings: @escaping () -> Settings, checked: @escaping (Date) -> Void) {
         self.updater = updater
         self.settings = settings
         self.checked = checked
-        self.beforeRestart = beforeRestart
     }
 
     func start() {
@@ -69,7 +67,6 @@ final class Updates {
             do {
                 // Descargar, descomprimir y comprobar, sin parar la cuerda.
                 try await Task.detached { try await updater.install(update) }.value
-                beforeRestart()
                 try updater.reopenAfterQuitting()
                 NSApp.terminate(nil)
             } catch UpdateError.notAuthentic {

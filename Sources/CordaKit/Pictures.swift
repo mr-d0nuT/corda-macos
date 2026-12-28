@@ -30,7 +30,10 @@ enum Pictures {
                                       space: CGColorSpace(name: CGColorSpace.displayP3)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.interpolationQuality = .high
         context.draw(picture, in: CGRect(origin: .zero, size: size))
-        return context.makeImage()
+        // En memoria se queda comprimida: puede haber cientos colgadas y solo se dibujan las que se ven.
+        guard let small = context.makeImage() else { return nil }
+        return encode(small).flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }
+            .flatMap { CGImageSourceCreateImageAtIndex($0, 0, [kCGImageSourceShouldCache: false] as CFDictionary) } ?? small
     }
 
     static func encode(_ picture: CGImage, as type: UTType = .png) -> Data? {

@@ -8,6 +8,7 @@ final class LineView: NSView, NSDraggingSource {
     var onCopy: (Garment) -> Void = { _ in }
     var onOpen: (Garment) -> Void = { _ in }
     var onTakeDown: (Garment) -> Void = { _ in }
+    var onPin: (Garment) -> Void = { _ in }
     var onMenu: (Garment, NSEvent) -> Void = { _, _ in }
     /// Una prenda cambia de sitio: queda justo a la izquierda de la segunda, o la última.
     var onMove: (Garment, Garment?) -> Void = { _, _ in }
@@ -70,8 +71,11 @@ final class LineView: NSView, NSDraggingSource {
         pressed = nil
         window?.makeKey()
         guard let hit = scene.garment(at: point(event)) else { return }
-        if hit.onCross {
+        if hit.part == .cross {
             onTakeDown(hit.garment)
+        } else if hit.part == .pin {
+            // Al fijarla cambia de sitio: el segundo clic de un doble clic caería en otra.
+            if event.clickCount == 1 { onPin(hit.garment) }
         } else if event.clickCount == 2 {
             onOpen(hit.garment)
         } else {

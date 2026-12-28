@@ -1,9 +1,9 @@
 import AppKit
 
-/// La carpeta de los archivos que se mueven o se copian a la cuerda.
+/// La carpeta de los archivos que se mueven o se copian a la cuerda, y de las capturas que solo están en ella.
 ///
 /// Un original movido no está en ningún otro sitio: de aquí solo sale si se pide, y a la papelera.
-final class FileVault {
+class FileVault {
     let folder: URL
 
     init(folder: URL) { self.folder = folder }

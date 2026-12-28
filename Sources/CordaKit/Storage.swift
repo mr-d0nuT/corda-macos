@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Lo que se elige en el menú.
@@ -6,6 +7,8 @@ struct Settings: Codable, Equatable {
     var hangNotes = true
     var hangLinks = true
     var hangFiles = true
+    /// Las capturas no se quedan en el Escritorio: su archivo se guarda en la carpeta de Corda.
+    var screenshotsOnlyHere = false
     /// Ya se ha preguntado si debe arrancar al iniciar sesión.
     var askedAboutLogin = false
     var checkUpdates = true
@@ -24,6 +27,7 @@ extension Settings {
         hangNotes = try saved.decodeIfPresent(Bool.self, forKey: .hangNotes) ?? hangNotes
         hangLinks = try saved.decodeIfPresent(Bool.self, forKey: .hangLinks) ?? hangLinks
         hangFiles = try saved.decodeIfPresent(Bool.self, forKey: .hangFiles) ?? hangFiles
+        screenshotsOnlyHere = try saved.decodeIfPresent(Bool.self, forKey: .screenshotsOnlyHere) ?? screenshotsOnlyHere
         askedAboutLogin = try saved.decodeIfPresent(Bool.self, forKey: .askedAboutLogin) ?? askedAboutLogin
         checkUpdates = try saved.decodeIfPresent(Bool.self, forKey: .checkUpdates) ?? checkUpdates
         language = try? saved.decodeIfPresent(Language.self, forKey: .language)
@@ -32,7 +36,7 @@ extension Settings {
     }
 }
 
-/// Ajustes y prendas que duran: lo fijado y los archivos guardados en Corda. Lo demás desaparece al salir.
+/// Los ajustes y todo lo que cuelga, que sigue ahí al reiniciar.
 final class Storage {
     private struct Record: Codable {
         var kind: GarmentKind
@@ -45,6 +49,11 @@ final class Storage {
         var kept: Bool
         var origin: URL?
         var cameAsFile: Bool?
+        // Desde la 1.5.0
+        var spare: URL?
+        var onlyHere: Bool?
+        var fingerprint: String?
+        var recognizedText: String?
     }
 
     private let folder: URL
@@ -83,37 +92,60 @@ final class Storage {
     func saveHung(_ garments: [Garment]) {
         write(garments.map {
             Record(kind: $0.kind, title: $0.title, text: $0.text, file: $0.file, fileIsOwn: $0.fileIsOwn, hungAt: $0.hungAt,
-                   pinned: $0.pinned, kept: $0.kept, origin: $0.origin, cameAsFile: $0.cameAsFile)
+                   pinned: $0.pinned, kept: $0.kept, origin: $0.origin, cameAsFile: $0.cameAsFile,
+                   spare: $0.spare, onlyHere: $0.onlyHere, fingerprint: $0.fingerprint, recognizedText: $0.recognizedText)
         }, to: hungFile)
     }
 
+    /// Las imágenes se leen a la vez en todos los núcleos: con cientos colgadas, una detrás de otra tardaría.
     func loadHung() -> [Garment] {
         let records: [Record] = load(hungFile) ?? []
-        var pictures = 0
-        return records.compactMap { record in
-            let garment = Garment(record.kind, title: record.title, text: record.text)
-            garment.pinned = record.pinned
-            garment.kept = record.kept
-            garment.origin = record.origin
-            garment.cameAsFile = record.cameAsFile ?? (record.kind == .picture && record.kept)   // la 1.0.0 no lo anotaba
-            garment.file = record.file.map { FormerName.current($0, in: folder) }
-            garment.fileIsOwn = record.fileIsOwn
-            garment.hungAt = record.hungAt
-            if record.kind == .picture {
-                guard let file = garment.file, let data = try? Data(contentsOf: file),
-                      let picture = Pictures.decode(data) else { return nil }
-                garment.picture = picture
-                garment.fingerprint = Pictures.fingerprint(picture)
-                pictures += 1
-                if pictures > Clothesline.wholePictures { garment.lighten() }
+        // Las que se quedan enteras en memoria son las últimas en llegar.
+        let recent = Set(records.indices.filter { records[$0].kind == .picture }.sorted { records[$0].hungAt > records[$1].hungAt }.prefix(Clothesline.wholePictures))
+        var garments = [Garment?](repeating: nil, count: records.count)
+        garments.withUnsafeMutableBufferPointer { slots in
+            let slots = UncheckedSlots(slots: slots)
+            DispatchQueue.concurrentPerform(iterations: records.count) { index in
+                autoreleasepool { slots.slots[index] = garment(records[index], whole: recent.contains(index)) }
             }
-            return garment
         }
+        return garments.compactMap { $0 }
+    }
+
+    /// Cada hilo escribe solo en su sitio.
+    private struct UncheckedSlots: @unchecked Sendable { let slots: UnsafeMutableBufferPointer<Garment?> }
+
+    private func garment(_ record: Record, whole: Bool) -> Garment? {
+        let file = record.file.map { FormerName.current($0, in: folder) }, spare = record.spare.map { FormerName.current($0, in: folder) }
+        let cameAsFile = record.cameAsFile ?? (record.kind == .picture && record.kept)   // la 1.0.0 no lo anotaba
+        var picture: CGImage?
+        if record.kind == .picture {
+            picture = [file, spare].lazy.compactMap { $0 }.compactMap { try? Data(contentsOf: $0) }.compactMap(Pictures.decode).first
+            // De una captura sin archivo no queda nada; a un archivo que ahora no está se le sigue guardando el sitio.
+            if picture == nil && !cameAsFile { return nil }
+        }
+        let garment = Garment(record.kind == .picture && picture == nil ? .file : record.kind, title: record.title, text: record.text)
+        garment.pinned = record.pinned
+        garment.kept = record.kept
+        garment.onlyHere = record.onlyHere ?? false
+        garment.origin = record.origin
+        garment.cameAsFile = cameAsFile && garment.kind == .picture
+        garment.file = file
+        garment.spare = spare
+        garment.fileIsOwn = record.fileIsOwn
+        garment.hungAt = record.hungAt
+        garment.recognizedText = record.recognizedText
+        if let picture {
+            garment.picture = picture
+            garment.fingerprint = record.fingerprint.flatMap { $0.isEmpty ? nil : $0 } ?? Pictures.fingerprint(picture)
+            if !whole { garment.lighten() }
+        }
+        return garment
     }
 
     /// Borra las copias de sesiones anteriores que ya no cuelgan.
     func cleanCopies(keeping garments: [Garment], now: Date = Date()) {
-        let inUse = Set(garments.compactMap { $0.file?.lastPathComponent })
+        let inUse = Set(garments.flatMap { [$0.file, $0.spare] }.compactMap { $0?.lastPathComponent })
         let files = (try? FileManager.default.contentsOfDirectory(at: copies, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         for file in files where file.lastPathComponent.hasPrefix("captura_") && !inUse.contains(file.lastPathComponent) {
             guard let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
