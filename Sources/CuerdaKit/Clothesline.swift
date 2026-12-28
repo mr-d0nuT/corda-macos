@@ -5,24 +5,34 @@ final class Clothesline {
     static let looseLimit = 12
     private static let undoLimit = 30
 
-    private var garments: [Garment] = []   // la más nueva primero
+    private var garments: [Garment] = []   // de izquierda a derecha; las nuevas entran por la izquierda
+    private var arrivals = 0
     private var undoSteps: [() -> Void] = []
 
     var onChange: () -> Void = {}
 
-    var newest: Garment? { garments.first }
+    /// La última en llegar, aunque se haya cambiado de sitio.
+    var newest: Garment? { garments.max { $0.arrival < $1.arrival } }
     var loose: [Garment] { garments.filter { !$0.pinned } }
     var pinned: [Garment] { garments.filter(\.pinned) }
 
-    /// Con la cuerda llena, la suelta más antigua: la próxima en dejar sitio.
+    /// Lo que sigue colgado al reiniciar.
+    var lasting: [Garment] { inOrder().filter { $0.pinned || $0.kept } }
+
+    /// Con la cuerda llena, la suelta más antigua: la próxima en dejar sitio. Los archivos
+    /// guardados en Cuerda no se caen solos ni ocupan plaza.
     var nextToLeave: Garment? {
-        let loose = self.loose
-        return loose.count >= Self.looseLimit ? loose.last : nil
+        let loose = self.loose.filter { !$0.kept }
+        return loose.count >= Self.looseLimit ? loose.reversed().min { $0.arrival < $1.arrival } : nil
     }
 
     /// De izquierda a derecha: primero lo fijado y después lo demás.
     func inOrder(matching query: String = "") -> [Garment] {
         (pinned + loose).filter { $0.matches(query) }
+    }
+
+    func garment(for file: URL) -> Garment? {
+        garments.first { $0.file?.standardizedFileURL.path == file.standardizedFileURL.path }
     }
 
     func picture(withFingerprint fingerprint: String) -> Garment? {
@@ -31,6 +41,8 @@ final class Clothesline {
 
     func hang(_ garment: Garment) {
         if let leaving = nextToLeave { garments.removeAll { $0 == leaving } }
+        arrivals += 1
+        garment.arrival = arrivals
         garments.insert(garment, at: 0)
         onChange()
     }
@@ -57,6 +69,32 @@ final class Clothesline {
         return true
     }
 
+    /// Cambia una prenda de sitio entre las de su lado del nudo.
+    /// - Parameter neighbour: la que queda justo a su derecha, o nil si pasa a ser la última.
+    @discardableResult
+    func move(_ garment: Garment, before neighbour: Garment?) -> Bool {
+        let before = garments
+        let shown = inOrder()
+        guard place(garment, before: neighbour), inOrder() != shown else {
+            garments = before
+            return false
+        }
+        remember { [unowned self] in
+            guard let old = before.firstIndex(of: garment) else { return }
+            place(garment, before: before[(old + 1)...].first { $0.pinned == garment.pinned && self.garments.contains($0) })
+        }
+        onChange()
+        return true
+    }
+
+    @discardableResult
+    private func place(_ garment: Garment, before neighbour: Garment?) -> Bool {
+        guard garment != neighbour, let old = garments.firstIndex(of: garment) else { return false }
+        garments.remove(at: old)
+        garments.insert(garment, at: neighbour.flatMap(garments.firstIndex(of:)) ?? garments.count)
+        return true
+    }
+
     func togglePin(_ garment: Garment) {
         garment.pinned.toggle()
         remember { garment.pinned.toggle() }
@@ -64,7 +102,7 @@ final class Clothesline {
     }
 
     /// El contenido de una prenda ha cambiado sin moverse de sitio.
-    func noteEdited() { onChange() }
+    func edited() { onChange() }
 
     @discardableResult
     func undo() -> Bool {

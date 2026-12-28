@@ -56,7 +56,7 @@ public enum DocumentationArt {
                 context.translateBy(x: 250 * CGFloat(index) + 130, y: 56)
                 falling.render(at: moment, in: context)
                 context.restoreGState()
-                let caption = Lettering(moment.formatted(.number.precision(.fractionLength(2))) + " s", .systemFont(ofSize: 13), rgb(80, 80, 84))
+                let caption = Lettering(Double(moment).formatted(.number.precision(.fractionLength(2))) + " s", .systemFont(ofSize: 13), rgb(80, 80, 84))
                 caption.draw(at: CGPoint(x: 250 * CGFloat(index) + 110, y: 6))
             }
         }, to: folder.appendingPathComponent("caida.png"))
@@ -84,7 +84,7 @@ public enum DocumentationArt {
             Garment(.link, title: "example.com", text: "https://example.com/recetas/pan-de-pueblo"),
             shot(683, 335, rgb(240, 128, 80), rgb(250, 205, 70), "Captura"),
             Garment(.note, text: "Un párrafo largo sin título, como casi todo lo que se copia de una página web o de un correo electrónico cualquiera."),
-            shot(400, 900, rgb(46, 139, 87), rgb(152, 251, 152), "Móvil"),
+            shot(400, 620, rgb(46, 139, 87), rgb(152, 251, 152), "Móvil"),
             Garment(.note, text: "for prenda in cuerda {\n    prenda.tender()\n    guardar(prenda)\n}")
         ]
     }

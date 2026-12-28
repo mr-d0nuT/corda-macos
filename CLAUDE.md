@@ -6,21 +6,14 @@ El README explica el uso y de qué se ocupa cada archivo. La app, los textos y l
 
 ## Estado
 
-**Escrito desde Windows, sin un Mac delante. Cuando se escribió este archivo, el código no se había compilado ni ejecutado nunca.** Mira en Actions cómo fue la última compilación y sigue por aquí, en orden:
+Compila, y las pruebas y la app funcionan en un MacBook con muesca y macOS 26. Lo que las pruebas no cubren y conviene mirar a mano antes de publicar cambios que lo toquen:
 
-1. `swift build` y `swift test`, y corregir lo que falle.
-2. `swift run CuerdaArte imagenes docs/imagenes`. Mirar las cuatro imágenes (`cuerda`, `vacia`, `llena`, `caida`): nada del revés, sombras hacia abajo, textos sin cortar. Subir al repo `cuerda.png` y `caida.png`, que el README ya enlaza.
-3. `bash instalador/empaquetar.sh` y abrir `dist/CuerdaInstalador.pkg`.
-4. Probar a mano lo que no cubren las pruebas:
-   - Al pulsar la cruz, la prenda se suelta de una pinza, luego de la otra, **cae hacia abajo y desaparece**. Es lo más importante. El hueco queda abierto hasta apartar el ratón, y ⌘Z la devuelve.
-   - Una captura (⌘⇧4, y también con ⌃ para copiarla) cuelga **una sola** prenda.
-   - La cuerda baja al llevar el puntero arriba, al centro, y se recoge al apartarlo. Con muesca, con dos pantallas y con una app a pantalla completa.
-   - ⌃⌥T y ⌃⌥F, ⌘1–9, flechas, ↩, ⌫, esc.
-   - Arrastrar a otra app, menú del botón derecho, editar una nota, dejar flotando.
-   - «Arrancar al iniciar sesión»: lo pregunta la primera vez y se cambia en el menú.
-   - Los permisos que pide macOS para el Escritorio y para el portapapeles.
-5. En `.github/workflows/build.yml`, quitar el paso «Fotografiar Cuerda en marcha». Es temporal: publica `docs/prueba/escritorio.png` en la web para poder ver la app sin un Mac.
-6. Publicar (ver abajo).
+- Una captura (⌘⇧4, y también con ⌃ para copiarla) cuelga **una sola** prenda.
+- La cuerda baja al llevar el puntero arriba, al centro, y se recoge al apartarlo. Con dos pantallas y con una app a pantalla completa.
+- Soltar un archivo desde el Finder y elegir en el menú; arrastrar una prenda a otra app.
+- «Arrancar al iniciar sesión», y los permisos que pide macOS para el Escritorio y el portapapeles.
+
+`swift test` necesita Xcode: las Command Line Tools no traen XCTest. `LineControllerTests` abre la cuerda en pantalla y le manda clics y teclas.
 
 Si el trabajo `web` falla al activar Pages, hay que elegir **GitHub Actions** en Settings › Pages del repo.
 
@@ -37,5 +30,7 @@ La app lleva firma local, sin cuenta de desarrollador de Apple. Por eso macOS bl
 - En los dibujos, las coordenadas crecen hacia abajo con el origen en la cuerda. Las sombras de CoreGraphics no: se miden en píxeles y hacia arriba.
 - Se mueve el contenido y no la ventana, para que no se vea cruzar un monitor colocado encima.
 - Los duplicados se detectan comparando todos los píxeles (`Pictures.fingerprint`), no el archivo.
-- Lo fijado y los ajustes se guardan en `~/Library/Application Support/Cuerda`. Lo demás se olvida al salir.
-- Arrastrar siempre copia. Si se permitiera mover, el Finder se llevaría la captura original.
+- Lo fijado, los archivos guardados y los ajustes están en `~/Library/Application Support/Cuerda`. Lo demás se olvida al salir.
+- Un original movido a la cuerda no está en ningún otro sitio. Nunca se borra sin preguntar, y va a la papelera; tampoco se cae al llenarse la cuerda.
+- Arrastrar fuera siempre copia. Si se permitiera mover, el Finder se llevaría la captura original.
+- La zona de soltar se pinta al arrastrar un archivo porque macOS no deja soltar nada donde la ventana es transparente.

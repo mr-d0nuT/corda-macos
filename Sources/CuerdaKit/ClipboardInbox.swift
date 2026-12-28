@@ -16,6 +16,7 @@ final class ClipboardInbox {
 
     var onPicture: (Data) -> Void = { _ in }
     var onText: (String) -> Void = { _ in }
+    var onFiles: ([URL]) -> Void = { _ in }
 
     init(board: NSPasteboard = .general) {
         self.board = board
@@ -42,14 +43,22 @@ final class ClipboardInbox {
 
     private func read() {
         let types = Set(board.types ?? [])
-        guard !types.contains(Self.ownMark), types.isDisjoint(with: Self.privateMarks),
-              !types.contains(.fileURL) else { return }   // archivos copiados en el Finder
+        guard !types.contains(Self.ownMark), types.isDisjoint(with: Self.privateMarks) else { return }
+        // El Finder ofrece también el icono y el nombre: lo que interesa es el archivo.
+        let files = Self.files(in: board)
+        guard files.isEmpty else { return onFiles(files) }
         // Las hojas de cálculo ofrecen las celdas también como imagen; ahí interesa el texto.
         if !types.contains(.tabularText), let picture = pictureData(types) {
             onPicture(picture)
         } else if let text = board.string(forType: .string) {
             onText(text)
         }
+    }
+
+    /// Los archivos que hay en un portapapeles, también en el que se usa al arrastrar.
+    static func files(in board: NSPasteboard) -> [URL] {
+        let found = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [NSURL] ?? []
+        return found.compactMap(\.filePathURL)
     }
 
     private func pictureData(_ types: Set<NSPasteboard.PasteboardType>) -> Data? {
@@ -60,8 +69,9 @@ final class ClipboardInbox {
 
     /// - Returns: false si macOS no ha dejado escribir en el portapapeles.
     func write(_ garment: Garment) -> Bool {
-        guard garment.kind == .picture else { return write(garment.text) }
+        guard garment.kind == .picture || garment.kind == .file else { return write(garment.text) }
         let item = NSPasteboardItem()
+        if garment.kind == .file { item.setString(garment.title, forType: .string) }
         if let picture = garment.picture {
             if let png = Pictures.encode(picture) { item.setData(png, forType: .png) }
             if let tiff = Pictures.encode(picture, as: .tiff) { item.setData(tiff, forType: .tiff) }

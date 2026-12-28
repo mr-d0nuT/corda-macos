@@ -5,29 +5,48 @@ struct Settings: Codable, Equatable {
     var hangPictures = true
     var hangNotes = true
     var hangLinks = true
+    var hangFiles = true
     /// Ya se ha preguntado si debe arrancar al iniciar sesión.
     var askedAboutLogin = false
 }
 
-/// Ajustes y prendas fijadas. Lo que no se fija no se guarda: desaparece al salir.
+extension Settings {
+    /// Lo que falte en el archivo, porque lo guardó una versión anterior, queda como de fábrica.
+    init(from decoder: Decoder) throws {
+        self.init()
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        hangPictures = try saved.decodeIfPresent(Bool.self, forKey: .hangPictures) ?? hangPictures
+        hangNotes = try saved.decodeIfPresent(Bool.self, forKey: .hangNotes) ?? hangNotes
+        hangLinks = try saved.decodeIfPresent(Bool.self, forKey: .hangLinks) ?? hangLinks
+        hangFiles = try saved.decodeIfPresent(Bool.self, forKey: .hangFiles) ?? hangFiles
+        askedAboutLogin = try saved.decodeIfPresent(Bool.self, forKey: .askedAboutLogin) ?? askedAboutLogin
+    }
+}
+
+/// Ajustes y prendas que duran: lo fijado y los archivos guardados en Cuerda. Lo demás desaparece al salir.
 final class Storage {
-    private struct PinnedRecord: Codable {
+    private struct Record: Codable {
         var kind: GarmentKind
         var title: String
         var text: String
         var file: URL?
         var fileIsOwn: Bool
         var hungAt: Date
+        var pinned: Bool
+        var kept: Bool
+        var origin: URL?
     }
 
     private let folder: URL
     let copies: URL
+    let vault: FileVault
     private var settingsFile: URL { folder.appendingPathComponent("ajustes.json") }
-    private var pinnedFile: URL { folder.appendingPathComponent("fijadas.json") }
+    private var hungFile: URL { folder.appendingPathComponent("colgadas.json") }
 
     init(folder: URL) {
         self.folder = folder
         copies = folder.appendingPathComponent("Copias", isDirectory: true)
+        vault = FileVault(folder: folder.appendingPathComponent("Archivos", isDirectory: true))
         try? FileManager.default.createDirectory(at: copies, withIntermediateDirectories: true)
     }
 
@@ -39,17 +58,20 @@ final class Storage {
     func loadSettings() -> Settings { load(settingsFile) ?? Settings() }
     func save(_ settings: Settings) { write(settings, to: settingsFile) }
 
-    func savePinned(_ garments: [Garment]) {
+    func saveHung(_ garments: [Garment]) {
         write(garments.map {
-            PinnedRecord(kind: $0.kind, title: $0.title, text: $0.text, file: $0.file, fileIsOwn: $0.fileIsOwn, hungAt: $0.hungAt)
-        }, to: pinnedFile)
+            Record(kind: $0.kind, title: $0.title, text: $0.text, file: $0.file, fileIsOwn: $0.fileIsOwn, hungAt: $0.hungAt,
+                   pinned: $0.pinned, kept: $0.kept, origin: $0.origin)
+        }, to: hungFile)
     }
 
-    func loadPinned() -> [Garment] {
-        let records: [PinnedRecord] = load(pinnedFile) ?? []
+    func loadHung() -> [Garment] {
+        let records: [Record] = load(hungFile) ?? []
         return records.compactMap { record in
             let garment = Garment(record.kind, title: record.title, text: record.text)
-            garment.pinned = true
+            garment.pinned = record.pinned
+            garment.kept = record.kept
+            garment.origin = record.origin
             garment.file = record.file
             garment.fileIsOwn = record.fileIsOwn
             garment.hungAt = record.hungAt

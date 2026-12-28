@@ -13,7 +13,8 @@ final class CuerdaKitTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         settings = Settings()
         line = Clothesline()
-        intake = Intake(line: line, folder: folder.appendingPathComponent("copias")) { [unowned self] in self.settings }
+        intake = Intake(line: line, folder: folder.appendingPathComponent("copias"),
+                        vault: FileVault(folder: folder.appendingPathComponent("archivos"))) { [unowned self] in self.settings }
         intake.onArrival = { [unowned self] in self.line.hang($0) }
     }
 
@@ -139,6 +140,134 @@ final class CuerdaKitTests: XCTestCase {
         XCTAssertFalse(line.undo())
     }
 
+    func testMoverUnaPrendaYDeshacerlo() {
+        let all = fill(4)   // a la vista: g3 g2 g1 g0
+        line.togglePin(all[1])
+        XCTAssertEqual(titles, ["g1", "g3", "g2", "g0"])
+        XCTAssertTrue(line.move(all[3], before: all[0]))
+        XCTAssertEqual(titles, ["g1", "g2", "g3", "g0"])
+        XCTAssertTrue(line.move(all[2], before: nil))
+        XCTAssertEqual(titles, ["g1", "g3", "g0", "g2"])
+        XCTAssertFalse(line.move(all[2], before: nil), "ya estaba ahí")
+        XCTAssertEqual(line.newest, all[3], "la más nueva no depende del sitio")
+        line.undo()
+        line.undo()
+        XCTAssertEqual(titles, ["g1", "g3", "g2", "g0"])
+    }
+
+    func testAlLlenarseCaeLaMasAntiguaAunqueSeHayaMovido() {
+        let all = fill(Clothesline.looseLimit)
+        line.move(all[0], before: all[5])
+        XCTAssertEqual(line.nextToLeave, all[0])
+        fill(1)
+        XCTAssertFalse(line.inOrder().contains(all[0]))
+    }
+
+    // MARK: Archivos
+
+    func testArchivosCopiadosYSoltados() throws {
+        let report = folder.appendingPathComponent("informe.txt")
+        try Data("hola".utf8).write(to: report)
+        let photo = folder.appendingPathComponent("foto.png")
+        try XCTUnwrap(Pictures.encode(snip())).write(to: photo)
+
+        let board = NSPasteboard(name: .init("cuerda.pruebas." + UUID().uuidString))
+        defer { board.releaseGlobally() }
+        let inbox = ClipboardInbox(board: board)
+        inbox.onFiles = { [unowned self] in intake.files($0) }
+        inbox.onText = { XCTFail("el nombre del archivo no es una nota: \($0)") }
+        board.clearContents()
+        XCTAssertTrue(board.writeObjects([report as NSURL, photo as NSURL]))
+        inbox.check()
+        inbox.check()
+        XCTAssertEqual(line.inOrder().map(\.kind), [.file, .picture])
+        XCTAssertEqual(titles, ["informe.txt", "foto.png"])
+
+        drop([report, photo], as: .shortcut)
+        XCTAssertEqual(line.inOrder().count, 2, "ya colgaban")
+
+        // Copiarlo desde la cuerda da el archivo, y no vuelve a colgarse.
+        XCTAssertTrue(inbox.write(line.inOrder()[0]))
+        XCTAssertEqual(ClipboardInbox.files(in: board).map(\.lastPathComponent), ["informe.txt"])
+        inbox.check()
+        inbox.check()
+        XCTAssertEqual(line.inOrder().count, 2)
+
+        // Descolgarlo no lo borra. Desactivados en el menú, solo cuelgan los que se sueltan a mano.
+        line.takeDown(line.inOrder())
+        XCTAssertTrue(FileManager.default.fileExists(atPath: report.path))
+        settings.hangFiles = false
+        intake.files([report])
+        XCTAssertEqual(line.inOrder().count, 0)
+        drop([report], as: .shortcut)
+        XCTAssertEqual(titles, ["informe.txt"])
+        XCTAssertEqual(line.lasting, [])
+    }
+
+    func testMoverElOriginalYDevolverlo() throws {
+        let report = folder.appendingPathComponent("informe.txt")
+        try Data("hola".utf8).write(to: report)
+        drop([report], as: .shortcut)
+        drop([report], as: .move)
+        XCTAssertEqual(line.inOrder().count, 1, "el acceso directo pasa a ser el original")
+        let garment = try XCTUnwrap(line.newest)
+        let moved = try XCTUnwrap(garment.file)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: report.path))
+        XCTAssertEqual(try String(contentsOf: moved, encoding: .utf8), "hola")
+        XCTAssertEqual(garment.origin, report)
+
+        // Ni caerse, ni descolgarlo, ni reiniciar lo pierden.
+        fill(Clothesline.looseLimit + 3)
+        XCTAssertTrue(line.inOrder().contains(garment))
+        let storage = Storage(folder: folder.appendingPathComponent("datos"))
+        storage.saveHung(line.lasting)
+        let restored = storage.loadHung()
+        XCTAssertEqual(restored.map(\.origin), [report])
+        XCTAssertEqual(restored.map(\.kept), [true])
+        line.takeDown([garment])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: moved.path))
+
+        // Si entre tanto hay otro con su nombre, no lo pisa.
+        try Data("otro".utf8).write(to: report)
+        let back = try FileVault(folder: folder.appendingPathComponent("archivos")).giveBack(moved, to: report)
+        XCTAssertEqual(back.lastPathComponent, "informe 2.txt")
+        XCTAssertEqual(try String(contentsOf: report, encoding: .utf8), "otro")
+        XCTAssertEqual(try String(contentsOf: back, encoding: .utf8), "hola")
+    }
+
+    func testCopiarUnArchivoALaCuerdaDejaElOriginal() throws {
+        let report = folder.appendingPathComponent("informe.txt")
+        try Data("hola".utf8).write(to: report)
+        drop([report], as: .copy)
+        drop([report], as: .copy)
+        XCTAssertEqual(titles, ["informe 2.txt", "informe.txt"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: report.path))
+        XCTAssertNil(line.newest?.origin)
+        let missing = folder.appendingPathComponent("no existe.txt")
+        XCTAssertEqual(drop([missing], as: .move), [missing])
+        XCTAssertEqual(line.inOrder().count, 2)
+    }
+
+    func testCopiarMuchosArchivosNoVaciaLaCuerda() throws {
+        fill(3)
+        let files = try (0..<30).map { number -> URL in
+            let file = folder.appendingPathComponent("a\(number).txt")
+            try Data().write(to: file)
+            return file
+        }
+        intake.files(files)
+        XCTAssertEqual(line.inOrder().count, 3 + Intake.filesAtOnce)
+        XCTAssertEqual(titles.first, "a0.txt")
+    }
+
+    func testLosAjustesDeUnaVersionAnteriorSeConservan() throws {
+        let old = Data(#"{"hangPictures":true,"hangNotes":false,"hangLinks":true,"askedAboutLogin":true}"#.utf8)
+        let settings = try JSONDecoder().decode(Settings.self, from: old)
+        XCTAssertFalse(settings.hangNotes)
+        XCTAssertTrue(settings.askedAboutLogin)
+        XCTAssertTrue(settings.hangFiles)
+    }
+
     func testLaCuerdaLlenaSueltaLaMasAntiguaNuncaUnaFijada() {
         let pinned = fill(1)[0]
         line.togglePin(pinned)
@@ -162,11 +291,14 @@ final class CuerdaKitTests: XCTestCase {
         picture.file = kept
         picture.fileIsOwn = true
         lost.file = folder.appendingPathComponent("no existe.png")
-        storage.savePinned([Garment(.note, title: "ñandú", text: "ñandú"), picture, lost])
+        let note = Garment(.note, title: "ñandú", text: "ñandú")
+        note.pinned = true
+        storage.saveHung([note, picture, lost])
 
         let again = Storage(folder: folder.appendingPathComponent("datos"))
         XCTAssertFalse(again.loadSettings().hangLinks)
-        let pinned = again.loadPinned()
+        let pinned = again.loadHung()
+        XCTAssertEqual(pinned.map(\.pinned), [true, false])
         XCTAssertEqual(pinned.map(\.text), ["ñandú", ""])
         XCTAssertEqual(pinned[1].fingerprint, Pictures.fingerprint(snip()))
         again.cleanCopies(keeping: pinned)
@@ -244,7 +376,45 @@ final class CuerdaKitTests: XCTestCase {
         }
     }
 
+    func testAlMoverUnaPrendaLasDemasLeAbrenSitio() throws {
+        let all = Array(fill(4).reversed())
+        line.togglePin(all[0])
+        let scene = LineScene()
+        scene.width = 1200
+        scene.show(all)
+        func x(_ garment: Garment) -> CGFloat {
+            for _ in 0..<150 { scene.advance(0.012) }
+            return stride(from: CGFloat(0), to: 1200, by: 2).first { scene.garment(at: CGPoint(x: $0, y: 90))?.garment == garment } ?? -1
+        }
+        let first = x(all[1]), last = x(all[3])
+        scene.pickUp(all[1], at: first)
+        scene.carry(to: last + 20)
+        XCTAssertLessThan(x(all[2]), last - 60, "la vecina ocupa el hueco")
+        let end = try XCTUnwrap(scene.putDown())
+        XCTAssertEqual(end.garment, all[1])
+        XCTAssertNil(end.before)
+
+        // No cruza el nudo: a su izquierda solo cuelga lo fijado.
+        scene.pickUp(all[1], at: x(all[1]))
+        scene.carry(to: 0)
+        XCTAssertEqual(try XCTUnwrap(scene.putDown()).before, all[2])
+        XCTAssertNil(scene.putDown())
+    }
+
     // MARK: Utilidades
+
+    /// - Returns: los que no se han podido mover o copiar.
+    @discardableResult
+    private func drop(_ files: [URL], as way: Intake.Drop) -> [URL] {
+        let done = expectation(description: "archivos en su sitio")
+        var failed: [URL] = []
+        intake.drop(files, as: way) {
+            failed = $0
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 5)
+        return failed
+    }
 
     private var titles: [String] { line.inOrder().map(\.title) }
 

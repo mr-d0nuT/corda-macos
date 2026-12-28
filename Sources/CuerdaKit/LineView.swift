@@ -9,10 +9,23 @@ final class LineView: NSView, NSDraggingSource {
     var onOpen: (Garment) -> Void = { _ in }
     var onTakeDown: (Garment) -> Void = { _ in }
     var onMenu: (Garment, NSEvent) -> Void = { _, _ in }
+    /// Una prenda cambia de sitio: queda justo a la izquierda de la segunda, o la última.
+    var onMove: (Garment, Garment?) -> Void = { _, _ in }
+    /// Lo que se estaba moviendo sale de la cuerda: las demás vuelven a su sitio.
+    var onCarryCancelled: () -> Void = {}
+    var canMove: () -> Bool = { true }
+    /// Archivos soltados, y dónde.
+    var onDrop: ([URL], NSPoint) -> Void = { _, _ in }
     /// Devuelve true si ha atendido la tecla.
     var onKey: (NSEvent) -> Bool = { _ in false }
 
+    /// Bajar el puntero más de esto al mover una prenda la saca de la cuerda.
+    private static let pullOut: CGFloat = 45
+
     private var pressed: (garment: Garment, at: NSPoint)?
+    private var carriedFrom = NSPoint.zero
+    /// Se está llevando una prenda a otra aplicación.
+    private(set) var draggingOut = false
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
@@ -67,6 +80,11 @@ final class LineView: NSView, NSDraggingSource {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if let (garment, neighbour) = scene.putDown() {
+            NSCursor.pointingHand.set()
+            onMove(garment, neighbour)
+            return
+        }
         guard let pressed else { return }
         self.pressed = nil
         onCopy(pressed.garment)
@@ -78,11 +96,37 @@ final class LineView: NSView, NSDraggingSource {
 
     override func mouseDragged(with event: NSEvent) {
         let now = point(event)
+        if let carried = scene.carried {
+            if staysOnLine(now) {
+                scene.carry(to: now.x)
+            } else {
+                scene.cancelCarry()
+                onCarryCancelled()
+                dragOut(carried, event)
+            }
+            return
+        }
         guard let pressed, hypot(now.x - pressed.at.x, now.y - pressed.at.y) > 8 else { return }
         self.pressed = nil
-        let garment = pressed.garment
+        carriedFrom = pressed.at
+        if canMove(), staysOnLine(now) {
+            NSCursor.closedHand.set()
+            scene.pickUp(pressed.garment, at: pressed.at.x)
+            scene.carry(to: now.x)
+        } else {
+            dragOut(pressed.garment, event)
+        }
+    }
+
+    /// A lo largo de la cuerda, la prenda cambia de sitio; si se tira de ella hacia abajo, sale.
+    private func staysOnLine(_ now: NSPoint) -> Bool {
+        now.y - carriedFrom.y < Self.pullOut && now.x > 0 && now.x < bounds.width
+    }
+
+    private func dragOut(_ garment: Garment, _ event: NSEvent) {
+        let now = point(event)
         let writer: NSPasteboardWriting
-        if garment.kind != .picture {
+        if garment.kind == .note || garment.kind == .link {
             writer = garment.text as NSString
         } else if garment.hasFile, let file = garment.file {
             writer = file as NSURL
@@ -94,11 +138,32 @@ final class LineView: NSView, NSDraggingSource {
         let sprite = GarmentArt.sprite(garment, scale: scene.scale)
         let item = NSDraggingItem(pasteboardWriter: writer)
         item.setDraggingFrame(sprite.frame.offsetBy(dx: now.x, dy: now.y - 50), contents: NSImage(cgImage: sprite.image, size: sprite.frame.size))
+        draggingOut = true
         beginDraggingSession(with: [item], event: event, source: self)
     }
 
     /// Solo copiar: si se permitiera mover, el Finder se llevaría la captura original.
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
+
+    func draggingSession(_ session: NSDraggingSession, endedAt point: NSPoint, operation: NSDragOperation) { draggingOut = false }
+
+    // MARK: Soltar archivos
+
+    /// Lo que sale de la cuerda no se vuelve a colgar.
+    private func files(_ drag: NSDraggingInfo) -> [URL] {
+        drag.draggingSource is LineView ? [] : ClipboardInbox.files(in: drag.draggingPasteboard)
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { files(sender).isEmpty ? [] : .copy }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let files = files(sender)
+        guard !files.isEmpty else { return false }
+        // Primero termina el arrastre: el Finder espera respuesta mientras el menú está abierto.
+        let place = convert(sender.draggingLocation, from: nil)
+        DispatchQueue.main.async { [weak self] in self?.onDrop(files, place) }
+        return true
+    }
 
     // MARK: Teclado
 

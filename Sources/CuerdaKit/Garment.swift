@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 enum GarmentKind: String, Codable {
-    case picture, note, link
+    case picture, note, link, file
 }
 
 /// Una prenda: cada cosa que cuelga de la cuerda.
@@ -13,9 +13,17 @@ final class Garment: Equatable {
     var hungAt = Date()
     var pinned = false
 
+    /// El archivo colgado o, en las imágenes, el que las contiene.
+    var file: URL?
+    /// El archivo se ha movido o copiado a la carpeta de Cuerda. Sigue colgado al reiniciar.
+    var kept = false
+    /// De dónde vino, si lo que se movió fue el original.
+    var origin: URL?
+    /// Orden de llegada; lo pone la cuerda.
+    var arrival = 0
+
     // Solo para imágenes
     var picture: CGImage?
-    var file: URL?
     /// El archivo es una copia guardada por Cuerda, no una captura del usuario.
     var fileIsOwn = false
     var fingerprint = ""

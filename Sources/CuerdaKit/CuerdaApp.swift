@@ -31,15 +31,17 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSApp.mainMenu = Self.editMenu()
 
-        let controller = LineController(line: line, clipboard: clipboard)
+        let controller = LineController(line: line, clipboard: clipboard, vault: storage.vault)
         self.controller = controller
-        restorePinned(controller)
+        restoreHung(controller)
 
-        let intake = Intake(line: line, folder: storage.copies) { [unowned self] in settings }
+        let intake = Intake(line: line, folder: storage.copies, vault: storage.vault) { [unowned self] in settings }
         self.intake = intake
         intake.onArrival = { controller.hang($0) }
         clipboard.onPicture = { intake.picture($0) }
         clipboard.onText = { intake.text($0) }
+        clipboard.onFiles = { intake.files($0) }
+        controller.onDrop = { intake.drop($0, as: $1, then: $2) }
         screenshots.onScreenshot = { intake.picture($1, file: $0) }
 
         let status = StatusMenu(settings: { [unowned self] in settings }) { [unowned self] key in
@@ -49,6 +51,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         self.status = status
         status.onToggle = { controller.toggle() }
         status.onSearch = { controller.open(search: true, onPurpose: true) }
+        status.onFolder = { [storage] in storage.vault.reveal() }
         status.onClear = { [line] in controller.takeDown(line.loose) }
 
         let toggles = HotKeys.add(kVK_ANSI_T) { controller.toggle() }
@@ -68,15 +71,15 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    private func restorePinned(_ controller: LineController) {
-        let pinned = storage.loadPinned()
-        line.restore(pinned)
-        pinned.forEach(controller.readText)
-        storage.cleanCopies(keeping: pinned)
+    private func restoreHung(_ controller: LineController) {
+        let hung = storage.loadHung()
+        line.restore(hung)
+        hung.forEach(controller.readText)
+        storage.cleanCopies(keeping: hung)
         let refresh = line.onChange
         line.onChange = { [storage, line] in
             refresh()
-            storage.savePinned(line.pinned)
+            storage.saveHung(line.lasting)
         }
     }
 

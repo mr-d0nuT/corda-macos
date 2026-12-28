@@ -10,6 +10,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     var onToggle: () -> Void = {}
     var onSearch: () -> Void = {}
     var onClear: () -> Void = {}
+    var onFolder: () -> Void = {}
 
     private let settings: () -> Settings
     private let change: (WritableKeyPath<Settings, Bool>) -> Void
@@ -26,12 +27,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         option("Colgar imágenes y capturas", \.hangPictures)
         option("Colgar textos", \.hangNotes)
         option("Colgar enlaces", \.hangLinks)
+        option("Colgar archivos copiados", \.hangFiles)
         menu.addItem(.separator())
         let login = menu.addAction("Arrancar al iniciar sesión") { Self.setLogin(!LoginItem.enabled) }
         // Se mira cada vez: también se cambia desde Ajustes del Sistema.
         refreshers.append { login.state = LoginItem.enabled ? .on : .off }
         menu.addItem(.separator())
         menu.addAction("Descolgar todo lo que no esté fijado") { [weak self] in self?.onClear() }
+        menu.addAction("Abrir la carpeta de archivos guardados") { [weak self] in self?.onFolder() }
         menu.addAction("Salir de Cuerda") { NSApp.terminate(nil) }
 
         item.menu = menu
@@ -77,7 +80,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private func refresh() {
         refreshers.forEach { $0() }
         let now = settings()
-        item.button?.appearsDisabled = !(now.hangPictures || now.hangNotes || now.hangLinks)
+        item.button?.appearsDisabled = !(now.hangPictures || now.hangNotes || now.hangLinks || now.hangFiles)
     }
 
     func menuWillOpen(_ menu: NSMenu) { refresh() }

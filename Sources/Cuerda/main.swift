@@ -1,3 +1,3 @@
 import CuerdaKit
 
-CuerdaApp.run()
+MainActor.assumeIsolated { CuerdaApp.run() }

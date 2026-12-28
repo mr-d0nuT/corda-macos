@@ -14,6 +14,7 @@ final class LineController: NSObject, NSSearchFieldDelegate {
 
     private let line: Clothesline
     private let clipboard: ClipboardInbox
+    private let vault: FileVault
     private let panel = OverlayPanel(NSRect(x: 0, y: 0, width: 800, height: LineScene.height))
     private let sheet = Sheet()
     private let view = LineView()
@@ -31,9 +32,18 @@ final class LineController: NSObject, NSSearchFieldDelegate {
     private var restingSince: Date?
     private var awaySince: Date?
     private var lastDrop = Date.distantPast
+    /// Archivos llevados a la papelera, por si se deshace.
+    private var trashed: [(garment: Garment, place: URL)] = []
+    /// El portapapeles de arrastre cambia al empezar a arrastrar algo.
+    private let dragBoard = NSPasteboard(name: .drag)
+    private lazy var lastDrag = dragBoard.changeCount
 
-    init(line: Clothesline, clipboard: ClipboardInbox) {
+    /// Archivos soltados en la cuerda y lo que se ha elegido hacer con ellos. Devuelve los que han fallado.
+    var onDrop: ([URL], Intake.Drop, @escaping ([URL]) -> Void) -> Void = { _, _, _ in }
+
+    init(line: Clothesline, clipboard: ClipboardInbox, vault: FileVault) {
         self.line = line
+        self.vault = vault
         self.clipboard = clipboard
         super.init()
 
@@ -51,6 +61,15 @@ final class LineController: NSObject, NSSearchFieldDelegate {
         view.onOpen = { [weak self] in self?.open($0) }
         view.onTakeDown = { [weak self] in self?.takeDown([$0]) }
         view.onMenu = { [weak self] in self?.showMenu($0, $1) }
+        view.onMove = { [weak self] garment, neighbour in
+            guard let self else { return }
+            if !line.move(garment, before: neighbour) { refresh() }
+        }
+        view.onCarryCancelled = { [weak self] in self?.refresh() }
+        // Entre los resultados de una búsqueda no hay un sitio al que moverla.
+        view.canMove = { [weak self] in self?.searching == false }
+        view.registerForDraggedTypes([.fileURL])
+        view.onDrop = { [weak self] in self?.askWhatToDo(with: $0, at: $1) }
         view.onKey = { [weak self] in self?.handleKey($0) ?? false }
         panel.onKeyEquivalent = { [weak self] in self?.handleShortcut($0) ?? false }
 
@@ -82,11 +101,116 @@ final class LineController: NSObject, NSSearchFieldDelegate {
         }
     }
 
-    func takeDown(_ garments: [Garment]) {
+    /// Descuelga las prendas. Si alguna es un original que solo está en la cuerda, antes pregunta.
+    func takeDown(_ wanted: [Garment]) {
+        var garments = wanted
+        let originals = garments.filter { $0.origin != nil && $0.hasFile }
+        if !originals.isEmpty {
+            menuOpen = true
+            let choice = askAboutOriginals(originals)
+            menuOpen = false
+            awaySince = nil
+            stayUntil = Date().addingTimeInterval(2.5)   // que dé tiempo a ver la caída
+            guard choice != .cancel else { return }
+            let stuck = originals.filter { choice == .giveBack ? !giveBack($0) : !throwAway($0) }
+            garments.removeAll(where: stuck.contains)
+            if !stuck.isEmpty { return sayStuck(stuck, choice, thenTakeDown: garments) }
+        }
+        letDown(garments)
+    }
+
+    private func letDown(_ garments: [Garment]) {
         guard !garments.isEmpty else { return }
         garments.forEach(drop)
         line.takeDown(garments)
-        view.scene.say((garments.count == 1 ? "Descolgado" : "\(garments.count) prendas descolgadas") + "  ·  ⌘Z lo devuelve")
+        let safe = garments.contains { garment in trashed.contains { $0.garment == garment } } ? "  ·  Archivo en la papelera"
+            : garments.contains(where: \.kept) ? "  ·  La copia sigue en la carpeta de Cuerda" : ""
+        view.scene.say((garments.count == 1 ? "Descolgado" : "\(garments.count) prendas descolgadas") + safe + "  ·  ⌘Z lo devuelve")
+    }
+
+    // MARK: Archivos
+
+    /// Al soltar archivos se pregunta. Cerrar el menú sin elegir no hace nada.
+    private func askWhatToDo(with files: [URL], at point: NSPoint) {
+        let menu = NSMenu()
+        let count = min(files.count, Intake.filesAtOnce)
+        let title = files.count == 1 ? "«\(files[0].lastPathComponent)»" : files.count > count ? "Los \(count) primeros de \(files.count) archivos" : "\(count) archivos"
+        menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
+        menu.addItem(.separator())
+        func option(_ title: String, _ way: Intake.Drop) {
+            menu.addAction(title) { [weak self] in
+                self?.onDrop(files, way) { failed in
+                    guard !failed.isEmpty else { return }
+                    self?.view.scene.say("macOS no ha dejado \(way == .move ? "mover" : "copiar") " + (failed.count == 1 ? "«\(failed[0].lastPathComponent)»" : "\(failed.count) archivos"))
+                }
+            }
+        }
+        option("Crear acceso directo", .shortcut)
+        option(count == 1 ? "Mover el original a la cuerda" : "Mover los originales a la cuerda", .move)
+        option("Hacer una copia en la cuerda", .copy)
+        menuOpen = true
+        menu.popUp(positioning: nil, at: point, in: view)
+        menuOpen = false
+        awaySince = nil
+    }
+
+    enum OriginalsChoice { case giveBack, trash, cancel }
+
+    /// Se puede cambiar en las pruebas para no enseñar el aviso.
+    var askAboutOriginals: ([Garment]) -> OriginalsChoice = LineController.warnAboutOriginals
+
+    private static func warnAboutOriginals(_ originals: [Garment]) -> OriginalsChoice {
+        let one = originals.count == 1
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = one ? "«\(originals[0].title)» solo está en la cuerda. ¿Seguro que quieres borrarlo?"
+            : "Hay \(originals.count) archivos que solo están en la cuerda. ¿Seguro que quieres borrarlos?"
+        alert.informativeText = one ? "Moviste aquí el original y no hay otra copia en su carpeta." : "Moviste aquí los originales y no hay otra copia en sus carpetas."
+        // El primero es el que responde a la tecla Intro: el que no pierde nada.
+        alert.addButton(withTitle: one ? "Devolver a su carpeta" : "Devolver a sus carpetas")
+        alert.addButton(withTitle: "Cancelar").keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: "Mover a la papelera").hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: return .giveBack
+        case .alertThirdButtonReturn: return .trash
+        default: return .cancel
+        }
+    }
+
+    /// Deshace «Mover el original»: vuelve a su carpeta y la prenda pasa a ser un acceso directo.
+    private func giveBack(_ garment: Garment) -> Bool {
+        guard let file = garment.file, let origin = garment.origin, let back = try? vault.giveBack(file, to: origin) else { return false }
+        garment.file = back
+        garment.title = back.lastPathComponent
+        garment.kept = false
+        garment.origin = nil
+        line.edited()
+        return true
+    }
+
+    private func throwAway(_ garment: Garment) -> Bool {
+        guard let file = garment.file, let place = try? vault.trash(file) else { return false }
+        trashed.append((garment, place))
+        return true
+    }
+
+    /// Lo que no se ha podido mover se queda colgado: descolgarlo sería perderlo de vista.
+    private func sayStuck(_ stuck: [Garment], _ choice: OriginalsChoice, thenTakeDown rest: [Garment]) {
+        letDown(rest)
+        let what = stuck.count == 1 ? "«\(stuck[0].title)»" : "\(stuck.count) archivos"
+        view.scene.say("macOS no ha dejado " + (choice == .giveBack ? "devolver \(what) a su carpeta" : "llevar \(what) a la papelera"))
+    }
+
+    /// Al deshacer, saca de la papelera los archivos de las prendas que han vuelto.
+    private func recoverFromTrash() -> Bool {
+        let hanging = line.inOrder()
+        let back = trashed.filter { hanging.contains($0.garment) }
+        trashed.removeAll { hanging.contains($0.garment) }
+        return back.allSatisfy { garment, place in
+            guard let file = garment.file else { return false }
+            return (try? FileManager.default.moveItem(at: place, to: file)) != nil
+        }
     }
 
     /// Suelta la prenda a la vista: cae y desaparece.
@@ -100,10 +224,13 @@ final class LineController: NSObject, NSSearchFieldDelegate {
     }
 
     private func copy(_ garment: Garment) {
+        if garment.kind == .file && !garment.hasFile { return sayFileIsGone() }
         if clipboard.write(garment) { view.scene.markCopied(garment) } else { sayClipboardFailed() }
     }
 
     private func sayClipboardFailed() { view.scene.say("macOS no ha dejado copiar. Prueba otra vez.") }
+
+    private func sayFileIsGone() { view.scene.say("El archivo ya no está donde estaba.") }
 
     private func open(_ garment: Garment) {
         switch garment.kind {
@@ -111,10 +238,13 @@ final class LineController: NSObject, NSSearchFieldDelegate {
             NoteEditor.edit(garment) { [weak self] text in
                 garment.text = text
                 garment.title = Intake.firstLine(text)
-                self?.line.noteEdited()
+                self?.line.edited()
             }
         case .link:
             if let url = URL(string: garment.text) { NSWorkspace.shared.open(url) }
+        case .file:
+            guard garment.hasFile, let file = garment.file else { return sayFileIsGone() }
+            NSWorkspace.shared.open(file)
         case .picture:
             guard garment.hasFile, let file = garment.file else {
                 view.scene.say("El archivo ya no está. La imagen aún se puede copiar o guardar.")
@@ -161,12 +291,27 @@ final class LineController: NSObject, NSSearchFieldDelegate {
             }
         }
         menu.addAction(garment.kind == .note ? "Editar" : "Abrir") { [weak self] in self?.open(garment) }
-        menu.addAction("Guardar como…") { [weak self] in self?.saveAs(garment) }
+        if garment.kind == .file {
+            menu.addAction("Mostrar en el Finder") { [weak self] in
+                guard garment.hasFile, let file = garment.file else { self?.sayFileIsGone(); return }
+                NSWorkspace.shared.activateFileViewerSelecting([file])
+            }
+        } else {
+            menu.addAction("Guardar como…") { [weak self] in self?.saveAs(garment) }
+        }
         menu.addItem(.separator())
+        if garment.origin != nil {
+            menu.addAction("Devolver a su carpeta") { [weak self] in
+                guard let self else { return }
+                if giveBack(garment) { view.scene.say("Devuelto a su carpeta") } else { sayStuck([garment], .giveBack, thenTakeDown: []) }
+            }
+        }
         menu.addAction(garment.pinned ? "Dejar de fijar" : "Fijar") { [weak self] in self?.line.togglePin(garment) }
-        menu.addAction("Dejar flotando en pantalla") { [weak self] in
-            FloatingWindow.show(garment)
-            self?.close()
+        if garment.kind != .file {
+            menu.addAction("Dejar flotando en pantalla") { [weak self] in
+                FloatingWindow.show(garment)
+                self?.close()
+            }
         }
         menu.addItem(.separator())
         menu.addAction("Descolgar") { [weak self] in self?.takeDown([garment]) }
@@ -253,6 +398,8 @@ final class LineController: NSObject, NSSearchFieldDelegate {
         search.stringValue = ""
         view.scene.selected = nil
         view.scene.showsNumbers = false
+        view.scene.awaitingDrop = false
+        view.scene.cancelCarry()
         view.scene.pointerMoved(to: nil)
         view.scene.closeGaps()
         refresh()
@@ -268,8 +415,14 @@ final class LineController: NSObject, NSSearchFieldDelegate {
                   window[kCGWindowLayer as String] as? Int == 0,
                   let bounds = window[kCGWindowBounds as String] as? NSDictionary,
                   let area = CGRect(dictionaryRepresentation: bounds) else { return false }
-            return area.size == screen.frame.size && area.minX == screen.frame.minX
+            return fills(area, screen.frame, notch: screen.safeAreaInsets.top)
         }
+    }
+
+    /// Con muesca, lo que está a pantalla completa empieza un punto por debajo de ella. Una ventana
+    /// ampliada empieza más abajo, tras la barra de menús, y no cuenta.
+    static func fills(_ window: CGRect, _ screen: CGRect, notch: CGFloat) -> Bool {
+        window.minX == screen.minX && window.width == screen.width && window.height >= screen.height - (notch > 0 ? notch + 1 : 0)
     }
 
     // MARK: Ratón
@@ -282,6 +435,7 @@ final class LineController: NSObject, NSSearchFieldDelegate {
 
     private func followPointer() {
         let now = Date()
+        followDrag()
         guard isOpen else {
             let pointer = NSEvent.mouseLocation
             guard let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }),
@@ -310,6 +464,17 @@ final class LineController: NSObject, NSSearchFieldDelegate {
         if let awaySince, now.timeIntervalSince(awaySince) >= 0.22 { close() }
     }
 
+    /// Al arrastrar un archivo desde otra aplicación, la cuerda enseña dónde soltarlo.
+    private func followDrag() {
+        guard NSEvent.pressedMouseButtons & 1 != 0 else {
+            lastDrag = dragBoard.changeCount
+            view.scene.awaitingDrop = false
+            return
+        }
+        guard isOpen, !view.draggingOut, !view.scene.awaitingDrop, dragBoard.changeCount != lastDrag else { return }
+        view.scene.awaitingDrop = dragBoard.types?.contains(.fileURL) == true
+    }
+
     // MARK: Teclado
 
     /// ⌘1 … ⌘9 y ⌘Z.
@@ -323,7 +488,7 @@ final class LineController: NSObject, NSSearchFieldDelegate {
         }
         // En el buscador, ⌘Z deshace lo escrito.
         guard key == "z", panel.firstResponder === view else { return false }
-        if line.undo() { view.scene.say("Deshecho") }
+        if line.undo() { view.scene.say(recoverFromTrash() ? "Deshecho" : "Deshecho  ·  El archivo sigue en la papelera: sácalo desde el Finder") }
         return true
     }
 

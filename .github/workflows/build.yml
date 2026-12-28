@@ -34,17 +34,6 @@ jobs:
       - name: Probar el instalador
         run: bash instalador/probar.sh
 
-      - name: Fotografiar Cuerda en marcha
-        continue-on-error: true
-        run: |
-          printf 'Lista de la compra\nPan, tomates y aceite' | pbcopy; sleep 1
-          printf 'https://example.com/recetas/pan-de-pueblo' | pbcopy; sleep 1
-          screencapture -x -c -R 200,200,600,360; sleep 1
-          open /Applications/Cuerda.app; sleep 2
-          mkdir -p docs/prueba
-          screencapture -x docs/prueba/escritorio.png
-          sips -Z 1600 docs/prueba/escritorio.png
-
       - name: Publicar la versión
         if: startsWith(github.ref, 'refs/tags/v')
         env:

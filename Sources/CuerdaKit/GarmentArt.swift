@@ -62,6 +62,7 @@ enum GarmentArt {
             case .picture: drawPicture(garment, inside, context)
             case .note: drawNote(garment, inside, fabric)
             case .link: drawLink(garment, inside, fabric, context)
+            case .file: drawFile(garment, inside, fabric, context)
             }
             drawFolds(shape, cloth, pinOffset(garment), context)
 
@@ -166,6 +167,21 @@ enum GarmentArt {
             Lettering(String(path.prefix(200)), .systemFont(ofSize: 9.5), fabric.faint, fitting: CGSize(width: r.width - 8, height: 26))
                 .draw(at: CGPoint(x: r.minX + 4, y: r.minY + 60))
         }
+        drawTime(garment, r, fabric)
+    }
+
+    private static func drawFile(_ garment: Garment, _ r: CGRect, _ fabric: Fabric, _ context: CGContext) {
+        // El icono que le pone el Finder; el de un archivo que ya no está es una hoja en blanco.
+        let icon = NSWorkspace.shared.icon(forFile: garment.file?.path ?? "")
+        var area = CGRect(x: r.minX + 2, y: r.minY + 9, width: 40, height: 40)
+        if let image = icon.cgImage(forProposedRect: &area, context: NSGraphicsContext.current, hints: [.interpolation: NSImageInterpolation.high.rawValue]) {
+            context.drawUpright(image, in: CGRect(x: r.minX + 2, y: r.minY + 9, width: 40, height: 40))
+        }
+        Lettering(garment.title, .systemFont(ofSize: 11, weight: .semibold), fabric.ink, fitting: CGSize(width: r.width - 8, height: 28))
+            .draw(at: CGPoint(x: r.minX + 4, y: r.minY + 52))
+        // Dice si lo que cuelga es solo un acceso o el archivo está aquí.
+        Lettering(garment.origin != nil ? "Original" : garment.kept ? "Copia" : "Acceso directo", .systemFont(ofSize: 8.2), fabric.faint)
+            .draw(at: CGPoint(x: r.minX + 4, y: r.maxY - 12))
         drawTime(garment, r, fabric)
     }
 

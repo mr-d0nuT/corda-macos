@@ -24,6 +24,9 @@ final class LineScene {
     private struct Paint: Equatable {
         var hovered, selected: Bool
         var text: String
+        var title: String
+        var kept: Bool
+        var origin: URL?
         var scale: CGFloat
     }
 
@@ -53,6 +56,11 @@ final class LineScene {
     private(set) var crossHovered = false
     var selected: Garment?
     var showsNumbers = false
+    /// Hay un archivo en el aire: la cuerda enseña dónde soltarlo.
+    var awaitingDrop = false
+    /// La que se está cambiando de sitio con el ratón, y a qué distancia de él cuelga.
+    private(set) var carried: Garment?
+    private var grip: CGFloat = 0
     /// Las prendas nuevas se desenrollan solo si la cuerda está a la vista.
     var visible = false
 
@@ -87,6 +95,7 @@ final class LineScene {
         hangers = next
         if let hovered, !garments.contains(hovered) { self.hovered = nil }
         if let selected, !garments.contains(selected) { self.selected = nil }
+        if let carried, !garments.contains(carried) { self.carried = nil }
         arrange(jump: false)
     }
 
@@ -118,6 +127,39 @@ final class LineScene {
 
     /// Una racha al desplegar la cuerda.
     func gust() { hangers.forEach { $0.sway.speed += 40 } }
+
+    // MARK: Cambiar de sitio
+
+    func pickUp(_ garment: Garment, at x: CGFloat) {
+        closeGaps()
+        guard let hanger = hangers.first(where: { $0.garment == garment }) else { return }
+        carried = garment
+        grip = hanger.x.value - x
+    }
+
+    /// Lleva la prenda recogida hasta el ratón. Las de su lado del nudo le abren sitio.
+    func carry(to pointer: CGFloat) {
+        guard let carried, let old = hangers.firstIndex(where: { $0.garment == carried }) else { return }
+        let hanger = hangers.remove(at: old)
+        let x = min(width, max(0, pointer + grip))
+        let start = carried.pinned ? 0 : hangers.firstIndex { !$0.garment.pinned } ?? hangers.count
+        let new = start + hangers.filter { $0.garment.pinned == carried.pinned && $0.target < x }.count
+        hangers.insert(hanger, at: new)
+        if new != old { arrange(jump: false) }
+        hanger.sway.speed -= (x - hanger.x.value) * 1.5   // la tela se queda un poco atrás
+        hanger.x = Spring(value: x)
+    }
+
+    /// - Returns: la prenda soltada y la que queda a su derecha en su lado del nudo.
+    func putDown() -> (garment: Garment, before: Garment?)? {
+        guard let carried, let index = hangers.firstIndex(where: { $0.garment == carried }) else { return nil }
+        self.carried = nil
+        let next = hangers[(index + 1)...].first?.garment
+        return (carried, next?.pinned == carried.pinned ? next : nil)
+    }
+
+    /// Se deja sin colocar: hay que volver a llamar a `show` para que regrese a su sitio.
+    func cancelCarry() { carried = nil }
 
     // MARK: Colocación
 
@@ -159,7 +201,7 @@ final class LineScene {
         for _ in 0..<steps {
             time += dt
             for hanger in hangers {
-                hanger.x.pull(to: hanger.target, stiffness: 110, friction: 17, dt)
+                if hanger.garment != carried { hanger.x.pull(to: hanger.target, stiffness: 110, friction: 17, dt) }
                 if hanger.fallen { continue }
                 // La brisa avanza de izquierda a derecha, como una ola.
                 let x = hanger.x.value
@@ -187,9 +229,10 @@ final class LineScene {
 
     // MARK: Ratón
 
-    /// La prenda bajo el ratón va encima de las demás.
+    /// La prenda bajo el ratón, o la que se está moviendo, va encima de las demás.
     private var stack: [Hanger] {
-        hangers.filter { $0.garment != hovered } + hangers.filter { $0.garment == hovered }
+        let top = carried ?? hovered
+        return hangers.filter { $0.garment != top } + hangers.filter { $0.garment == top }
     }
 
     func garment(at point: CGPoint) -> (garment: Garment, onCross: Bool)? {
@@ -237,16 +280,24 @@ final class LineScene {
         if pieces?.width != width || pieces?.scale != scale { pieces = Pieces(width: width, scale: scale) }
         guard let pieces else { return }
         context.interpolationQuality = .high
+        if awaitingDrop {
+            // Este fondo además hace falta: macOS no deja soltar nada donde la ventana es transparente.
+            let area = CGRect(x: 6, y: 4, width: width - 12, height: Self.height - 8)
+            context.fill(.rounded(area, 12), Theme.accent.copy(alpha: 0.16)!)
+            context.stroke(.rounded(area, 12), theme.ink.copy(alpha: 0.45)!, width: 1.5, dash: [7, 6])
+            draw("Suelta el archivo para tenderlo", size: 12.5, at: CGPoint(x: width / 2, y: Self.height - 22), context)
+        }
         context.draw(pieces.rope)
-        if hangers.isEmpty {
-            draw("Aún no hay nada tendido. Haz una captura con ⌘⇧4 o copia algo.", size: 12.5, at: CGPoint(x: width / 2, y: rope.height(at: width / 2) + 36), context)
+        if hangers.isEmpty && !awaitingDrop {
+            draw("Aún no hay nada tendido. Haz una captura con ⌘⇧4, copia algo o suelta aquí un archivo.", size: 12.5, at: CGPoint(x: width / 2, y: rope.height(at: width / 2) + 36), context)
         }
         drawKnot(pieces.knot, context)
 
         let loose = hangers.filter { !$0.garment.pinned && !$0.fallen }
         for hanger in stack where !hanger.fallen {
             let garment = hanger.garment
-            let paint = Paint(hovered: garment == hovered, selected: garment == selected, text: garment.text, scale: scale)
+            let paint = Paint(hovered: garment == hovered, selected: garment == selected, text: garment.text, title: garment.title,
+                              kept: garment.kept, origin: garment.origin, scale: scale)
             if hanger.painted != paint {
                 hanger.painted = paint
                 hanger.cloth = GarmentArt.sprite(garment, hovered: paint.hovered, selected: paint.selected, scale: scale)
@@ -260,7 +311,7 @@ final class LineScene {
             context.draw(pin, at: CGPoint(x: -offset, y: 0))
             context.draw(pin, at: CGPoint(x: offset, y: 0))
 
-            if garment == hovered { context.draw(crossHovered ? pieces.hotCross : pieces.cross, at: GarmentArt.cross(garment)) }
+            if garment == hovered && garment != carried { context.draw(crossHovered ? pieces.hotCross : pieces.cross, at: GarmentArt.cross(garment)) }
             let foot = CGPoint(x: 0, y: GarmentArt.cloth(garment).maxY + 4)
             if let copied, copied.garment == garment, time < copied.until {
                 draw("✓  Copiado", size: 11, at: foot, context)

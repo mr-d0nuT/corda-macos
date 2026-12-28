@@ -2,7 +2,7 @@
 
 **Tu portapapeles, tendido al sol.**
 
-Cuerda tiende bajo la barra de menús las capturas que haces y los textos, enlaces e imágenes que copias. Acerca el puntero arriba y la cuerda baja; apártalo y se recoge. Para macOS 13 o posterior, con Apple Silicon o Intel, sin conexión y sin cuentas.
+Cuerda tiende bajo la barra de menús las capturas que haces y los textos, enlaces, imágenes y archivos que copias. Acerca el puntero arriba y la cuerda baja; apártalo y se recoge. Para macOS 13 o posterior, con Apple Silicon o Intel, sin conexión y sin cuentas.
 
 ![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
 
@@ -18,7 +18,7 @@ La primera vez te pregunta si quieres que arranque al iniciar sesión. Puedes ca
 
 macOS puede pedirte permiso para que Cuerda vea la carpeta donde guardas las capturas, que suele ser el Escritorio, y para leer lo que copias. Sin el primero solo cuelga lo que copies; sin el segundo, solo las capturas guardadas.
 
-Para actualizar, abre el instalador nuevo encima. Para desinstalar, sal de Cuerda y lleva la app a la papelera.
+Para actualizar, abre el instalador nuevo encima. Para desinstalar, saca antes de la cuerda los originales que hayas movido a ella, sal de Cuerda y lleva la app a la papelera.
 
 ## Cómo se usa
 
@@ -26,8 +26,10 @@ Para actualizar, abre el instalador nuevo encima. Para desinstalar, sal de Cuerd
 | :--- | :--- |
 | Dejar el puntero arriba del todo, en el centro | Baja la cuerda en esa pantalla |
 | Clic en una prenda | La copia |
-| Doble clic | Abre la imagen o el enlace, o edita la nota |
-| Arrastrar | Lleva una copia a otra aplicación o carpeta |
+| Doble clic | Abre la imagen, el enlace o el archivo, o edita la nota |
+| Arrastrar a lo largo de la cuerda | Cambia la prenda de sitio |
+| Arrastrar hacia abajo | Lleva una copia a otra aplicación o carpeta |
+| Soltar un archivo en la cuerda | Lo cuelga: pregunta si quieres un acceso directo, mover el original o hacer una copia |
 | Clic en la cruz | La prenda se suelta de las pinzas, cae y desaparece |
 | Clic derecho | Copiar el texto de la imagen, guardar, fijar, dejar flotando… |
 
@@ -35,10 +37,10 @@ Para actualizar, abre el instalador nuevo encima. Para desinstalar, sal de Cuerd
 | :--- | :--- |
 | `⌃` `⌥` `T` | Muestra u oculta la cuerda |
 | `⌃` `⌥` `F` | Busca, también dentro de las capturas |
-| `⌘` `1` … `9` | Copia una de las nueve más recientes |
+| `⌘` `1` … `9` | Copia una de las nueve primeras sin fijar |
 | `←` `→` y `↩` | Recorre la cuerda y copia |
 | `⌫` | Descuelga la prenda seleccionada |
-| `⌘` `Z` | Devuelve lo último que descolgaste o fijaste |
+| `⌘` `Z` | Deshace lo último que descolgaste, fijaste o cambiaste de sitio |
 | `esc` | Recoge la cuerda |
 
 Los atajos sin `⌃` `⌥` funcionan con la cuerda abierta y activa: ábrela con el teclado o haz clic en ella.
@@ -49,6 +51,9 @@ Los atajos sin `⌃` `⌥` funcionan con la cuerda abierta y activa: ábrela con
 
 - Caben doce prendas sueltas. Al llegar otra, cae la más antigua.
 - **Lo fijado se queda**: cuelga a la izquierda del nudo, con pinzas rojas, no lo empuja nada y sigue ahí al reiniciar.
+- **Los archivos que mueves o copias a la cuerda** se guardan en `~/Library/Application Support/Cuerda/Archivos`, siguen colgados al reiniciar y no se caen solos. La carpeta se abre desde el menú de Cuerda.
+- Si descuelgas un original que solo está en la cuerda, Cuerda avisa y te deja devolverlo a su carpeta o llevarlo a la papelera. Al descolgar una copia, el archivo se queda en esa carpeta.
+- Un acceso directo solo apunta al archivo: descolgarlo no lo toca. Lo que copias con `⌘` `C` en el Finder cuelga así, hasta seis archivos de una vez.
 - Lo demás se olvida al salir de Cuerda. Las imágenes copiadas pasan por `~/Library/Application Support/Cuerda/Copias`, que se limpia sola al abrir la app cuando tienen más de un día.
 - Descolgar una captura no borra su archivo.
 - Se ignoran las contraseñas que los gestores marcan como privadas.
@@ -68,13 +73,14 @@ Cada cambio en `main` se compila, se prueba instalándolo en un Mac de GitHub y 
 | En `Sources/CuerdaKit` | De qué se ocupa |
 | :--- | :--- |
 | `CuerdaApp` | Arranque: crea las piezas y las conecta |
-| `Clothesline`, `Garment` | Qué cuelga, en qué orden, fijar y deshacer |
+| `Clothesline`, `Garment` | Qué cuelga, en qué orden, mover, fijar y deshacer |
 | `ClipboardInbox`, `ScreenshotInbox` | Entradas: portapapeles y carpeta de capturas |
 | `Intake`, `EchoFilter` | Qué se cuelga; evita que una captura salga repetida |
 | `LineScene`, `RopeShape`, `GarmentArt`, `Drawing` | La cuerda, el viento y el dibujo de las prendas |
 | `FallMotion`, `FallingGarment` | La caída al descolgar |
 | `LineController`, `LineView`, `FrameClock` | Mostrar, ocultar, ratón, teclado y búsqueda |
-| `Storage`, `Pictures`, `TextRecognizer` | Datos en disco, imágenes y lectura de texto |
+| `Storage`, `FileVault` | Ajustes, prendas que duran y archivos guardados en la cuerda |
+| `Pictures`, `TextRecognizer` | Imágenes y lectura de texto |
 | `StatusMenu`, `LoginItem`, `HotKeys`, `Windows` | Menú, arranque, atajos y ventanas auxiliares |
 | `DocumentationArt` | Icono e imágenes de esta página |
 
