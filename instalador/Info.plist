@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>Cuerda</string>
+    <key>CFBundleDisplayName</key><string>Cuerda</string>
+    <key>CFBundleIdentifier</key><string>io.github.mr-d0nut.cuerda</string>
+    <key>CFBundleExecutable</key><string>Cuerda</string>
+    <key>CFBundleIconFile</key><string>Cuerda</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>__VERSION__</string>
+    <key>CFBundleVersion</key><string>__VERSION__</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleDevelopmentRegion</key><string>es</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+    <key>LSUIElement</key><true/>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSHumanReadableCopyright</key><string>© 2026 mr-d0nuT. Licencia MIT.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>macOS guarda ahí las capturas de pantalla, y Cuerda las cuelga al hacerlas.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>Has elegido esta carpeta para las capturas de pantalla, y Cuerda las cuelga al hacerlas.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Has elegido esta carpeta para las capturas de pantalla, y Cuerda las cuelga al hacerlas.</string>
+</dict>
+</plist>

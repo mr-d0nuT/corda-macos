@@ -1,0 +1,267 @@
+import AppKit
+import XCTest
+@testable import CuerdaKit
+
+final class CuerdaKitTests: XCTestCase {
+    private var folder: URL!
+    private var line: Clothesline!
+    private var settings = Settings()
+    private var intake: Intake!
+
+    override func setUpWithError() throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("CuerdaTests-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        settings = Settings()
+        line = Clothesline()
+        intake = Intake(line: line, folder: folder.appendingPathComponent("copias")) { [unowned self] in self.settings }
+        intake.onArrival = { [unowned self] in self.line.hang($0) }
+    }
+
+    override func tearDownWithError() throws {
+        try FileManager.default.removeItem(at: folder)
+    }
+
+    // MARK: Capturas
+
+    func testUnaCapturaCopiadaYGuardadaCuelgaUnaSolaPrenda() throws {
+        let png = try XCTUnwrap(Pictures.encode(snip()))
+        let tiff = try XCTUnwrap(Pictures.encode(snip(), as: .tiff))
+        let file = folder.appendingPathComponent("Captura.png")
+        intake.picture(png)
+        intake.picture(tiff)
+        intake.picture(png, file: file)
+        XCTAssertEqual(line.inOrder().count, 1)
+        XCTAssertEqual(line.newest?.file, file)
+        XCTAssertEqual(line.newest?.fileIsOwn, false)
+    }
+
+    func testDosCapturasQueDifierenEnUnPixelSonDosPrendas() throws {
+        for variant in 0..<3 { intake.picture(try XCTUnwrap(Pictures.encode(snip(variant)))) }
+        XCTAssertEqual(line.inOrder().count, 3)
+    }
+
+    func testUnaCapturaDescolgadaSePuedeVolverAColgar() {
+        var filter = EchoFilter()
+        let start = Date()
+        XCTAssertFalse(filter.isEcho("a", hanging: false, newest: false, now: start))
+        XCTAssertTrue(filter.isEcho("a", hanging: true, newest: false, now: start + 6))      // el archivo, tras la miniatura
+        XCTAssertTrue(filter.isEcho("a", hanging: false, newest: false, now: start + 7))     // recién descolgada
+        XCTAssertFalse(filter.isEcho("a", hanging: false, newest: false, now: start + 11))   // copiada otra vez a propósito
+    }
+
+    func testSoloSeCuelganLasCapturasDeLaCarpeta() throws {
+        let inbox = ScreenshotInbox(folder: folder)
+        var received: [String] = []
+        let arrived = expectation(description: "captura")
+        inbox.onScreenshot = { file, _ in
+            received.append(file.lastPathComponent)
+            arrived.fulfill()
+        }
+        inbox.start()
+        defer { inbox.stop() }
+        let png = try XCTUnwrap(Pictures.encode(snip()))
+        try png.write(to: folder.appendingPathComponent("foto cualquiera.png"))
+        // Como macOS: se escribe oculta, con su marca, y luego se le cambia el nombre.
+        let hidden = folder.appendingPathComponent(".Captura.png")
+        try png.write(to: hidden)
+        let mark: [UInt8] = Array("bplist00".utf8)
+        XCTAssertEqual(setxattr(hidden.path, "com.apple.metadata:kMDItemIsScreenCapture", mark, mark.count, 0, 0), 0)
+        try FileManager.default.moveItem(at: hidden, to: folder.appendingPathComponent("Captura.png"))
+        wait(for: [arrived], timeout: 5)
+        XCTAssertEqual(received, ["Captura.png"])
+    }
+
+    // MARK: Portapapeles
+
+    func testPortapapeles() throws {
+        let board = NSPasteboard(name: .init("cuerda.pruebas." + UUID().uuidString))
+        defer { board.releaseGlobally() }
+        let inbox = ClipboardInbox(board: board)
+        inbox.onPicture = { [unowned self] in intake.picture($0) }
+        inbox.onText = { [unowned self] in intake.text($0) }
+        func settle() { inbox.check(); inbox.check() }
+
+        board.clearContents()
+        board.setString("hola", forType: .string)
+        settle()
+        XCTAssertEqual(line.newest?.text, "hola")
+
+        board.clearContents()
+        board.setData(try XCTUnwrap(Pictures.encode(snip(), as: .tiff)), forType: .tiff)
+        settle()
+        let picture = try XCTUnwrap(line.newest)
+        XCTAssertEqual(picture.kind, .picture)
+        XCTAssertEqual(line.inOrder().count, 2)
+
+        // Lo que se copia desde la cuerda no vuelve a colgarse.
+        XCTAssertTrue(inbox.write(line.inOrder()[1]))
+        settle()
+        XCTAssertEqual(board.string(forType: .string), "hola")
+        XCTAssertTrue(inbox.write(picture))
+        settle()
+        XCTAssertNotNil(board.data(forType: .png))
+        XCTAssertNotNil(board.string(forType: .fileURL))
+        XCTAssertEqual(line.inOrder().count, 2)
+
+        // Una contraseña marcada como privada, tampoco.
+        board.clearContents()
+        board.setString("secreto", forType: .string)
+        board.setString("", forType: .init("org.nspasteboard.ConcealedType"))
+        settle()
+        XCTAssertEqual(line.inOrder().count, 2)
+    }
+
+    func testTextosYEnlaces() {
+        intake.text("hola")
+        intake.text(" hola\n")
+        intake.text("https://example.com/ruta")
+        intake.text("mira https://example.com")
+        XCTAssertEqual(line.inOrder().map(\.kind), [.note, .link, .note])
+        settings.hangNotes = false
+        intake.text("esto no")
+        XCTAssertEqual(line.inOrder().count, 3)
+    }
+
+    // MARK: La cuerda
+
+    func testDeshacerDevuelveCadaPrendaASuSitio() {
+        let all = fill(5)
+        let before = titles
+        line.takeDown([all[1]])
+        line.takeDown([all[0], all[2], all[4]])
+        line.undo()
+        line.undo()
+        XCTAssertEqual(titles, before)
+        line.togglePin(all[3])
+        XCTAssertEqual(line.inOrder().first, all[3])
+        line.undo()
+        XCTAssertEqual(titles, before)
+        XCTAssertFalse(line.undo())
+    }
+
+    func testLaCuerdaLlenaSueltaLaMasAntiguaNuncaUnaFijada() {
+        let pinned = fill(1)[0]
+        line.togglePin(pinned)
+        fill(20)
+        XCTAssertEqual(line.loose.count, Clothesline.looseLimit)
+        XCTAssertEqual(line.pinned, [pinned])
+        XCTAssertEqual(line.newest?.title, "g19")
+    }
+
+    func testLoFijadoYLosAjustesSobrevivenAUnReinicio() throws {
+        let storage = Storage(folder: folder.appendingPathComponent("datos"))
+        storage.save(Settings(hangLinks: false))
+        let png = try XCTUnwrap(Pictures.encode(snip()))
+        let kept = storage.copies.appendingPathComponent("captura_vieja.png")
+        let forgotten = storage.copies.appendingPathComponent("captura_olvidada.png")
+        for file in [kept, forgotten] {
+            try png.write(to: file)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -9 * 24 * 3600)], ofItemAtPath: file.path)
+        }
+        let picture = Garment(.picture), lost = Garment(.picture)
+        picture.file = kept
+        picture.fileIsOwn = true
+        lost.file = folder.appendingPathComponent("no existe.png")
+        storage.savePinned([Garment(.note, title: "ñandú", text: "ñandú"), picture, lost])
+
+        let again = Storage(folder: folder.appendingPathComponent("datos"))
+        XCTAssertFalse(again.loadSettings().hangLinks)
+        let pinned = again.loadPinned()
+        XCTAssertEqual(pinned.map(\.text), ["ñandú", ""])
+        XCTAssertEqual(pinned[1].fingerprint, Pictures.fingerprint(snip()))
+        again.cleanCopies(keeping: pinned)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: forgotten.path))
+    }
+
+    func testLaBusquedaIgnoraMayusculasYTildes() {
+        let garment = Garment(.note, text: "Camión azul")
+        garment.recognizedText = "FACTURA nº 12"
+        XCTAssertTrue(garment.matches("camion  factura"))
+        XCTAssertFalse(garment.matches("camion rojo"))
+    }
+
+    func testLeeElTextoDeUnaCaptura() {
+        let picture = Sprite(CGRect(x: 0, y: 0, width: 700, height: 200), scale: 2) { context in
+            context.fill(CGPath(rect: CGRect(x: 0, y: 0, width: 700, height: 200), transform: nil), rgb(255, 255, 255))
+            Lettering("Factura 2026", .systemFont(ofSize: 60), rgb(0, 0, 0), fitting: CGSize(width: 680, height: 150)).draw(at: CGPoint(x: 40, y: 50))
+        }.image
+        XCTAssertTrue(TextRecognizer.read(picture).contains("Factura 2026"))
+    }
+
+    // MARK: Movimiento
+
+    func testLaPrendaDescolgadaCaeYDesaparece() {
+        let hanging = CGAffineTransform(skew: 0.1).concatenating(CGAffineTransform(rotationAngle: 0.03))
+        let point = CGPoint(x: 0, y: 50)
+        let start = point.applying(FallMotion.cloth(at: 0, hanging: hanging, pinOffset: 60))
+        XCTAssertEqual(start.x, point.applying(hanging).x, accuracy: 0.001)
+        XCTAssertEqual(start.y, point.applying(hanging).y, accuracy: 0.001)
+
+        var height = -CGFloat.infinity, opacity: CGFloat = 1
+        for step in 0...40 {
+            let time = FallMotion.duration * CGFloat(step) / 40
+            let y = point.applying(FallMotion.cloth(at: time, hanging: hanging, pinOffset: 60)).y
+            XCTAssertGreaterThanOrEqual(y, height - 0.5, "sube en \(time)")
+            XCTAssertLessThanOrEqual(FallMotion.clothOpacity(at: time), opacity, "reaparece en \(time)")
+            height = y
+            opacity = FallMotion.clothOpacity(at: time)
+        }
+        XCTAssertGreaterThan(height, 400)
+        XCTAssertLessThan(opacity, 0.001)
+    }
+
+    func testElHuecoQuedaAbiertoHastaApartarElRaton() throws {
+        let all = Array(fill(4).reversed())
+        let scene = LineScene()
+        scene.width = 1200
+        scene.show(all)
+        let spot = try XCTUnwrap(scene.letGo(all[1])).rope
+        scene.show([all[0], all[2], all[3]])
+        for _ in 0..<100 { scene.advance(0.012) }
+        XCTAssertTrue(scene.hasGaps)
+        XCTAssertNil(scene.garment(at: CGPoint(x: spot.x, y: spot.y + 60)))
+        XCTAssertNil(scene.letGo(all[1]), "no puede caer dos veces")
+        // Al deshacer vuelve al mismo sitio.
+        scene.show(all)
+        XCTAssertFalse(scene.hasGaps)
+        XCTAssertEqual(scene.garment(at: CGPoint(x: spot.x, y: spot.y + 60))?.garment, all[1])
+        _ = scene.letGo(all[1])
+        scene.show([all[0], all[2], all[3]])
+        scene.closeGaps()
+        for _ in 0..<200 { scene.advance(0.012) }
+        XCTAssertNotNil(scene.garment(at: CGPoint(x: 600, y: spot.y + 60)))
+    }
+
+    func testCabenTodasEnUnaPantallaPequena() {
+        let scene = LineScene()
+        scene.width = 1000
+        let all = fill(12)
+        scene.show(line.inOrder())
+        for garment in all {
+            let x = scene.letGo(garment)!.rope.x
+            XCTAssertTrue((80...920).contains(x), "\(garment.title) en \(x)")
+        }
+    }
+
+    // MARK: Utilidades
+
+    private var titles: [String] { line.inOrder().map(\.title) }
+
+    @discardableResult
+    private func fill(_ count: Int) -> [Garment] {
+        let new = (0..<count).map { Garment(.note, title: "g\($0)", text: "g\($0)") }
+        new.forEach(line.hang)
+        return new
+    }
+
+    /// Imagen de prueba; la variante cambia un único píxel.
+    private func snip(_ variant: Int = 0) -> CGImage {
+        let width = 320, height = 200
+        var pixels = (0..<width * height * 4).map { $0 % 4 == 3 ? UInt8(255) : UInt8(truncatingIfNeeded: $0 * 7 / 13) }
+        pixels[(77 * width + 31) * 4] = UInt8(200 + variant)
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+                       space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                       provider: CGDataProvider(data: Data(pixels) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+    }
+}

@@ -1,0 +1,83 @@
+# Cuerda para Mac
+
+**Tu portapapeles, tendido al sol.**
+
+Cuerda tiende bajo la barra de menús las capturas que haces y los textos, enlaces e imágenes que copias. Acerca el puntero arriba y la cuerda baja; apártalo y se recoge. Para macOS 13 o posterior, con Apple Silicon o Intel, sin conexión y sin cuentas.
+
+![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
+
+También hay [Cuerda para Windows](https://github.com/mr-d0nuT/cuerda-windows).
+
+## Instalar
+
+1. Descarga `CuerdaInstalador.pkg` desde [Releases](../../releases/latest) y ábrelo. macOS lo bloqueará, porque la app no está firmada con una cuenta de desarrollador de Apple.
+2. Entra en **Ajustes del Sistema › Privacidad y seguridad**, baja hasta **Seguridad** y pulsa **Abrir igualmente**.
+3. Sigue los pasos. Cuerda queda en Aplicaciones y se abre sola.
+
+La primera vez te pregunta si quieres que arranque al iniciar sesión. Puedes cambiarlo cuando quieras en su menú, la camiseta de la barra de menús.
+
+macOS puede pedirte permiso para que Cuerda vea la carpeta donde guardas las capturas, que suele ser el Escritorio, y para leer lo que copias. Sin el primero solo cuelga lo que copies; sin el segundo, solo las capturas guardadas.
+
+Para actualizar, abre el instalador nuevo encima. Para desinstalar, sal de Cuerda y lleva la app a la papelera.
+
+## Cómo se usa
+
+| Con el ratón | |
+| :--- | :--- |
+| Dejar el puntero arriba del todo, en el centro | Baja la cuerda en esa pantalla |
+| Clic en una prenda | La copia |
+| Doble clic | Abre la imagen o el enlace, o edita la nota |
+| Arrastrar | Lleva una copia a otra aplicación o carpeta |
+| Clic en la cruz | La prenda se suelta de las pinzas, cae y desaparece |
+| Clic derecho | Copiar el texto de la imagen, guardar, fijar, dejar flotando… |
+
+| Con el teclado | |
+| :--- | :--- |
+| `⌃` `⌥` `T` | Muestra u oculta la cuerda |
+| `⌃` `⌥` `F` | Busca, también dentro de las capturas |
+| `⌘` `1` … `9` | Copia una de las nueve más recientes |
+| `←` `→` y `↩` | Recorre la cuerda y copia |
+| `⌫` | Descuelga la prenda seleccionada |
+| `⌘` `Z` | Devuelve lo último que descolgaste o fijaste |
+| `esc` | Recoge la cuerda |
+
+Los atajos sin `⌃` `⌥` funcionan con la cuerda abierta y activa: ábrela con el teclado o haz clic en ella.
+
+![La prenda se suelta de una pinza, luego de la otra, cae y se desvanece](docs/imagenes/caida.png)
+
+## Qué se guarda y qué no
+
+- Caben doce prendas sueltas. Al llegar otra, cae la más antigua.
+- **Lo fijado se queda**: cuelga a la izquierda del nudo, con pinzas rojas, no lo empuja nada y sigue ahí al reiniciar.
+- Lo demás se olvida al salir de Cuerda. Las imágenes copiadas pasan por `~/Library/Application Support/Cuerda/Copias`, que se limpia sola al abrir la app cuando tienen más de un día.
+- Descolgar una captura no borra su archivo.
+- Se ignoran las contraseñas que los gestores marcan como privadas.
+- Nada sale del Mac. El texto de las capturas se lee con el reconocimiento de macOS.
+
+## Compilar
+
+Hace falta Xcode 15 o posterior.
+
+```sh
+swift test                      # pruebas
+bash instalador/empaquetar.sh   # crea dist/CuerdaInstalador.pkg
+```
+
+Cada cambio en `main` se compila, se prueba instalándolo en un Mac de GitHub y actualiza la web. Para publicar una versión, cambia `VERSION` y sube una etiqueta con el mismo número, por ejemplo `v1.0.1`.
+
+| En `Sources/CuerdaKit` | De qué se ocupa |
+| :--- | :--- |
+| `CuerdaApp` | Arranque: crea las piezas y las conecta |
+| `Clothesline`, `Garment` | Qué cuelga, en qué orden, fijar y deshacer |
+| `ClipboardInbox`, `ScreenshotInbox` | Entradas: portapapeles y carpeta de capturas |
+| `Intake`, `EchoFilter` | Qué se cuelga; evita que una captura salga repetida |
+| `LineScene`, `RopeShape`, `GarmentArt`, `Drawing` | La cuerda, el viento y el dibujo de las prendas |
+| `FallMotion`, `FallingGarment` | La caída al descolgar |
+| `LineController`, `LineView`, `FrameClock` | Mostrar, ocultar, ratón, teclado y búsqueda |
+| `Storage`, `Pictures`, `TextRecognizer` | Datos en disco, imágenes y lectura de texto |
+| `StatusMenu`, `LoginItem`, `HotKeys`, `Windows` | Menú, arranque, atajos y ventanas auxiliares |
+| `DocumentationArt` | Icono e imágenes de esta página |
+
+## Licencia
+
+[MIT](LICENSE)

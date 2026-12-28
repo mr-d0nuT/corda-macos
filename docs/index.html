@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cuerda para Mac</title>
+  <meta name="description" content="Tiende bajo la barra de menús tus capturas y todo lo que copias. Para macOS 13 o posterior, sin conexión." />
+  <style>
+    :root {
+      --sky: #dfe8ee; --paper: #faf5ea; --ink: #2f2a23; --soft: #6b6355;
+      --thread: #c8b898; --denim: #3a5886; --denim-dark: #2c4469; --rope: #b08852; --red: #c24b34;
+    }
+    * { box-sizing: border-box; margin: 0; }
+    body { font: 17px/1.6 -apple-system, system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+    a { color: var(--denim); }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+    header { background: linear-gradient(#c9d9e4, var(--sky) 55%, var(--paper)); overflow: hidden; }
+
+    .line { position: relative; height: 250px; }
+    .line svg.rope { position: absolute; inset: 0; width: 100%; height: 60px; }
+    .garments { position: relative; display: flex; justify-content: center; gap: 24px; padding: 31px 24px 0; }
+    .garment { position: relative; width: 172px; height: 124px; flex: none; transform-origin: 50% 0; animation: breeze 5s ease-in-out infinite; }
+    .garment:nth-child(2) { animation-delay: -1.1s; }
+    .garment:nth-child(3) { animation-delay: -2.2s; }
+    .garment:nth-child(4) { animation-delay: -3.3s; }
+    @keyframes breeze { 0%, 100% { transform: skewX(-2.4deg); } 50% { transform: skewX(2.4deg); } }
+    .cloth { position: absolute; inset: 0; padding: 20px 15px 12px; border-radius: 4px; background: var(--paper); box-shadow: 1px 8px 18px rgba(50, 40, 20, .24); text-align: left; font-size: 13px; line-height: 1.4; transform-origin: 17px 0; }
+    .cloth::after { content: ""; position: absolute; inset: 5px; border: 1px dashed var(--thread); border-radius: 2px; pointer-events: none; }
+    .cloth b { display: block; font-size: 14px; padding-right: 26px; }
+    .denim { background: var(--denim); color: #fff; }
+    .denim::after { border-color: #deb26c; }
+    .picture { padding: 11px; }
+    .picture i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(135deg, #e98b5b, #f4c659); }
+    .picture.sea i { background: linear-gradient(135deg, #3d7f9c, #8fc7b5); }
+    .pin { position: absolute; top: -13px; width: 10px; height: 29px; border-radius: 2px; background: linear-gradient(90deg, #e9c894, #b88a52 48%, #6b4a22 50%, #e9c894 54%, #b88a52); z-index: 2; }
+    .pin::after { content: ""; position: absolute; left: -1px; right: -1px; top: 10px; height: 3px; border-radius: 2px; background: #97999f; }
+    .pin.l { left: 12px; } .pin.r { right: 12px; }
+    .kept .pin { background: linear-gradient(90deg, #e06c54, #a83e2c 48%, #5f1f14 50%, #e06c54 54%, #a83e2c); }
+    .cross { position: absolute; right: 12px; top: 20px; z-index: 3; width: 24px; height: 24px; padding: 0; border: 1px solid #fff; border-radius: 50%; background: #342e28; color: #fff; font: 13px/1 -apple-system, sans-serif; cursor: pointer; }
+    .cross:hover { background: var(--red); }
+    .cross:focus-visible, .button:focus-visible, #again:focus-visible { outline: 3px solid #deb26c; outline-offset: 2px; }
+
+    .gone { pointer-events: none; }
+    .gone .cross { visibility: hidden; }
+    .gone .cloth { animation: fall .85s linear forwards; }
+    .gone .pin { animation: unclip .24s ease-out forwards; }
+    .gone .pin.l { animation-delay: .17s; }
+    @keyframes unclip { 50% { transform: translateY(-9px) rotate(12deg); } 100% { transform: rotate(24deg); opacity: 0; } }
+    @keyframes fall {
+      0% { transform: none; animation-timing-function: ease-in; }
+      20% { transform: rotate(24deg); animation-timing-function: cubic-bezier(.4, 0, .9, .7); }
+      55% { opacity: 1; }
+      100% { transform: translate(-34px, 540px) rotate(80deg); opacity: 0; }
+    }
+
+    .intro { text-align: center; padding: 10px 0 56px; }
+    h1 { font-size: clamp(2.3rem, 6vw, 3.7rem); line-height: 1.08; letter-spacing: -.03em; margin-bottom: 16px; }
+    .intro p { max-width: 35em; margin: 0 auto 26px; color: var(--soft); font-size: 1.1rem; }
+    .button { display: inline-block; padding: 13px 26px; border-radius: 8px; background: var(--denim); color: #fff; font-weight: 600; text-decoration: none; }
+    .button:hover { background: var(--denim-dark); }
+    .intro small { display: block; margin-top: 14px; color: var(--soft); font-size: .88rem; }
+    #again { border: 0; background: none; color: var(--denim); font: inherit; text-decoration: underline; cursor: pointer; padding: 0; }
+
+    h2 { font-size: 1.6rem; letter-spacing: -.015em; margin-bottom: 20px; }
+    section { padding: 34px 0; }
+    .points { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 26px 40px; }
+    .points h3 { font-size: 1.05rem; margin-bottom: 4px; }
+    .points p { color: var(--soft); }
+    table { width: 100%; border-collapse: collapse; }
+    td { padding: 10px 0; border-bottom: 1px dashed var(--thread); vertical-align: top; }
+    td:first-child { width: 15em; padding-right: 20px; }
+    kbd { font: 600 .84rem ui-monospace, Menlo, monospace; padding: 2px 7px; border: 1px solid var(--thread); border-radius: 4px; background: #fff; white-space: nowrap; }
+    .note { max-width: 44em; }
+    footer { padding: 26px 0 44px; color: var(--soft); font-size: .92rem; }
+
+    @media (max-width: 830px) { .garment:nth-child(4) { display: none; } }
+    @media (max-width: 630px) { .garment:nth-child(3) { display: none; } td:first-child { width: 9.5em; } }
+    @media (max-width: 430px) { .garments { gap: 12px; padding-inline: 12px; } .garment { width: 158px; } }
+    @media (prefers-reduced-motion: reduce) {
+      .garment { animation: none; }
+      .gone .cloth, .gone .pin { animation: none; opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="line">
+      <svg class="rope" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 18 Q500 50 1000 18" fill="none" stroke="#8a683e" stroke-width="4.5" vector-effect="non-scaling-stroke" />
+        <path d="M0 18 Q500 50 1000 18" fill="none" stroke="#e3c898" stroke-width="2.4" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" />
+      </svg>
+      <div class="garments" id="garments">
+        <div class="garment kept"><span class="pin l"></span><span class="pin r"></span>
+          <div class="cloth"><b>Wifi de la oficina</b>Red: Planta 2<br />Fijada: sigue aquí mañana</div>
+          <button class="cross" aria-label="Descolgar la nota">✕</button></div>
+        <div class="garment"><span class="pin l"></span><span class="pin r"></span>
+          <div class="cloth picture"><i></i></div>
+          <button class="cross" aria-label="Descolgar la captura">✕</button></div>
+        <div class="garment"><span class="pin l"></span><span class="pin r"></span>
+          <div class="cloth denim"><b>example.com</b>recetas/pan-de-pueblo</div>
+          <button class="cross" aria-label="Descolgar el enlace">✕</button></div>
+        <div class="garment"><span class="pin l"></span><span class="pin r"></span>
+          <div class="cloth picture sea"><i></i></div>
+          <button class="cross" aria-label="Descolgar la segunda captura">✕</button></div>
+      </div>
+    </div>
+    <div class="wrap intro">
+      <h1>Tu portapapeles,<br />tendido al sol</h1>
+      <p>Las capturas que haces y lo que copias se quedan colgados bajo la barra de menús. Acerca el ratón y la cuerda baja. Apártalo y se recoge.</p>
+      <a class="button" id="download" href="#">Descargar para Mac</a>
+      <small>macOS 13 o posterior, Apple Silicon e Intel. Gratis y de código abierto.<br />Prueba la cruz de una prenda. <button id="again">Volver a tender</button></small>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section>
+      <h2>Lo que hace por ti</h2>
+      <div class="points">
+        <div><h3>Encuentra lo que dice una captura</h3><p>Lee el texto de cada imagen con el reconocimiento de macOS. Busca una palabra y aparece.</p></div>
+        <div><h3>Una captura, una prenda</h3><p>Muchas herramientas la copian y además la guardan. Cuerda compara los píxeles y la cuelga una sola vez.</p></div>
+        <div><h3>Fija lo que usas a diario</h3><p>Queda a la izquierda del nudo, con pinzas rojas, y sigue ahí al reiniciar.</p></div>
+        <div><h3>Descuelga sin miedo</h3><p>La prenda se suelta, cae y desaparece. Con ⌘Z vuelve a su sitio.</p></div>
+        <div><h3>Arrastra a donde quieras</h3><p>Lleva una copia a un correo, un chat o una carpeta. El original no se mueve.</p></div>
+        <div><h3>Arranca con el Mac, si quieres</h3><p>Te lo pregunta la primera vez y lo cambias cuando quieras en su menú, en la barra de menús.</p></div>
+        <div><h3>Todo se queda en tu equipo</h3><p>No se conecta a internet e ignora las contraseñas que los gestores marcan como privadas.</p></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>La primera vez</h2>
+      <p class="note">Cuerda no está firmada con una cuenta de desarrollador de Apple, así que macOS bloqueará el instalador al abrirlo. Entra en <b>Ajustes del Sistema › Privacidad y seguridad</b>, baja hasta Seguridad y pulsa <b>Abrir igualmente</b>.</p>
+    </section>
+
+    <section>
+      <h2>Atajos</h2>
+      <table>
+        <tr><td><kbd>⌃ ⌥ T</kbd></td><td>Muestra u oculta la cuerda</td></tr>
+        <tr><td><kbd>⌃ ⌥ F</kbd></td><td>Busca en notas, enlaces y capturas</td></tr>
+        <tr><td><kbd>⌘ 1 … 9</kbd></td><td>Copia una de las nueve más recientes</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↩</kbd></td><td>Recorre la cuerda y copia</td></tr>
+        <tr><td><kbd>⌫</kbd></td><td>Descuelga la seleccionada</td></tr>
+        <tr><td><kbd>⌘ Z</kbd></td><td>Deshace</td></tr>
+      </table>
+    </section>
+  </main>
+
+  <footer class="wrap">Licencia MIT · <a id="repo" href="#">Código en GitHub</a> · <a id="releases" href="#">Todas las versiones</a> · <a href="https://mr-d0nut.github.io/cuerda-windows/">Cuerda para Windows</a></footer>
+
+  <script>
+    (function () {
+      // La publicación sustituye este texto por "usuario/repositorio".
+      var slug = "__GITHUB_REPOSITORY__";
+      if (slug.indexOf("__") === 0) {
+        var user = location.hostname.split(".github.io")[0];
+        var name = location.pathname.split("/")[1];
+        slug = location.hostname.indexOf(".github.io") > 0 && name ? user + "/" + name : "";
+      }
+      if (slug) {
+        var base = "https://github.com/" + slug;
+        document.getElementById("download").href = base + "/releases/latest/download/CuerdaInstalador.pkg";
+        document.getElementById("releases").href = base + "/releases";
+        document.getElementById("repo").href = base;
+      }
+
+      var garments = document.querySelectorAll(".garment");
+      garments.forEach(function (garment) {
+        garment.querySelector(".cross").addEventListener("click", function () { garment.classList.add("gone"); });
+      });
+      document.getElementById("again").addEventListener("click", function () {
+        garments.forEach(function (garment) { garment.classList.remove("gone"); });
+      });
+    })();
+  </script>
+</body>
+</html>

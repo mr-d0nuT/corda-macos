@@ -1,0 +1,81 @@
+name: Compilar, probar y publicar
+
+# Cada cambio en main se compila y se prueba. Una etiqueta v1.2.3 publica además la versión.
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pasar las pruebas
+        run: swift test
+
+      - name: Dibujar las imágenes de la documentación
+        run: swift run CuerdaArte imagenes docs/imagenes
+
+      - name: Crear el instalador
+        run: bash instalador/empaquetar.sh
+
+      - name: Probar el instalador
+        run: bash instalador/probar.sh
+
+      - name: Fotografiar Cuerda en marcha
+        continue-on-error: true
+        run: |
+          printf 'Lista de la compra\nPan, tomates y aceite' | pbcopy; sleep 1
+          printf 'https://example.com/recetas/pan-de-pueblo' | pbcopy; sleep 1
+          screencapture -x -c -R 200,200,600,360; sleep 1
+          open /Applications/Cuerda.app; sleep 2
+          mkdir -p docs/prueba
+          screencapture -x docs/prueba/escritorio.png
+          sips -Z 1600 docs/prueba/escritorio.png
+
+      - name: Publicar la versión
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::La etiqueta no coincide con VERSION ($version)"; exit 1; }
+          gh release create "$GITHUB_REF_NAME" dist/CuerdaInstalador.pkg --title "Cuerda $version para macOS" --notes-file instalador/notas.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CuerdaInstalador
+          path: dist/CuerdaInstalador.pkg
+
+      - name: Enlazar la web con este repositorio
+        run: sed -i '' "s|__GITHUB_REPOSITORY__|$GITHUB_REPOSITORY|g" docs/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  web:
+    needs: mac
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - id: publicar
+        uses: actions/deploy-pages@v4

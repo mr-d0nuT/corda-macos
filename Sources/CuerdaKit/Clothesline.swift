@@ -1,0 +1,81 @@
+import Foundation
+
+/// Qué cuelga y en qué orden. No sabe nada de ventanas ni de animaciones.
+final class Clothesline {
+    static let looseLimit = 12
+    private static let undoLimit = 30
+
+    private var garments: [Garment] = []   // la más nueva primero
+    private var undoSteps: [() -> Void] = []
+
+    var onChange: () -> Void = {}
+
+    var newest: Garment? { garments.first }
+    var loose: [Garment] { garments.filter { !$0.pinned } }
+    var pinned: [Garment] { garments.filter(\.pinned) }
+
+    /// Con la cuerda llena, la suelta más antigua: la próxima en dejar sitio.
+    var nextToLeave: Garment? {
+        let loose = self.loose
+        return loose.count >= Self.looseLimit ? loose.last : nil
+    }
+
+    /// De izquierda a derecha: primero lo fijado y después lo demás.
+    func inOrder(matching query: String = "") -> [Garment] {
+        (pinned + loose).filter { $0.matches(query) }
+    }
+
+    func picture(withFingerprint fingerprint: String) -> Garment? {
+        fingerprint.isEmpty ? nil : garments.first { $0.fingerprint == fingerprint }
+    }
+
+    func hang(_ garment: Garment) {
+        if let leaving = nextToLeave { garments.removeAll { $0 == leaving } }
+        garments.insert(garment, at: 0)
+        onChange()
+    }
+
+    func restore(_ saved: [Garment]) {
+        garments += saved
+        onChange()
+    }
+
+    /// Descuelga varias a la vez; un solo deshacer las devuelve todas a su sitio.
+    @discardableResult
+    func takeDown(_ taken: [Garment]) -> Bool {
+        let before = garments
+        garments.removeAll(where: taken.contains)
+        guard garments.count < before.count else { return false }
+        remember { [unowned self] in
+            // De la última a la primera: así la vecina de detrás ya está en su sitio.
+            for index in before.indices.reversed() where taken.contains(before[index]) && !self.garments.contains(before[index]) {
+                let neighbour = before[(index + 1)...].lazy.compactMap { self.garments.firstIndex(of: $0) }.first
+                self.garments.insert(before[index], at: neighbour ?? self.garments.count)
+            }
+        }
+        onChange()
+        return true
+    }
+
+    func togglePin(_ garment: Garment) {
+        garment.pinned.toggle()
+        remember { garment.pinned.toggle() }
+        onChange()
+    }
+
+    /// El contenido de una prenda ha cambiado sin moverse de sitio.
+    func noteEdited() { onChange() }
+
+    @discardableResult
+    func undo() -> Bool {
+        guard let last = undoSteps.popLast() else { return false }
+        last()
+        onChange()
+        return true
+    }
+
+    private func remember(_ revert: @escaping () -> Void) {
+        undoSteps.append(revert)
+        if undoSteps.count > Self.undoLimit { undoSteps.removeFirst() }
+    }
+}

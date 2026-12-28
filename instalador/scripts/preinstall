@@ -1,0 +1,4 @@
+#!/bin/bash
+# Cierra la versión abierta para poder sustituirla.
+/usr/bin/pkill -x Cuerda || true
+exit 0
