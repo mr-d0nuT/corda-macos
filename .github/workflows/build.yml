@@ -27,6 +27,9 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Pasar las pruebas
+        run: dotnet run --project tests -c Release
+
       - name: Generar icono de la aplicación
         shell: pwsh
         run: |
@@ -35,11 +38,14 @@ jobs:
           $g = [System.Drawing.Graphics]::FromImage($bmp)
           $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
           $g.Clear([System.Drawing.Color]::Transparent)
-          $g.FillEllipse((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(245, 24, 29, 42))), 2, 2, 60, 60)
-          $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(245, 224, 202, 168), 3.5)
-          $g.DrawLine($pen, 9, 19, 55, 19)
-          $g.FillRectangle((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 96, 165, 250))), 18, 22, 28, 26)
-          $g.FillRectangle((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 220, 174, 114))), 28, 12, 8, 13)
+          $g.FillEllipse((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 250, 245, 234))), 1, 1, 62, 62)
+          $rope = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 176, 136, 82), 3.5)
+          $g.DrawLine($rope, 4, 19, 60, 19)
+          [System.Drawing.Point[]]$shirt = @(@(20,19),@(27,19),@(32,24),@(37,19),@(44,19),@(54,29),@(48,36),@(43,32),@(43,52),@(21,52),@(21,32),@(16,36),@(10,29)) | ForEach-Object { New-Object System.Drawing.Point($_[0], $_[1]) }
+          $g.FillPolygon((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 58, 88, 134))), $shirt)
+          $pin = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 214, 160, 92))
+          $g.FillRectangle($pin, 20, 11, 6, 15)
+          $g.FillRectangle($pin, 38, 11, 6, 15)
           $g.Dispose()
           $ms = New-Object System.IO.MemoryStream
           $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
@@ -71,6 +77,31 @@ jobs:
           }
           & $iscc "installer\Cuerda.iss"
 
+      - name: Probar el instalador (instalar, arrancar con Windows, desinstalar)
+        shell: pwsh
+        run: |
+          $app = "$env:LOCALAPPDATA\Programs\Cuerda"
+          $link = Join-Path ([Environment]::GetFolderPath("Startup")) "Cuerda.lnk"
+          function Install($tasks) {
+            $p = Start-Process "dist\CuerdaSetup.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=`"$tasks`"" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "El instalador ha terminado con código $($p.ExitCode)" }
+            if (-not (Test-Path "$app\Cuerda.exe")) { throw "No se ha instalado Cuerda.exe" }
+          }
+          Install ""
+          if (Test-Path $link) { throw "Arranca con Windows sin haberlo pedido" }
+          $p = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          Install "startup"
+          if (-not (Test-Path $link)) { throw "No arranca con Windows aunque se ha pedido" }
+          $cuerda = Start-Process "$app\Cuerda.exe" -PassThru
+          Start-Sleep 8
+          if ($cuerda.HasExited) { throw "Cuerda se ha cerrado sola al abrirla" }
+          Stop-Process -Id $cuerda.Id -Force
+          $cuerda.WaitForExit()
+          $p = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          Start-Sleep 3
+          if ((Test-Path "$app\Cuerda.exe") -or (Test-Path $link)) { throw "La desinstalación deja restos" }
+          Write-Host "Instalador correcto"
+
       - name: Publicar CuerdaSetup.exe en GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -78,7 +109,7 @@ jobs:
         run: |
           [xml]$csproj = Get-Content "src/Cuerda.csproj"
           $ver = "$($csproj.Project.PropertyGroup.Version)".Trim()
-          if ([string]::IsNullOrWhiteSpace($ver)) { $ver = "1.0.1" }
+          if ([string]::IsNullOrWhiteSpace($ver)) { throw "Falta <Version> en src/Cuerda.csproj" }
           $tag = "v$ver"
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
@@ -86,7 +117,7 @@ jobs:
           } else {
             gh release create $tag "dist/CuerdaSetup.exe" `
               --title "Cuerda $tag — Instalador para Windows" `
-              --notes "Instalador único para Windows 10/11 (**no requiere Python ni instalar .NET**). Incluye búsqueda OCR 100 % offline en capturas de pantalla y deduplicación de capturas. Descarga y ejecuta **CuerdaSetup.exe**."
+              --notes "Descarga y ejecuta **CuerdaSetup.exe** (Windows 10/11, 64 bits). No hace falta instalar nada más."
           }
 
       - name: Guardar copia en Actions (solo CuerdaSetup.exe)

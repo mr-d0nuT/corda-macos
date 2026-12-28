@@ -3,195 +3,165 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cuerda para Windows — Captura, copia y cuélgalo todo arriba</title>
+  <title>Cuerda para Windows</title>
+  <meta name="description" content="Tiende en el borde de la pantalla tus capturas y todo lo que copias. Para Windows 10 y 11, sin conexión." />
   <style>
     :root {
-      --bg: #0b0e16;
-      --surface: rgba(255, 255, 255, 0.045);
-      --surface-hover: rgba(255, 255, 255, 0.08);
-      --border: rgba(255, 255, 255, 0.11);
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --accent: #60a5fa;
+      --sky: #dfe8ee; --paper: #faf5ea; --ink: #2f2a23; --soft: #6b6355;
+      --thread: #c8b898; --denim: #3a5886; --denim-dark: #2c4469; --rope: #b08852; --red: #c24b34;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-      background:
-        radial-gradient(900px 420px at 50% -10%, rgba(59, 130, 246, 0.22), transparent 65%),
-        radial-gradient(600px 300px at 85% 20%, rgba(216, 195, 163, 0.10), transparent 60%),
-        var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-      min-height: 100vh;
-      overflow-x: hidden;
+    * { box-sizing: border-box; margin: 0; }
+    body { font: 17px/1.6 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+    a { color: var(--denim); }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+    header { background: linear-gradient(#c9d9e4, var(--sky) 55%, var(--paper)); overflow: hidden; }
+
+    .line { position: relative; height: 250px; }
+    .line svg.rope { position: absolute; inset: 0; width: 100%; height: 60px; }
+    .garments { position: relative; display: flex; justify-content: center; gap: 24px; padding: 31px 24px 0; }
+    .garment { position: relative; width: 172px; height: 124px; flex: none; transform-origin: 50% 0; animation: breeze 5s ease-in-out infinite; }
+    .garment:nth-child(2) { animation-delay: -1.1s; }
+    .garment:nth-child(3) { animation-delay: -2.2s; }
+    .garment:nth-child(4) { animation-delay: -3.3s; }
+    @keyframes breeze { 0%, 100% { transform: skewX(-2.4deg); } 50% { transform: skewX(2.4deg); } }
+    .cloth { position: absolute; inset: 0; padding: 20px 15px 12px; border-radius: 4px; background: var(--paper); box-shadow: 1px 8px 18px rgba(50, 40, 20, .24); text-align: left; font-size: 13px; line-height: 1.4; transform-origin: 17px 0; }
+    .cloth::after { content: ""; position: absolute; inset: 5px; border: 1px dashed var(--thread); border-radius: 2px; pointer-events: none; }
+    .cloth b { display: block; font-size: 14px; padding-right: 26px; }
+    .denim { background: var(--denim); color: #fff; }
+    .denim::after { border-color: #deb26c; }
+    .picture { padding: 11px; }
+    .picture i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(135deg, #e98b5b, #f4c659); }
+    .picture.sea i { background: linear-gradient(135deg, #3d7f9c, #8fc7b5); }
+    .pin { position: absolute; top: -13px; width: 10px; height: 29px; border-radius: 2px; background: linear-gradient(90deg, #e9c894, #b88a52 48%, #6b4a22 50%, #e9c894 54%, #b88a52); z-index: 2; }
+    .pin::after { content: ""; position: absolute; left: -1px; right: -1px; top: 10px; height: 3px; border-radius: 2px; background: #97999f; }
+    .pin.l { left: 12px; } .pin.r { right: 12px; }
+    .kept .pin { background: linear-gradient(90deg, #e06c54, #a83e2c 48%, #5f1f14 50%, #e06c54 54%, #a83e2c); }
+    .cross { position: absolute; right: 12px; top: 20px; z-index: 3; width: 24px; height: 24px; padding: 0; border: 1px solid #fff; border-radius: 50%; background: #342e28; color: #fff; font: 13px/1 "Segoe UI", sans-serif; cursor: pointer; }
+    .cross:hover { background: var(--red); }
+    .cross:focus-visible, .button:focus-visible, #again:focus-visible { outline: 3px solid #deb26c; outline-offset: 2px; }
+
+    .gone { pointer-events: none; }
+    .gone .cross { visibility: hidden; }
+    .gone .cloth { animation: fall .85s linear forwards; }
+    .gone .pin { animation: unclip .24s ease-out forwards; }
+    .gone .pin.l { animation-delay: .17s; }
+    @keyframes unclip { 50% { transform: translateY(-9px) rotate(12deg); } 100% { transform: rotate(24deg); opacity: 0; } }
+    @keyframes fall {
+      0% { transform: none; animation-timing-function: ease-in; }
+      20% { transform: rotate(24deg); animation-timing-function: cubic-bezier(.4, 0, .9, .7); }
+      55% { opacity: 1; }
+      100% { transform: translate(-34px, 540px) rotate(80deg); opacity: 0; }
     }
-    .container { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
-    nav { display: flex; justify-content: space-between; align-items: center; padding: 22px 0; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; }
-    .brand-icon { width: 34px; height: 34px; border-radius: 50%; background: #181d2a; border: 1px solid var(--border); display: grid; place-items: center; }
-    .nav-link { color: var(--muted); text-decoration: none; font-size: 0.92rem; }
-    .nav-link:hover { color: var(--text); }
-    .hero { text-align: center; padding: 46px 0 36px; }
-    .badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(96, 165, 250, 0.12); border: 1px solid rgba(96, 165, 250, 0.32); color: #bfdbfe; font-size: 0.84rem; font-weight: 600; margin-bottom: 22px; }
-    h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 18px; background: linear-gradient(180deg, #ffffff 30%, #94a3b8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .subtitle { max-width: 650px; margin: 0 auto 34px; font-size: 1.12rem; color: var(--muted); }
-    .cta-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-bottom: 14px; }
-    .btn-primary { display: inline-flex; align-items: center; gap: 10px; padding: 15px 28px; border-radius: 14px; background: linear-gradient(180deg, #60a5fa, #2563eb); color: #fff; font-weight: 700; font-size: 1.02rem; text-decoration: none; box-shadow: 0 12px 30px rgba(37, 99, 235, 0.38); transition: transform 0.18s ease, box-shadow 0.18s ease; }
-    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 16px 36px rgba(37, 99, 235, 0.5); }
-    .btn-secondary { display: inline-flex; align-items: center; gap: 8px; padding: 15px 24px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-weight: 600; font-size: 0.98rem; text-decoration: none; }
-    .btn-secondary:hover { background: var(--surface-hover); }
-    .meta-note { font-size: 0.85rem; color: var(--muted); margin-bottom: 48px; }
-    .stage { position: relative; background: linear-gradient(180deg, rgba(17, 21, 32, 0.96) 0%, rgba(17, 21, 32, 0.72) 100%); border: 1px solid var(--border); border-radius: 22px; padding: 14px 20px 36px; margin-bottom: 64px; overflow: hidden; box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55); }
-    .stage-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; text-align: center; }
-    .rope-svg { width: 100%; height: 36px; display: block; }
-    .clothesline-items { display: flex; justify-content: center; align-items: flex-start; gap: 22px; margin-top: -18px; flex-wrap: wrap; position: relative; z-index: 2; }
-    .pegged { position: relative; width: 170px; transform-origin: top center; animation: breeze 5.5s ease-in-out infinite; cursor: pointer; }
-    .pegged:nth-child(2) { animation-delay: -1.4s; }
-    .pegged:nth-child(3) { animation-delay: -2.8s; }
-    .pegged:nth-child(4) { animation-delay: -4.1s; }
-    .pegged:hover { animation: swing 0.85s ease-out; filter: brightness(1.06); }
-    @keyframes breeze { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
-    @keyframes swing { 0% { transform: rotate(0deg); } 25% { transform: rotate(7deg); } 55% { transform: rotate(-4.5deg); } 80% { transform: rotate(2deg); } 100% { transform: rotate(0deg); } }
-    .pin { width: 14px; height: 28px; margin: 0 auto -10px; border-radius: 3px; background: linear-gradient(90deg, #b88852, #ebd0a3, #a87946); border: 1px solid rgba(0, 0, 0, 0.35); position: relative; z-index: 3; }
-    .pin.pinned { background: linear-gradient(90deg, #565d6b, #9aa3b4, #49505e); }
-    .card { height: 118px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.22); padding: 12px; box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45); text-align: left; overflow: hidden; }
-    .card.img-card { background: linear-gradient(135deg, #1e293b, #0f172a); display: flex; flex-direction: column; justify-content: space-between; }
-    .card.note-card { background: #fcf8eb; color: #1e293b; }
-    .card.link-card { background: #1a2132; color: #e2e8f0; }
-    .note-bar { height: 5px; border-radius: 4px; background: #f5c542; margin-bottom: 8px; }
-    .card-title { font-size: 0.82rem; font-weight: 700; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .card-body { font-size: 0.72rem; opacity: 0.8; line-height: 1.35; }
-    .demo-toast { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(96, 165, 250, 0.5); color: #f8fafc; font-size: 0.8rem; font-weight: 600; padding: 5px 14px; border-radius: 999px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
-    .demo-toast.visible { opacity: 1; }
-    .section-title { font-size: 1.65rem; font-weight: 700; margin-bottom: 24px; text-align: center; }
-    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; margin-bottom: 64px; }
-    .feat { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; }
-    .feat-icon { font-size: 1.5rem; margin-bottom: 10px; display: block; }
-    .feat h3 { font-size: 1.04rem; margin-bottom: 6px; }
-    .feat p { color: var(--muted); font-size: 0.92rem; }
-    .shortcuts-box { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 26px; margin-bottom: 64px; }
-    .shortcut-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px 26px; }
-    .shortcut-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-size: 0.92rem; }
-    kbd { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 6px; padding: 3px 8px; font-family: Consolas, monospace; font-size: 0.82rem; color: #e2e8f0; white-space: nowrap; }
-    footer { text-align: center; padding: 28px 0 48px; color: var(--muted); font-size: 0.86rem; border-top: 1px solid rgba(255, 255, 255, 0.07); }
-    footer a { color: var(--accent); text-decoration: none; }
+
+    .intro { text-align: center; padding: 10px 0 56px; }
+    h1 { font-size: clamp(2.3rem, 6vw, 3.7rem); line-height: 1.08; letter-spacing: -.03em; margin-bottom: 16px; }
+    .intro p { max-width: 35em; margin: 0 auto 26px; color: var(--soft); font-size: 1.1rem; }
+    .button { display: inline-block; padding: 13px 26px; border-radius: 8px; background: var(--denim); color: #fff; font-weight: 600; text-decoration: none; }
+    .button:hover { background: var(--denim-dark); }
+    .intro small { display: block; margin-top: 14px; color: var(--soft); font-size: .88rem; }
+    #again { border: 0; background: none; color: var(--denim); font: inherit; text-decoration: underline; cursor: pointer; padding: 0; }
+
+    h2 { font-size: 1.6rem; letter-spacing: -.015em; margin-bottom: 20px; }
+    section { padding: 34px 0; }
+    .points { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 26px 40px; }
+    .points h3 { font-size: 1.05rem; margin-bottom: 4px; }
+    .points p { color: var(--soft); }
+    table { width: 100%; border-collapse: collapse; }
+    td { padding: 10px 0; border-bottom: 1px dashed var(--thread); vertical-align: top; }
+    td:first-child { width: 15em; padding-right: 20px; }
+    kbd { font: 600 .84rem Consolas, monospace; padding: 2px 7px; border: 1px solid var(--thread); border-radius: 4px; background: #fff; white-space: nowrap; }
+    footer { padding: 26px 0 44px; color: var(--soft); font-size: .92rem; }
+
+    @media (max-width: 830px) { .garment:nth-child(4) { display: none; } }
+    @media (max-width: 630px) { .garment:nth-child(3) { display: none; } td:first-child { width: 9.5em; } }
+    @media (max-width: 430px) { .garments { gap: 12px; padding-inline: 12px; } .garment { width: 158px; } }
+    @media (prefers-reduced-motion: reduce) {
+      .garment { animation: none; }
+      .gone .cloth, .gone .pin { animation: none; opacity: 0; }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <nav>
-      <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 64 64" fill="none">
-            <line x1="8" y1="18" x2="56" y2="18" stroke="#e0caa8" stroke-width="5" stroke-linecap="round" />
-            <rect x="18" y="22" width="28" height="26" rx="4" fill="#60a5fa" />
-            <rect x="28" y="10" width="8" height="14" rx="2" fill="#dcae72" />
-          </svg>
-        </div>
-        <span>Cuerda</span>
-      </div>
-      <a id="repoTopLink" class="nav-link" href="#">Ver en GitHub →</a>
-    </nav>
-
-    <section class="hero">
-      <div class="badge">Windows 10 / 11 · Nativo .NET · 100 % Offline · Sin Python</div>
-      <h1>Captura. Copia.<br />Cuélgalo todo arriba.</h1>
-      <p class="subtitle">Cada captura de pantalla, imagen, nota o enlace que copias se cuelga discretamente en una cuerda en el borde superior de tu monitor. Pasa el cursor por arriba para bajarla y encuentra cualquier palabra dentro de tus capturas con OCR offline.</p>
-      <div class="cta-group">
-        <a id="downloadBtn" class="btn-primary" href="#">Descargar CuerdaSetup.exe</a>
-        <a id="releasesBtn" class="btn-secondary" href="#">Ver versiones en Releases</a>
-      </div>
-      <p class="meta-note">Un solo archivo instalador para Windows x64 · Licencia MIT · Sin telemetría ni cuentas</p>
-    </section>
-
-    <section class="stage" aria-label="Vista previa interactiva">
-      <div class="stage-label">Pasa el ratón o haz clic en una tarjeta para probar el efecto</div>
-      <svg class="rope-svg" viewBox="0 0 1000 36" preserveAspectRatio="none">
-        <path d="M 0 10 Q 500 34 1000 10" stroke="#d8c3a3" stroke-width="3.5" fill="none" stroke-linecap="round" />
+  <header>
+    <div class="line">
+      <svg class="rope" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 18 Q500 50 1000 18" fill="none" stroke="#8a683e" stroke-width="4.5" vector-effect="non-scaling-stroke" />
+        <path d="M0 18 Q500 50 1000 18" fill="none" stroke="#e3c898" stroke-width="2.4" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" />
       </svg>
-      <div class="clothesline-items">
-        <div class="pegged" data-msg="✓ Captura fijada copiada al portapapeles">
-          <div class="pin pinned"></div>
-          <div class="card img-card">
-            <span style="font-size:0.7rem;color:#93c5fd;font-weight:700;">📌 FIJADO · OCR LISTO</span>
-            <div style="height:56px;border-radius:7px;background:linear-gradient(135deg,#2563eb,#0ea5e9);opacity:0.85;display:grid;place-items:center;font-size:0.72rem;font-weight:700;">Factura_2026.png</div>
-          </div>
-        </div>
-        <div class="pegged" data-msg="✓ Nota copiada al portapapeles">
-          <div class="pin"></div>
-          <div class="card note-card">
-            <div class="note-bar"></div>
-            <div class="card-title">Checklist despliegue</div>
-            <div class="card-body">1. Revisar OCR offline<br />2. Probar Ctrl+Alt+F<br />3. Subir CuerdaSetup.exe</div>
-          </div>
-        </div>
-        <div class="pegged" data-msg="✓ Enlace copiado al portapapeles">
-          <div class="pin"></div>
-          <div class="card link-card">
-            <div style="background:rgba(59,130,246,0.2);color:#93c5fd;padding:4px 7px;border-radius:6px;font-size:0.74rem;font-weight:700;margin-bottom:8px;">🔗 github.com</div>
-            <div class="card-body">/releases/latest/download/CuerdaSetup.exe</div>
-          </div>
-        </div>
-        <div class="pegged" data-msg="✓ Captura reciente copiada al portapapeles">
-          <div class="pin"></div>
-          <div class="card img-card">
-            <span style="font-size:0.7rem;color:#cbd5e1;">Win+Shift+S</span>
-            <div style="height:56px;border-radius:7px;background:linear-gradient(135deg,#10b981,#0f766e);opacity:0.85;display:grid;place-items:center;font-size:0.72rem;font-weight:700;">Captura_1042.png</div>
-          </div>
-        </div>
+      <div class="garments" id="garments">
+        <div class="garment kept"><span class="pin l"></span><span class="pin r"></span>
+          <div class="cloth"><b>Wifi de la oficina</b>Red: Planta 2<br />Fijada: sigue aquí mañana</div>
+          <button class="cross" aria-label="Descolgar la nota">✕</button></div>
+        <div class="garment"><span class="pin l"></span><span class="pin r"></span>
+          <div class="cloth picture"><i></i></div>
+          <button class="cross" aria-label="Descolgar la captura">✕</button></div>
+        <div class="garment"><span class="pin l"></span><span class="pin r"></span>
+          <div class="cloth denim"><b>example.com</b>recetas/pan-de-pueblo</div>
+          <button class="cross" aria-label="Descolgar el enlace">✕</button></div>
+        <div class="garment"><span class="pin l"></span><span class="pin r"></span>
+          <div class="cloth picture sea"><i></i></div>
+          <button class="cross" aria-label="Descolgar la segunda captura">✕</button></div>
       </div>
-      <div id="demoToast" class="demo-toast">✓ Copiado al portapapeles</div>
-    </section>
+    </div>
+    <div class="wrap intro">
+      <h1>Tu portapapeles,<br />tendido al sol</h1>
+      <p>Las capturas que haces y lo que copias se quedan colgados en el borde de la pantalla. Acerca el ratón y la cuerda baja. Apártalo y se recoge.</p>
+      <a class="button" id="download" href="#">Descargar para Windows</a>
+      <small>Windows 10 y 11 de 64 bits. Gratis y de código abierto.<br />Prueba la cruz de una prenda. <button id="again">Volver a tender</button></small>
+    </div>
+  </header>
 
-    <h2 class="section-title">Diseñada para no estorbar nunca</h2>
-    <section class="features">
-      <div class="feat"><span class="feat-icon">🧲</span><h3>Borde superior automático</h3><p>Descansa el puntero en el centro superior de cualquier monitor y la cuerda se desliza con física real de péndulo.</p></div>
-      <div class="feat"><span class="feat-icon">🔍</span><h3>Búsqueda OCR 100 % offline</h3><p>Usa <code>Windows.Media.Ocr</code> para leer el texto de cada captura y encontrar cualquier palabra al instante con <code>Ctrl+Alt+F</code>.</p></div>
-      <div class="feat"><span class="feat-icon">🔒</span><h3>Privacidad por diseño</h3><p>Sin nube ni cuentas. Ignora contraseñas marcadas como privadas por Bitwarden, 1Password o KeePass.</p></div>
-      <div class="feat"><span class="feat-icon">📌</span><h3>Fijar y Mantener (Hold)</h3><p>Fija elementos a la izquierda del nudo o déjalos flotando siempre encima mientras trabajas.</p></div>
-      <div class="feat"><span class="feat-icon">🖱️</span><h3>Arrastra a cualquier app</h3><p>Arrastra cualquier captura o nota directamente a WhatsApp, Teams, correo o carpetas del Explorador.</p></div>
-      <div class="feat"><span class="feat-icon">🎬</span><h3>Respeta pantalla completa</h3><p>Detecta automáticamente juegos, vídeos y presentaciones en pantalla completa en Windows.</p></div>
-    </section>
-
-    <section class="shortcuts-box">
-      <h2 class="section-title" style="margin-bottom:18px;">Atajos y gestos rápidos</h2>
-      <div class="shortcut-grid">
-        <div class="shortcut-row"><span>Mostrar / ocultar la cuerda</span><kbd>Ctrl + Alt + T</kbd></div>
-        <div class="shortcut-row"><span>Buscar en notas, enlaces y OCR</span><kbd>Ctrl + Alt + F</kbd></div>
-        <div class="shortcut-row"><span>Copiar uno de los 9 recientes</span><kbd>Ctrl + 1 .. 9</kbd></div>
-        <div class="shortcut-row"><span>Deshacer quitar o fijar</span><kbd>Ctrl + Z</kbd></div>
-        <div class="shortcut-row"><span>Moverse y copiar por teclado</span><kbd>← → + Enter</kbd></div>
-        <div class="shortcut-row"><span>Menú contextual (Fijar, Hold, OCR)</span><kbd>Clic derecho</kbd></div>
+  <main class="wrap">
+    <section>
+      <h2>Lo que hace por ti</h2>
+      <div class="points">
+        <div><h3>Encuentra lo que dice una captura</h3><p>Lee el texto de cada imagen con el OCR de Windows. Busca una palabra y aparece.</p></div>
+        <div><h3>Una captura, una prenda</h3><p>Windows avisa hasta tres veces de cada recorte. Cuerda compara los píxeles y cuelga solo uno.</p></div>
+        <div><h3>Fija lo que usas a diario</h3><p>Queda a la izquierda del nudo, con pinzas rojas, y sigue ahí al reiniciar.</p></div>
+        <div><h3>Descuelga sin miedo</h3><p>La prenda se suelta, cae y desaparece. Con Ctrl + Z vuelve a su sitio.</p></div>
+        <div><h3>Arrastra a donde quieras</h3><p>Lleva una copia a un correo, un chat o una carpeta. El original no se mueve.</p></div>
+        <div><h3>Arranca con Windows, si quieres</h3><p>Lo eliges al instalar y lo cambias cuando quieras en el menú del icono, junto al reloj.</p></div>
+        <div><h3>Todo se queda en tu equipo</h3><p>No se conecta a internet e ignora las contraseñas que los gestores marcan como privadas.</p></div>
       </div>
     </section>
 
-    <footer>
-      <p>Código bajo licencia MIT · Inspirado en <a href="https://github.com/alejandrobujan/tendedero" target="_blank" rel="noopener">Tendedero para macOS</a> (nombre e icono propios).</p>
-    </footer>
-  </div>
+    <section>
+      <h2>Atajos</h2>
+      <table>
+        <tr><td><kbd>Ctrl + Alt + T</kbd></td><td>Muestra u oculta la cuerda</td></tr>
+        <tr><td><kbd>Ctrl + Alt + F</kbd></td><td>Busca en notas, enlaces y capturas</td></tr>
+        <tr><td><kbd>Ctrl + 1 … 9</kbd></td><td>Copia una de las nueve más recientes</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>Enter</kbd></td><td>Recorre la cuerda y copia</td></tr>
+        <tr><td><kbd>Supr</kbd></td><td>Descuelga la seleccionada</td></tr>
+        <tr><td><kbd>Ctrl + Z</kbd></td><td>Deshace</td></tr>
+      </table>
+    </section>
+  </main>
+
+  <footer class="wrap">Licencia MIT · <a id="repo" href="#">Código en GitHub</a> · <a id="releases" href="#">Todas las versiones</a></footer>
+
   <script>
     (function () {
-      var injected = "__GITHUB_REPOSITORY__";
-      var repoSlug = injected.indexOf("__") === -1 ? injected : "";
-      if (!repoSlug && window.location.hostname.endsWith(".github.io")) {
-        var owner = window.location.hostname.replace(".github.io", "");
-        var repo = (window.location.pathname.split("/").filter(Boolean)[0]) || "";
-        if (owner && repo) repoSlug = owner + "/" + repo;
+      // La publicación sustituye este texto por "usuario/repositorio".
+      var slug = "__GITHUB_REPOSITORY__";
+      if (slug.indexOf("__") === 0) {
+        var user = location.hostname.split(".github.io")[0];
+        var name = location.pathname.split("/")[1];
+        slug = location.hostname.indexOf(".github.io") > 0 && name ? user + "/" + name : "";
       }
-      if (repoSlug) {
-        document.getElementById("downloadBtn").href = "https://github.com/" + repoSlug + "/releases/latest/download/CuerdaSetup.exe";
-        document.getElementById("releasesBtn").href = "https://github.com/" + repoSlug + "/releases";
-        document.getElementById("repoTopLink").href = "https://github.com/" + repoSlug;
+      if (slug) {
+        var base = "https://github.com/" + slug;
+        document.getElementById("download").href = base + "/releases/latest/download/CuerdaSetup.exe";
+        document.getElementById("releases").href = base + "/releases";
+        document.getElementById("repo").href = base;
       }
-      var toast = document.getElementById("demoToast"), t = null;
-      document.querySelectorAll(".pegged").forEach(function (c) {
-        c.addEventListener("click", function () {
-          toast.textContent = c.getAttribute("data-msg") || "✓ Copiado";
-          toast.classList.add("visible");
-          clearTimeout(t);
-          t = setTimeout(function () { toast.classList.remove("visible"); }, 1500);
-        });
+
+      var garments = document.querySelectorAll(".garment");
+      garments.forEach(function (garment) {
+        garment.querySelector(".cross").addEventListener("click", function () { garment.classList.add("gone"); });
+      });
+      document.getElementById("again").addEventListener("click", function () {
+        garments.forEach(function (garment) { garment.classList.remove("gone"); });
       });
     })();
   </script>
