@@ -38,6 +38,12 @@ namespace CordaWin.Tests
                 return 7;
             }
             Texts.Use("es");
+            string[] arguments = Environment.GetCommandLineArgs();
+            if (arguments.Length == 3 && arguments[1] == "imagenes")
+            {
+                DocumentationArt.Write(arguments[2]);
+                return 0;
+            }
             _folder = Path.Combine(Path.GetTempPath(), "CordaTests_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_folder);
             try
@@ -443,7 +449,7 @@ namespace CordaWin.Tests
                 return default;
             }
             Point pin = Find(GarmentPart.Pin), cross = Find(GarmentPart.Cross);
-            Equal(true, pin.X > 0 && pin.X < 600 && cross.X > 600);
+            Equal(true, pin.X > 600 && Math.Abs(pin.X - cross.X) < 4 && cross.Y - pin.Y > 20);
             canvas.Press(pin, 1);
             canvas.Release();
             Equal(true, middle.Pinned);

@@ -71,17 +71,21 @@ namespace CordaWin
         /// <summary>Distancia de cada pinza al centro de la prenda. Un archivo vertical lleva una sola, en medio.</summary>
         public static double PinOffset(Garment garment) => garment.Kind == GarmentKind.File ? FileArt.PinOffset(garment) : Cloth(garment).Width / 2 - PinInset;
 
-        /// <summary>La cruz va sobre el borde derecho, a caballo, para no tapar lo que hay en la prenda.</summary>
-        public static Point Cross(Garment garment)
-        {
-            return new Point((garment.Kind == GarmentKind.File ? FileArt.Sheet(garment) : Cloth(garment)).Right + 1, 29);
-        }
+        /// <summary>Hasta dónde se acierta con un botón. Los dos van tan juntos que con más se pisarían.</summary>
+        public const double ButtonReach = 10.5;
 
-        /// <summary>La chincheta, igual y enfrente: cuanto más lejos de la cruz, más difícil descolgar algo al ir a fijarlo.</summary>
+        /// <summary>La chincheta va en la esquina de arriba a la derecha, a caballo del borde para no tapar la prenda ni la pinza.</summary>
         public static Point PinButton(Garment garment)
         {
-            Point cross = Cross(garment);
-            return new Point(-cross.X, cross.Y);
+            Rect corner = garment.Kind == GarmentKind.File ? FileArt.Sheet(garment) : Cloth(garment);
+            return new Point(corner.Right + 1, corner.Top + 9);
+        }
+
+        /// <summary>La cruz, pegada debajo.</summary>
+        public static Point Cross(Garment garment)
+        {
+            Point pin = PinButton(garment);
+            return new Point(pin.X, pin.Y + ButtonReach * 2);
         }
 
         /// <summary>Copia reducida y nítida, para no reescalar la captura entera en cada fotograma.</summary>

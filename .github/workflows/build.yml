@@ -30,6 +30,15 @@ jobs:
       - name: Pasar las pruebas
         run: dotnet run --project tests -c Release
 
+      - name: Dibujar las imágenes del README
+        run: dotnet run --project tests -c Release -- imagenes imagenes
+
+      - name: Guardar las imágenes en Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: imagenes
+          path: imagenes
+
       - name: Generar icono de la aplicación
         shell: pwsh
         run: |

@@ -124,6 +124,7 @@ namespace CordaWin
         public bool ShowNumbers { get; set; }
         public bool HasGaps => _hangers.Exists(h => h.Fallen);
         public bool Carrying => _carried != null;
+        internal bool IsHovering => _hovered != null;
         public Garment Guest => _guest?.Garment;
         public double GuestCenter => _guest?.Target ?? ActualWidth / 2;
 
@@ -718,8 +719,8 @@ namespace CordaWin
                 m.Invert();
                 Point local = m.Transform(p);
                 // Los dos botones asoman por fuera de la prenda.
-                if ((local - GarmentArt.PinButton(h.Garment)).Length <= 12) part = GarmentPart.Pin;
-                else if (!h.Garment.Pinned && (local - GarmentArt.Cross(h.Garment)).Length <= 12) part = GarmentPart.Cross;
+                if ((local - GarmentArt.PinButton(h.Garment)).Length < GarmentArt.ButtonReach) part = GarmentPart.Pin;
+                else if (!h.Garment.Pinned && (local - GarmentArt.Cross(h.Garment)).Length < GarmentArt.ButtonReach) part = GarmentPart.Cross;
                 else if (!GarmentArt.Cloth(h.Garment).Contains(local)) continue;
                 return h;
             }
@@ -750,7 +751,7 @@ namespace CordaWin
             Hover(p);
         }
 
-        private void Hover(Point p)
+        internal void Hover(Point p)
         {
             Hanger hanger = Find(p, out _hoveredPart);
             if (hanger?.Garment != _hovered)

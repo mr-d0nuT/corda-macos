@@ -36,7 +36,7 @@ Corda usa el idioma con el que la instalas. Para cambiarlo, elige «Idioma» en 
 | Arrastrar hacia abajo, fuera de la cuerda | Lleva una copia a otra aplicación o carpeta |
 | Soltar archivos, enlaces o texto en la cuerda | Los cuelga donde los sueltes |
 | Clic en la cruz | La prenda se suelta de las pinzas, cae y desaparece |
-| Clic en la chincheta, al otro lado | La fija o la suelta. Lo fijado no tiene cruz |
+| Clic en la chincheta, encima de la cruz | La fija o la suelta. Lo fijado no tiene cruz |
 | Clic derecho | Copiar el texto de la imagen, guardar, fijar, dejar flotando… |
 
 | Con el teclado | |
@@ -107,6 +107,7 @@ Hace falta el [SDK de .NET 8](https://dotnet.microsoft.com/download/dotnet/8.0).
 ```powershell
 dotnet run --project src
 dotnet run --project tests
+dotnet run --project tests -- imagenes CARPETA   # las del README
 ```
 
 Cada cambio en `main` pasa las pruebas, genera el instalador, lo publica en Releases con la versión de `src/Corda.csproj` y actualiza la web de `docs`. Al cambiar de versión, cámbiala también en `installer/Corda.iss`.
