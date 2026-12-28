@@ -1,7 +1,7 @@
 using System;
 using System.Windows.Media;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>Una pinza en pantalla: sus dos palas, que se mueven a la vez pero van en capas distintas.</summary>
     internal sealed class PinVisual

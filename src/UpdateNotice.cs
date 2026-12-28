@@ -7,9 +7,9 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
-using static CuerdaWin.Texts;
+using static CordaWin.Texts;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>Mira una vez al día si hay versión nueva y se ocupa de avisar.</summary>
     internal sealed class UpdateWatcher
@@ -58,7 +58,7 @@ namespace CuerdaWin
                 _settings.LastUpdateCheck = DateTime.UtcNow;
                 SettingsChanged?.Invoke();
                 if (release != null) Show(new UpdateNotice(_updater, release, _startup));
-                else if (asked) Show(new UpdateNotice(T("Ya tienes la última versión"), T("Cuerda {0}", _updater.Current)));
+                else if (asked) Show(new UpdateNotice(T("Ya tienes la última versión"), T("Corda {0}", _updater.Current)));
             }
             catch
             {
@@ -92,7 +92,7 @@ namespace CuerdaWin
 
         public UpdateNotice(string title, string detail)
         {
-            Title = "Cuerda";
+            Title = "Corda";
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
@@ -136,7 +136,7 @@ namespace CuerdaWin
         }
 
         public UpdateNotice(Updater updater, Release release, StartupShortcut startup)
-            : this(T("Hay una versión nueva de Cuerda"), T("Tienes la {0} y ya está la {1}.", updater.Current, release.Version))
+            : this(T("Hay una versión nueva de Corda"), T("Tienes la {0} y ya está la {1}.", updater.Current, release.Version))
         {
             Button later = Theme.NewButton(T("Más tarde"), 104, 32, false);
             later.Click += (s, e) => Close();
@@ -166,14 +166,14 @@ namespace CuerdaWin
                 Child = filled, Height = 6, CornerRadius = new CornerRadius(3),
                 Background = Theme.Brush(Theme.Outline), Margin = new Thickness(0, 13, 3, 3)
             };
-            _title.Text = T("Descargando Cuerda {0}", release.Version);
+            _title.Text = T("Descargando Corda {0}", release.Version);
             _detail.Text = T("Se instalará sola y volverá a abrirse. Lo fijado se conserva.");
             _body.Children.Add(bar);
             Progress<double> progress = new Progress<double>(part => filled.Width = bar.ActualWidth * Math.Min(1, part));
             try
             {
                 string installer = await updater.DownloadAsync(release, progress, _cancel.Token);
-                _title.Text = T("Instalando Cuerda {0}", release.Version);
+                _title.Text = T("Instalando Corda {0}", release.Version);
                 Process.Start(Updater.Command(installer, startup.Enabled));
                 InstallerStarted?.Invoke();
             }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cuerda para Windows</title>
+  <title>Corda para Windows</title>
   <meta name="description" content="Tiende en el borde de la pantalla tus capturas, tus archivos y todo lo que copias. Para Windows 10 y 11, en castellano y catalán." />
   <style>
     :root {
@@ -134,7 +134,7 @@
       <h2 data-ca="El que fa per tu">Lo que hace por ti</h2>
       <div class="points">
         <div><h3 data-ca="Troba el que diu una captura">Encuentra lo que dice una captura</h3><p data-ca="Llegeix el text de cada imatge amb l’OCR del Windows. Cerca una paraula i apareix.">Lee el texto de cada imagen con el OCR de Windows. Busca una palabra y aparece.</p></div>
-        <div><h3 data-ca="Una captura, una peça">Una captura, una prenda</h3><p data-ca="El Windows avisa fins a tres vegades de cada retall. Cuerda compara els píxels i només en penja un.">Windows avisa hasta tres veces de cada recorte. Cuerda compara los píxeles y cuelga solo uno.</p></div>
+        <div><h3 data-ca="Una captura, una peça">Una captura, una prenda</h3><p data-ca="El Windows avisa fins a tres vegades de cada retall. Corda compara els píxels i només en penja un.">Windows avisa hasta tres veces de cada recorte. Corda compara los píxeles y cuelga solo uno.</p></div>
         <div><h3 data-ca="Fixa el que fas servir cada dia">Fija lo que usas a diario</h3><p data-ca="Queda a l’esquerra del nus, amb pinces vermelles, i continua allà en reiniciar.">Queda a la izquierda del nudo, con pinzas rojas, y sigue ahí al reiniciar.</p></div>
         <div><h3 data-ca="Despenja sense por">Descuelga sin miedo</h3><p data-ca="La peça es deixa anar, cau i desapareix. Amb Ctrl + Z torna al seu lloc.">La prenda se suelta, cae y desaparece. Con Ctrl + Z vuelve a su sitio.</p></div>
         <div><h3 data-ca="Penja fitxers">Cuelga archivos</h3><p data-ca="Arrossega’ls des d’una carpeta o una altra aplicació. En veuràs la primera pàgina, i tries entre un accés directe, una còpia o moure l’original.">Arrástralos desde una carpeta u otra aplicación. Verás su primera página, y eliges entre un acceso directo, una copia o mover el original.</p></div>
@@ -172,7 +172,7 @@
       }
       if (slug) {
         var base = "https://github.com/" + slug;
-        document.getElementById("download").href = base + "/releases/latest/download/CuerdaSetup.exe";
+        document.getElementById("download").href = base + "/releases/latest/download/CordaSetup.exe";
         document.getElementById("releases").href = base + "/releases";
         document.getElementById("repo").href = base;
       }
@@ -180,7 +180,7 @@
       // Cada texto lleva su versión en catalán en data-ca; la primera vez se guarda la original.
       function speak(language) {
         document.documentElement.lang = language;
-        document.title = language === "ca" ? "Cuerda per al Windows" : "Cuerda para Windows";
+        document.title = language === "ca" ? "Corda per al Windows" : "Corda para Windows";
         document.querySelectorAll("[data-ca]").forEach(function (e) {
           if (!e.dataset.es) e.dataset.es = e.innerHTML;
           e.innerHTML = e.dataset[language];

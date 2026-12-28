@@ -19,7 +19,7 @@ using System.Windows.Media.Imaging;
 using ComDataObject = System.Runtime.InteropServices.ComTypes.IDataObject;
 using Drawing = System.Drawing;
 
-namespace CuerdaWin.Tests
+namespace CordaWin.Tests
 {
     /// <summary>Pruebas sin dependencias: dotnet run --project tests</summary>
     internal static class Program
@@ -31,14 +31,14 @@ namespace CuerdaWin.Tests
         private static int Main()
         {
             Native.SkipWindowsCleanup();
-            if (Environment.GetEnvironmentVariable("CUERDA_SALIDA") is string left)
+            if (Environment.GetEnvironmentVariable("CORDA_SALIDA") is string left)
             {
                 // Lo que lanza LeavesAfterFiles: sale con un archivo a medio mover.
                 new Thread(() => { Thread.Sleep(700); File.WriteAllText(left, "entero"); }).Start();
                 return 7;
             }
             Texts.Use("es");
-            _folder = Path.Combine(Path.GetTempPath(), "CuerdaTests_" + Guid.NewGuid().ToString("N"));
+            _folder = Path.Combine(Path.GetTempPath(), "CordaTests_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_folder);
             try
             {
@@ -57,6 +57,7 @@ namespace CuerdaWin.Tests
                 Run("Mover nunca sustituye otro archivo ni pierde ninguno", MoveNeverOverwrites);
                 Run("Copiar un archivo o una carpeta deja intacto el original", CopyKeepsOriginal);
                 Run("Los archivos movidos y copiados sobreviven a un reinicio", FilesSurvive);
+                Run("Al pasar de Cuerda a Corda se conserva lo guardado", FormerNameKeepsEverything);
                 Run("Los adjuntos arrastrados desde otra aplicación se guardan", VirtualFiles);
                 Run("Los archivos copiados con Ctrl + C cuelgan una vez", CopiedFiles);
                 Run("Cada archivo enseña su primera página, su foto o su icono", FilePreviews);
@@ -196,7 +197,7 @@ namespace CuerdaWin.Tests
 
         private static void StartsWithWindows()
         {
-            string file = Path.Combine(_folder, "Cuerda " + Guid.NewGuid().ToString("N") + ".lnk");
+            string file = Path.Combine(_folder, "Corda " + Guid.NewGuid().ToString("N") + ".lnk");
             StartupShortcut startup = new StartupShortcut(file, Environment.ProcessPath);
             Equal(false, startup.Enabled);
             startup.Set(true);
@@ -296,7 +297,7 @@ namespace CuerdaWin.Tests
         private static (FileKeeper keeper, string home, string moved, string copies) Files()
         {
             string root = Path.Combine(_folder, Guid.NewGuid().ToString("N"));
-            string home = Path.Combine(root, "casa"), moved = Path.Combine(root, "Cuerda"), copies = Path.Combine(root, "copias");
+            string home = Path.Combine(root, "casa"), moved = Path.Combine(root, "Corda"), copies = Path.Combine(root, "copias");
             Directory.CreateDirectory(home);
             return (new FileKeeper(moved, copies), home, moved, copies);
         }
@@ -314,6 +315,52 @@ namespace CuerdaWin.Tests
             garment.Files = keeper.Move(paths).ToArray();
             garment.MovedFrom = paths;
             return garment;
+        }
+
+        private static void FormerNameKeepsEverything()
+        {
+            string root = Path.Combine(_folder, "nombre");
+            string oldData = Path.Combine(root, "datos", "Cuerda"), data = Path.Combine(root, "datos", "Corda");
+            string oldMoved = Path.Combine(root, "documentos", "Cuerda"), moved = Path.Combine(root, "documentos", "Corda");
+            string home = Path.Combine(root, "casa");
+            Directory.CreateDirectory(home);
+            Storage before = new Storage(oldData);
+            FileKeeper keeper = new FileKeeper(oldMoved, before.CopiesFolder);
+            string original = NewFile(home, "original.txt", "uno"), copied = NewFile(home, "copiado.txt", "dos"), linked = NewFile(home, "enlazado.txt", "tres");
+            Garment mine = Moved(keeper, original);
+            Garment copy = Garment.ForFiles(new[] { copied });
+            copy.Files = keeper.Copy(new[] { copied }).ToArray();
+            copy.FilesAreCopies = true;
+            Garment link = Garment.ForFiles(new[] { linked });
+            before.SaveKept(new[] { mine, copy, link });
+            before.SaveSettings(new Settings { HangPictures = false });
+
+            for (int start = 0; start < 2; start++)   // la segunda vez ya no hay nada que mudar
+            {
+                FormerName former = new FormerName();
+                Equal(data, former.Adopt(oldData, data));
+                Equal(moved, former.Adopt(oldMoved, moved));
+                Storage now = new Storage(data, former.Current);
+                List<Garment> kept = now.LoadKept();
+                Equal(3, kept.Count);
+                Equal(Path.Combine(moved, "original.txt"), kept[0].Files[0]);
+                Equal("uno", File.ReadAllText(kept[0].Files[0]));
+                Equal(true, kept[1].Files[0].StartsWith(now.CopiesFolder));
+                Equal("dos", File.ReadAllText(kept[1].Files[0]));
+                Equal(linked, kept[2].Files[0]);
+                Equal(false, now.LoadSettings().HangPictures);
+                Equal(false, Directory.Exists(oldData) || Directory.Exists(oldMoved));
+                if (start == 0) continue;
+                Equal(true, new FileKeeper(moved, now.CopiesFolder).Return(kept[0]));
+                Equal("uno", File.ReadAllText(original));
+            }
+
+            // Si ya hay una carpeta con el nombre nuevo, no se mezclan: lo de antes sigue donde estaba.
+            Directory.CreateDirectory(oldMoved);
+            string stays = NewFile(oldMoved, "sigue.txt", "cuatro");
+            FormerName twice = new FormerName();
+            Equal(moved, twice.Adopt(oldMoved, moved));
+            Equal(stays, twice.Current(stays));
         }
 
         private static void MoveAndReturn()
@@ -373,7 +420,7 @@ namespace CuerdaWin.Tests
             }
             Equal("ocupado", File.ReadAllText(busy));
 
-            // Sin carpeta a la que volver, el original se queda a salvo en la de Cuerda.
+            // Sin carpeta a la que volver, el original se queda a salvo en la de Corda.
             string gone = Path.Combine(home, "se va");
             Directory.CreateDirectory(gone);
             Garment orphan = Moved(keeper, NewFile(gone, "b.txt", "huérfano"));
@@ -636,7 +683,7 @@ namespace CuerdaWin.Tests
             string file = Path.Combine(_folder, "salida.txt");
             ProcessStartInfo again = new ProcessStartInfo(Environment.ProcessPath) { UseShellExecute = false };
             if (Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "dotnet") again.ArgumentList.Add(typeof(Program).Assembly.Location);
-            again.Environment["CUERDA_SALIDA"] = file;
+            again.Environment["CORDA_SALIDA"] = file;
             using (Process process = Process.Start(again))
             {
                 Equal(true, process.WaitForExit(20000));
@@ -660,12 +707,12 @@ namespace CuerdaWin.Tests
             }
         }
 
-        private const string Published = "https://github.com/mr-d0nuT/cuerda-windows/releases/download/v9.0.0/CuerdaSetup.exe";
+        private const string Published = "https://github.com/mr-d0nuT/corda-windows/releases/download/v9.0.0/CordaSetup.exe";
 
         private static string Answer(string tag, byte[] file, string address = Published, bool digest = true)
         {
             string hash = Convert.ToHexString(SHA256.HashData(file)).ToLowerInvariant();
-            return "{\"tag_name\":\"" + tag + "\",\"assets\":[{\"name\":\"otro.zip\",\"browser_download_url\":\"x\"},{\"name\":\"CuerdaSetup.exe\",\"size\":"
+            return "{\"tag_name\":\"" + tag + "\",\"assets\":[{\"name\":\"otro.zip\",\"browser_download_url\":\"x\"},{\"name\":\"CordaSetup.exe\",\"size\":"
                 + file.Length + ",\"digest\":" + (digest ? "\"sha256:" + hash + "\"" : "null") + ",\"browser_download_url\":\"" + address + "\"}]}";
         }
 
@@ -681,7 +728,7 @@ namespace CuerdaWin.Tests
             Equal(null, Find(Answer("v2.1.9", file)));
             Equal(null, Find(Answer("nocturna", file)));
             Equal(null, Find(Answer("v9.0.0", file, digest: false)));
-            Equal(null, Find(Answer("v9.0.0", file, "https://github.com/otra-persona/cuerda-windows/releases/download/v9.0.0/CuerdaSetup.exe")));
+            Equal(null, Find(Answer("v9.0.0", file, "https://github.com/otra-persona/corda-windows/releases/download/v9.0.0/CordaSetup.exe")));
             Equal(null, Find("{\"tag_name\":\"v9.0.0\",\"assets\":[]}"));
             Equal(true, Updater.Command("x.exe", true).ArgumentList.Contains("/MERGETASKS=startup"));
             Equal(true, Updater.Command("x.exe", false).ArgumentList.Contains("/MERGETASKS=!startup"));

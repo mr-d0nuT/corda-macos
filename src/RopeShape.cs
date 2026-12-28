@@ -1,6 +1,6 @@
 using System;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>La curva de la cuerda: una catenaria de lado a lado de la pantalla.</summary>
     internal readonly struct RopeShape

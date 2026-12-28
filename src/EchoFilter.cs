@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>
     /// Reconoce los ecos de una misma captura. La herramienta Recortes escribe cada

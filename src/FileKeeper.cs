@@ -4,11 +4,11 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualBasic.FileIO;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>
     /// Mueve y copia los archivos que se cuelgan. Regla única: un original nunca se borra.
-    /// Los movidos van a una carpeta visible, para encontrarlos aunque falte Cuerda.
+    /// Los movidos van a una carpeta visible, para encontrarlos aunque falte Corda.
     /// </summary>
     internal sealed class FileKeeper
     {
@@ -23,12 +23,12 @@ namespace CuerdaWin
 
         public static string DefaultMovedFolder()
         {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Cuerda");
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Corda");
         }
 
         public static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
 
-        /// <summary>Una unidad entera, o una carpeta que contenga las de Cuerda, solo admite acceso directo.</summary>
+        /// <summary>Una unidad entera, o una carpeta que contenga las de Corda, solo admite acceso directo.</summary>
         public bool CanMoveOrCopy(string path)
         {
             string full = WithSlash(path);
@@ -37,7 +37,7 @@ namespace CuerdaWin
                    !WithSlash(_copies).StartsWith(full, StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Lo que ya está en la carpeta de Cuerda puede ser de otra prenda: no se vuelve a mover.</summary>
+        /// <summary>Lo que ya está en la carpeta de Corda puede ser de otra prenda: no se vuelve a mover.</summary>
         public bool CanMove(string path) => CanMoveOrCopy(path) && !IsHere(path);
 
         private static string WithSlash(string path)
@@ -110,7 +110,7 @@ namespace CuerdaWin
                 for (int i = 0; i < moved.Count; i++)
                 {
                     try { MoveOne(moved[i], paths[i]); }
-                    catch { }   // sigue a salvo en la carpeta de Cuerda
+                    catch { }   // sigue a salvo en la carpeta de Corda
                 }
                 throw;
             }
@@ -118,7 +118,7 @@ namespace CuerdaWin
 
         /// <summary>
         /// Devuelve los originales a la carpeta de la que salieron. Lo que no se pueda
-        /// devolver se queda en la carpeta de Cuerda.
+        /// devolver se queda en la carpeta de Corda.
         /// </summary>
         /// <returns>false si alguno no ha podido volver.</returns>
         public bool Return(Garment garment)

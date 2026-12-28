@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Windows.Media.Imaging;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     internal enum GarmentKind { Picture, Note, Link, File }
 
@@ -20,7 +20,7 @@ namespace CuerdaWin
         public BitmapSource Picture;
         public BitmapSource Thumbnail;
         public string FilePath;
-        /// <summary>El archivo es una copia en la caché de Cuerda, no una captura del usuario.</summary>
+        /// <summary>El archivo es una copia en la caché de Corda, no una captura del usuario.</summary>
         public bool FileIsCached;
         public string Fingerprint = "";
         public string RecognizedText = "";
@@ -29,7 +29,7 @@ namespace CuerdaWin
         public string[] Files = Array.Empty<string>();
         /// <summary>De dónde salió cada original, si se ha movido a la cuerda. Si no, null.</summary>
         public string[] MovedFrom;
-        /// <summary>Los archivos son copias guardadas por Cuerda.</summary>
+        /// <summary>Los archivos son copias guardadas por Corda.</summary>
         public bool FilesAreCopies;
         /// <summary>Vista previa, icono y tamaño. Se lee aparte, porque el disco puede ser lento.</summary>
         public FileLook Look = new FileLook();

@@ -6,12 +6,12 @@ using System.Windows.Threading;
 using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>Lee lo que se copia en Windows y escribe lo que se copia desde la cuerda.</summary>
     internal sealed class ClipboardInbox
     {
-        private const string OwnMark = "Cuerda.CopiaPropia";
+        private const string OwnMark = "Corda.CopiaPropia";
         private const string HistoryFlag = "CanIncludeInClipboardHistory";
         private static readonly string[] PrivateMarks =
         {

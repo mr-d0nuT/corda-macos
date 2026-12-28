@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>
     /// Los textos se escriben en castellano en el código y aquí está su versión en catalán.
@@ -21,7 +21,7 @@ namespace CuerdaWin
             Language = language == Catalan ? Catalan : Spanish;
         }
 
-        /// <summary>Traduce el nombre de idioma que usa el instalador. Null si no es ninguno de los de Cuerda.</summary>
+        /// <summary>Traduce el nombre de idioma que usa el instalador. Null si no es ninguno de los de Corda.</summary>
         public static string FromInstaller(string name)
         {
             return name.Trim() == "catalan" ? Catalan : name.Trim() == "spanish" ? Spanish : null;
@@ -57,8 +57,8 @@ namespace CuerdaWin
             ["{0} prendas descolgadas  ·  Ctrl + Z lo devuelve"] = "{0} peces despenjades  ·  Ctrl + Z ho desfà",
             ["Descolgado, y el original en su carpeta  ·  Ctrl + Z lo devuelve"] =
                 "Despenjat, i l’original a la seva carpeta  ·  Ctrl + Z ho desfà",
-            ["El original no ha podido volver a su carpeta. Está en Documentos\\Cuerda."] =
-                "L’original no ha pogut tornar a la seva carpeta. És a Documents\\Cuerda.",
+            ["El original no ha podido volver a su carpeta. Está en Documentos\\Corda."] =
+                "L’original no ha pogut tornar a la seva carpeta. És a Documents\\Corda.",
             ["No se ha podido leer lo que has soltado."] = "No s’ha pogut llegir el que has deixat anar.",
             ["No se ha podido mover. No se ha borrado nada."] = "No s’ha pogut moure. No s’ha esborrat res.",
             ["No se ha podido copiar."] = "No s’ha pogut copiar.",
@@ -100,17 +100,17 @@ namespace CuerdaWin
             ["El original no se toca"] = "L’original no es toca",
 
             // Actualizaciones
-            ["Hay una versión nueva de Cuerda"] = "Hi ha una versió nova de Cuerda",
+            ["Hay una versión nueva de Corda"] = "Hi ha una versió nova de Corda",
             ["Tienes la {0} y ya está la {1}."] = "Tens la {0} i ja hi ha la {1}.",
             ["Más tarde"] = "Més tard",
             ["Actualizar"] = "Actualitza",
-            ["Descargando Cuerda {0}"] = "S’està baixant Cuerda {0}",
+            ["Descargando Corda {0}"] = "S’està baixant Corda {0}",
             ["Se instalará sola y volverá a abrirse. Lo fijado se conserva."] = "S’instal·larà sola i es tornarà a obrir. El que tens fixat es conserva.",
-            ["Instalando Cuerda {0}"] = "S’està instal·lant Cuerda {0}",
+            ["Instalando Corda {0}"] = "S’està instal·lant Corda {0}",
             ["No se ha podido actualizar"] = "No s’ha pogut actualitzar",
             ["Tu versión sigue funcionando. Puedes volver a intentarlo."] = "La teva versió continua funcionant. Pots tornar-ho a provar.",
             ["Ya tienes la última versión"] = "Ja tens l’última versió",
-            ["Cuerda {0}"] = "Cuerda {0}",
+            ["Corda {0}"] = "Corda {0}",
             ["No se ha podido comprobar"] = "No s’ha pogut comprovar",
             ["Revisa la conexión y vuelve a intentarlo."] = "Revisa la connexió i torna-ho a provar.",
 

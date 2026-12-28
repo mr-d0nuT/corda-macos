@@ -4,9 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
-using static CuerdaWin.Texts;
+using static CordaWin.Texts;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>
     /// Los archivos no son tela: cuelgan con una o dos pinzas, como una hoja, una foto o una

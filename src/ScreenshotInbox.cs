@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>Vigila las carpetas donde Windows guarda las capturas (Win + Impr Pant y Recortes).</summary>
     internal sealed class ScreenshotInbox : IDisposable

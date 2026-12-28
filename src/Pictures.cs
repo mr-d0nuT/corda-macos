@@ -5,7 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Drawing = System.Drawing;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>Conversión y comparación de imágenes.</summary>
     internal static class Pictures

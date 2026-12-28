@@ -2,9 +2,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using static CuerdaWin.Texts;
+using static CordaWin.Texts;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>Edición rápida de una nota. Ctrl + Enter guarda y Esc cancela.</summary>
     internal sealed class NoteEditor : Window

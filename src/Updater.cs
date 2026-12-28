@@ -9,7 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     internal sealed record Release(Version Version, string Address, string Sha256, long Size);
 
@@ -19,9 +19,9 @@ namespace CuerdaWin
     /// </summary>
     internal sealed class Updater
     {
-        private const string Latest = "https://api.github.com/repos/mr-d0nuT/cuerda-windows/releases/latest";
-        private const string Downloads = "https://github.com/mr-d0nuT/cuerda-windows/releases/download/";
-        private const string Installer = "CuerdaSetup.exe";
+        private const string Latest = "https://api.github.com/repos/mr-d0nuT/corda-windows/releases/latest";
+        private const string Downloads = "https://github.com/mr-d0nuT/corda-windows/releases/download/";
+        private const string Installer = "CordaSetup.exe";
 
         private readonly HttpClient _http;
         private readonly string _folder;
@@ -33,7 +33,7 @@ namespace CuerdaWin
             _folder = folder;
             Current = Short(current ?? Assembly.GetExecutingAssembly().GetName().Version);
             _http = new HttpClient(network ?? new HttpClientHandler());
-            _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Cuerda", Current.ToString()));
+            _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Corda", Current.ToString()));
         }
 
         /// <summary>La versión publicada, si es más nueva que esta. Si no, null. Sin conexión, lanza una excepción.</summary>
@@ -68,7 +68,7 @@ namespace CuerdaWin
         public async Task<string> DownloadAsync(Release release, IProgress<double> progress, CancellationToken cancel)
         {
             Directory.CreateDirectory(_folder);
-            string path = Path.Combine(_folder, "CuerdaSetup-" + release.Version + ".exe");
+            string path = Path.Combine(_folder, "CordaSetup-" + release.Version + ".exe");
             try
             {
                 using (HttpResponseMessage answer = await _http.GetAsync(release.Address, HttpCompletionOption.ResponseHeadersRead, cancel))
@@ -103,7 +103,7 @@ namespace CuerdaWin
         }
 
         /// <summary>
-        /// Instala sin preguntar y vuelve a abrir Cuerda. Se conserva lo elegido al instalar,
+        /// Instala sin preguntar y vuelve a abrir Corda. Se conserva lo elegido al instalar,
         /// salvo el arranque con Windows, que puede haberse cambiado en el menú.
         /// </summary>
         internal static ProcessStartInfo Command(string installer, bool startsWithWindows)
@@ -123,7 +123,7 @@ namespace CuerdaWin
             try
             {
                 if (!Directory.Exists(_folder)) return;
-                foreach (string file in Directory.GetFiles(_folder, "CuerdaSetup-*.exe"))
+                foreach (string file in Directory.GetFiles(_folder, "CordaSetup-*.exe"))
                 {
                     try { File.Delete(file); }
                     catch { }

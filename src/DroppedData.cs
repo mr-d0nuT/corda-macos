@@ -9,7 +9,7 @@ using System.Windows;
 using ComDataObject = System.Runtime.InteropServices.ComTypes.IDataObject;
 using IDataObject = System.Windows.IDataObject;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>
     /// Lo que se suelta sobre la cuerda. Las carpetas dan rutas; el correo y los
@@ -23,7 +23,7 @@ namespace CuerdaWin
         private const int DescriptorSize = 592, AttributesAt = 36, SizeHighAt = 64, SizeLowAt = 68, NameAt = 72, NameLength = 520;
 
         public List<string> Files { get; } = new List<string>();
-        /// <summary>No hay original que enlazar ni mover: los archivos ya son copias de Cuerda.</summary>
+        /// <summary>No hay original que enlazar ni mover: los archivos ya son copias de Corda.</summary>
         public bool AlreadyCopied { get; private set; }
         public string Text { get; private set; } = "";
 

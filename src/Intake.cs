@@ -3,7 +3,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Windows.Media.Imaging;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>Convierte lo que llega en prendas y decide si merece colgarse.</summary>
     internal sealed class Intake

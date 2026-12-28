@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using Microsoft.Win32;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>
     /// Arrancar con Windows: un acceso directo en la carpeta Inicio, el mismo que crea el
@@ -23,7 +23,7 @@ namespace CuerdaWin
         }
 
         public static StartupShortcut ForThisUser() => new StartupShortcut(
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Cuerda.lnk"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Corda.lnk"),
             Environment.ProcessPath);
 
         public bool Enabled => File.Exists(_file) && !BlockedByWindows();

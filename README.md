@@ -1,26 +1,28 @@
-# Cuerda
+# Corda
 
 **Tu portapapeles, tendido al sol.**
 
-Cuerda tiende en el borde superior de la pantalla las capturas que haces, los textos, enlaces, imágenes y archivos que copias, y los archivos que arrastras hasta ella. Acerca el ratón arriba y la cuerda baja; apártalo y se recoge. Para Windows 10 y 11, en castellano y en catalán, sin cuentas.
+Corda tiende en el borde superior de la pantalla las capturas que haces, los textos, enlaces, imágenes y archivos que copias, y los archivos que arrastras hasta ella. Acerca el ratón arriba y la cuerda baja; apártalo y se recoge. Para Windows 10 y 11, en castellano y en catalán, sin cuentas.
 
 ![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
 
+Hasta la 2.2 se llamaba Cuerda. También hay [Corda para Mac](https://github.com/mr-d0nuT/corda-macos).
+
 ## Instalar
 
-Descarga `CuerdaSetup.exe` desde [Releases](../../releases/latest) y ejecútalo. No necesita nada más ni permisos de administrador.
+Descarga `CordaSetup.exe` desde [Releases](../../releases/latest) y ejecútalo. No necesita nada más ni permisos de administrador.
 
 El instalador te pregunta si quieres que arranque con Windows. Puedes cambiarlo cuando quieras con «Arrancar con Windows», en el menú del icono junto al reloj.
 
 ### Actualizar
 
-Desde la 2.2, Cuerda mira una vez al día si hay una versión nueva y te avisa junto al reloj. Si pulsas «Actualizar», la descarga, comprueba que es exactamente la publicada en GitHub, la instala y vuelve a abrirse con todo lo que tenías fijado. En el menú del icono puedes buscarla cuando quieras o desactivar el aviso.
+Desde la 2.2, Corda mira una vez al día si hay una versión nueva y te avisa junto al reloj. Si pulsas «Actualizar», la descarga, comprueba que es exactamente la publicada en GitHub, la instala y vuelve a abrirse con todo lo que tenías fijado. En el menú del icono puedes buscarla cuando quieras o desactivar el aviso.
 
-Si tienes una versión anterior, descarga el instalador y ejecútalo encima.
+Si tienes una versión anterior, o una Cuerda 2.2 que dice estar al día, descarga el instalador y ejecútalo encima: conserva lo fijado, los archivos y los ajustes.
 
 ### Idioma
 
-Cuerda usa el idioma con el que la instalas. Para cambiarlo, elige «Idioma» en el menú del icono: castellano, catalán o el de Windows.
+Corda usa el idioma con el que la instalas. Para cambiarlo, elige «Idioma» en el menú del icono: castellano, catalán o el de Windows.
 
 ## Cómo se usa
 
@@ -60,10 +62,10 @@ Arrastra archivos o carpetas hasta arriba, en el centro de la pantalla. Cuando b
 | | Dónde queda el original | Al descolgar |
 | :--- | :--- | :--- |
 | **Acceso directo** (flecha azul) | En su sitio | No le pasa nada |
-| **Mover el original** (sin marca) | En `Documentos\Cuerda` | Vuelve a su carpeta |
-| **Una copia** (hojas verdes) | En su sitio | La copia va a la papelera pasado un día, la próxima vez que se abra Cuerda |
+| **Mover el original** (sin marca) | En `Documentos\Corda` | Vuelve a su carpeta |
+| **Una copia** (hojas verdes) | En su sitio | La copia va a la papelera pasado un día, la próxima vez que se abra Corda |
 
-- Cuerda nunca borra un original ni sustituye otro archivo: si el nombre está ocupado, añade un número. Si la carpeta de la que salió ya no existe, el original se queda en `Documentos\Cuerda`.
+- Corda nunca borra un original ni sustituye otro archivo: si el nombre está ocupado, añade un número. Si la carpeta de la que salió ya no existe, el original se queda en `Documentos\Corda`.
 - Los archivos movidos y las copias siguen colgados al reiniciar. Un acceso directo, solo si lo fijas.
 - Los adjuntos del correo y lo que sale de un `.zip` o del navegador no tienen un original en el disco: se cuelga siempre una copia, sin preguntar.
 - Al copiar un archivo con `Ctrl` + `C` cuelga un acceso directo. Con `Ctrl` + `X`, no.
@@ -72,10 +74,10 @@ Arrastra archivos o carpetas hasta arriba, en el centro de la pantalla. Cuando b
 
 - Caben doce prendas de paso. Al llegar otra, cae la más antigua. Lo fijado, lo movido y las copias de archivos no cuentan.
 - **Lo fijado se queda**: cuelga a la izquierda del nudo, con pinzas rojas, no lo empuja nada y sigue ahí al reiniciar.
-- Lo demás se olvida al cerrar Cuerda. Las imágenes copiadas pasan por `%LOCALAPPDATA%\Cuerda\Cache`, que se limpia sola al arrancar cuando tienen más de un día.
+- Lo demás se olvida al cerrar Corda. Las imágenes copiadas pasan por `%LOCALAPPDATA%\Corda\Cache`, que se limpia sola al arrancar cuando tienen más de un día.
 - Descolgar una captura no borra su archivo de la carpeta de capturas.
 - Se ignoran las contraseñas que los gestores marcan como privadas.
-- Nada de lo que cuelgas sale del equipo. Cuerda solo se conecta a GitHub, para mirar si hay una versión nueva y descargarla. El texto de las capturas se lee con el OCR de Windows.
+- Nada de lo que cuelgas sale del equipo. Corda solo se conecta a GitHub, para mirar si hay una versión nueva y descargarla. El texto de las capturas se lee con el OCR de Windows.
 
 En el menú del icono, junto al reloj, puedes elegir si se cuelgan imágenes, textos, enlaces o archivos copiados. Lo que arrastras a la cuerda se cuelga siempre.
 
@@ -88,7 +90,7 @@ dotnet run --project src
 dotnet run --project tests
 ```
 
-Cada cambio en `main` pasa las pruebas, genera el instalador, lo publica en Releases con la versión de `src/Cuerda.csproj` y actualiza la web de `docs`. Al cambiar de versión, cámbiala también en `installer/Cuerda.iss`.
+Cada cambio en `main` pasa las pruebas, genera el instalador, lo publica en Releases con la versión de `src/Corda.csproj` y actualiza la web de `docs`. Al cambiar de versión, cámbiala también en `installer/Corda.iss`.
 
 | Archivo de `src` | De qué se ocupa |
 | :--- | :--- |
@@ -107,12 +109,13 @@ Cada cambio en `main` pasa las pruebas, genera el instalador, lo publica en Rele
 | `Updater.cs`, `UpdateNotice.cs` | Buscar, comprobar e instalar versiones nuevas, y el aviso |
 | `Texts.cs` | Los textos en catalán. Si falta uno, las pruebas fallan |
 | `StartupShortcut.cs` | Arrancar con Windows |
+| `FormerName.cs` | El paso de Cuerda, el nombre de antes, a Corda |
 | `TrayIcon.cs`, `FloatingWindow.cs`, `NoteEditor.cs`, `Theme.cs` | Icono, ventanas auxiliares y colores |
 | `Native.cs` | Llamadas a Windows |
 
 ### Por qué una captura no sale tres veces
 
-La herramienta Recortes escribe cada recorte dos veces en el portapapeles y además lo guarda como archivo. Cuerda compara los píxeles de lo que llega: si es la misma imagen, conserva una sola prenda y la enlaza con el archivo definitivo.
+La herramienta Recortes escribe cada recorte dos veces en el portapapeles y además lo guarda como archivo. Corda compara los píxeles de lo que llega: si es la misma imagen, conserva una sola prenda y la enlaza con el archivo definitivo.
 
 ## Licencia
 

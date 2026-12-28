@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using static CuerdaWin.Texts;
+using static CordaWin.Texts;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>El icono junto al reloj y su menú.</summary>
     internal sealed class TrayIcon : IDisposable
@@ -52,13 +52,13 @@ namespace CuerdaWin
             menu.Items.Add(Item("Descolgar todo lo que no esté fijado", () => ClearRequested?.Invoke()));
             menu.Items.Add(Item("Salir", () => QuitRequested?.Invoke()));
 
-            _icon = new NotifyIcon { Text = "Cuerda", ContextMenuStrip = menu, Visible = true };
+            _icon = new NotifyIcon { Text = "Corda", ContextMenuStrip = menu, Visible = true };
             _icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ToggleRequested?.Invoke(); };
             Translate();
             Redraw();
         }
 
-        public void Warn(string text) => _icon.ShowBalloonTip(5000, "Cuerda", text, ToolTipIcon.Info);
+        public void Warn(string text) => _icon.ShowBalloonTip(5000, "Corda", text, ToolTipIcon.Info);
 
         private ToolStripMenuItem Item(string text, Action action, string shortcut = "")
         {

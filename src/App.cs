@@ -5,32 +5,35 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
-using static CuerdaWin.Texts;
+using static CordaWin.Texts;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     internal static class App
     {
         [STAThread]
         public static void Main()
         {
+            // El nombre de antes, para que no convivan dos: la de ahora y una Cuerda sin actualizar.
             using (new Mutex(true, "Local\\Cuerda.UnaSolaVez", out bool first))
             {
                 if (!first) return;
                 Native.SkipWindowsCleanup();
                 Application app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                string folder = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cuerda");
-                using (Start(app, folder)) app.Run();
+                string data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                FormerName former = new FormerName();
+                string folder = former.Adopt(Path.Combine(data, "Cuerda"), Path.Combine(data, "Corda"));
+                string moved = FileKeeper.DefaultMovedFolder();
+                moved = former.Adopt(Path.Combine(Path.GetDirectoryName(moved), "Cuerda"), moved);
+                using (Start(app, new Storage(folder, former.Current), moved)) app.Run();
             }
         }
 
         /// <summary>Monta la aplicación. Al desechar el resultado se liberan atajos, vigilantes e icono.</summary>
-        private static IDisposable Start(Application app, string folder)
+        private static IDisposable Start(Application app, Storage storage, string movedFolder)
         {
             // Lo que se lanza antes de app.Run también debe terminar en el hilo de las ventanas.
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
-            Storage storage = new Storage(folder);
             Settings settings = storage.LoadSettings();
             storage.TakeInstallerLanguage(settings, Path.Combine(AppContext.BaseDirectory, "idioma.txt"));
             Use(settings.Language);
@@ -39,7 +42,7 @@ namespace CuerdaWin
             SystemMessages messages = new SystemMessages();
             ClipboardInbox clipboard = new ClipboardInbox(messages, () => settings.HangPictures);
             ScreenshotInbox screenshots = new ScreenshotInbox(ScreenshotInbox.DefaultFolders());
-            FileKeeper keeper = new FileKeeper(FileKeeper.DefaultMovedFolder(), storage.CopiesFolder);
+            FileKeeper keeper = new FileKeeper(movedFolder, storage.CopiesFolder);
             MainWindow window = new MainWindow(line, clipboard, messages, keeper);
             StartupShortcut startup = StartupShortcut.ForThisUser();
             TrayIcon tray = new TrayIcon(settings, startup);

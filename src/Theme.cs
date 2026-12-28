@@ -6,7 +6,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using Microsoft.Win32;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>
     /// Colores de menús, avisos y ventanas, según el modo claro u oscuro de Windows.

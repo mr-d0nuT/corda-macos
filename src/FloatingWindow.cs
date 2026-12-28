@@ -5,14 +5,14 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>Una prenda siempre a la vista mientras se trabaja en otra cosa.</summary>
     internal sealed class FloatingWindow : Window
     {
         public FloatingWindow(Garment garment)
         {
-            Title = "Cuerda";
+            Title = "Corda";
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;

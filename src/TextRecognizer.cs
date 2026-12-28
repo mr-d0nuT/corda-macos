@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>Lee el texto de las capturas con el OCR de Windows, sin conexión.</summary>
     internal static class TextRecognizer

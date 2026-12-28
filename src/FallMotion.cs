@@ -1,7 +1,7 @@
 using System;
 using System.Windows.Media;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>
     /// Cómo cae una prenda al descolgarla. Primero se abre la pinza de la derecha y la

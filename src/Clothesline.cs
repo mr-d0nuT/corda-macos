@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>Qué cuelga y en qué orden. No sabe nada de ventanas ni de animaciones.</summary>
     internal sealed class Clothesline

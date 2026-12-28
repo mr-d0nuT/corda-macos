@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     internal record struct GarmentLook(bool Hovered, bool CrossHovered, bool Selected, bool Copied, int Number, bool Lifted);
 

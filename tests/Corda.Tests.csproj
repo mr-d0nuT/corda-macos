@@ -7,7 +7,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <StartupObject>CuerdaWin.Tests.Program</StartupObject>
+    <StartupObject>CordaWin.Tests.Program</StartupObject>
   </PropertyGroup>
 
   <ItemGroup>

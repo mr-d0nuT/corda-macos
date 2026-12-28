@@ -16,9 +16,9 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
-using static CuerdaWin.Texts;
+using static CordaWin.Texts;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>La franja del borde superior de la pantalla: une la cuerda, el teclado y el ratón.</summary>
     internal sealed class MainWindow : Window
@@ -61,7 +61,7 @@ namespace CuerdaWin
             _keeper = keeper;
             _clipboard = clipboard;
 
-            Title = "Cuerda";
+            Title = "Corda";
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
@@ -166,7 +166,7 @@ namespace CuerdaWin
 
         /// <summary>
         /// Mover o copiar puede tardar: va en su propio hilo y en orden. No es de fondo, así
-        /// que cerrar Cuerda a medias no lo interrumpe.
+        /// que cerrar Corda a medias no lo interrumpe.
         /// </summary>
         private Task<T> OnFiles<T>(Func<T> work)
         {
@@ -293,7 +293,7 @@ namespace CuerdaWin
             // Con ToList se devuelven todos, aunque falle alguno.
             bool all = await OnFiles(() => garments.Select(_keeper.Return).ToList().TrueForAll(ok => ok));
             if (all) _canvas.ShowMessage(T("Descolgado, y el original en su carpeta  ·  Ctrl + Z lo devuelve"));
-            else Tell(T("El original no ha podido volver a su carpeta. Está en Documentos\\Cuerda."));
+            else Tell(T("El original no ha podido volver a su carpeta. Está en Documentos\\Corda."));
         }
 
         private async void Undo()
@@ -425,7 +425,7 @@ namespace CuerdaWin
             }
             catch (Exception error)
             {
-                MessageBox.Show(T("No se ha podido guardar.") + "\n\n" + error.Message, "Cuerda", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(T("No se ha podido guardar.") + "\n\n" + error.Message, "Corda", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 

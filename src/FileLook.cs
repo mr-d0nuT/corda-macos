@@ -14,9 +14,9 @@ using Windows.Data.Pdf;
 using Windows.Storage;
 using Windows.Storage.Streams;
 using Imaging = Windows.Graphics.Imaging;
-using static CuerdaWin.Texts;
+using static CordaWin.Texts;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>Con qué forma cuelga un archivo.</summary>
     internal enum FileShape { Sheet, Page, Photo, Folder }

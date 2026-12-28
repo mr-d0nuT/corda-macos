@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>
     /// La prenda descolgada mientras cae. Va en una ventana propia, transparente a los

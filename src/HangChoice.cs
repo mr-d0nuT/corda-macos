@@ -8,9 +8,9 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
-using static CuerdaWin.Texts;
+using static CordaWin.Texts;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     internal enum FileChoice { None, Shortcut, Move, Copy }
 
@@ -35,7 +35,7 @@ namespace CuerdaWin
 
         public HangChoice(Garment garment, bool canMove)
         {
-            Title = "Cuerda";
+            Title = "Corda";
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;

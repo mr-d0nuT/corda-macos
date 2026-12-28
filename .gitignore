@@ -2,5 +2,5 @@ bin/
 obj/
 publish/
 dist/
-src/cuerda.ico
+src/corda.ico
 .DS_Store

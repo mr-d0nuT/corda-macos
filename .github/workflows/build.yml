@@ -1,4 +1,4 @@
-name: Build CuerdaSetup.exe & Deploy Pages
+name: Build CordaSetup.exe & Deploy Pages
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "cuerda-build-and-pages"
+  group: "corda-build-and-pages"
   cancel-in-progress: false
 
 jobs:
@@ -51,16 +51,16 @@ jobs:
           $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
           $png = $ms.ToArray()
           $ms.Dispose(); $bmp.Dispose()
-          $fs = [System.IO.File]::Create("src/cuerda.ico")
+          $fs = [System.IO.File]::Create("src/corda.ico")
           $bw = New-Object System.IO.BinaryWriter($fs)
           $bw.Write([UInt16]0); $bw.Write([UInt16]1); $bw.Write([UInt16]1)
           $bw.Write([Byte]64); $bw.Write([Byte]64); $bw.Write([Byte]0); $bw.Write([Byte]0)
           $bw.Write([UInt16]1); $bw.Write([UInt16]32); $bw.Write([UInt32]$png.Length); $bw.Write([UInt32]22)
           $bw.Write($png); $bw.Close(); $fs.Close()
 
-      - name: Compilar Cuerda.exe (Autocontenido + OCR Offline)
+      - name: Compilar Corda.exe (Autocontenido + OCR Offline)
         run: >
-          dotnet publish src/Cuerda.csproj
+          dotnet publish src/Corda.csproj
           -c Release
           -r win-x64
           --self-contained true
@@ -68,46 +68,46 @@ jobs:
           -p:IncludeNativeLibrariesForSelfExtract=true
           -o publish
 
-      - name: Empaquetar único instalador CuerdaSetup.exe
+      - name: Empaquetar único instalador CordaSetup.exe
         shell: pwsh
         run: |
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) {
             choco install innosetup -y --no-progress
           }
-          & $iscc "installer\Cuerda.iss"
+          & $iscc "installer\Corda.iss"
 
       - name: Probar el instalador (instalar, arrancar con Windows, desinstalar)
         shell: pwsh
         run: |
-          $app = "$env:LOCALAPPDATA\Programs\Cuerda"
-          $link = Join-Path ([Environment]::GetFolderPath("Startup")) "Cuerda.lnk"
+          $app = "$env:LOCALAPPDATA\Programs\Corda"
+          $link = Join-Path ([Environment]::GetFolderPath("Startup")) "Corda.lnk"
           function Install($tasks) {
-            $p = Start-Process "dist\CuerdaSetup.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=`"$tasks`"" -Wait -PassThru
+            $p = Start-Process "dist\CordaSetup.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=`"$tasks`"" -Wait -PassThru
             if ($p.ExitCode -ne 0) { throw "El instalador ha terminado con código $($p.ExitCode)" }
-            if (-not (Test-Path "$app\Cuerda.exe")) { throw "No se ha instalado Cuerda.exe" }
+            if (-not (Test-Path "$app\Corda.exe")) { throw "No se ha instalado Corda.exe" }
           }
           Install ""
           if (Test-Path $link) { throw "Arranca con Windows sin haberlo pedido" }
           $p = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
           Install "startup"
           if (-not (Test-Path $link)) { throw "No arranca con Windows aunque se ha pedido" }
-          $cuerda = Start-Process "$app\Cuerda.exe" -PassThru
+          $corda = Start-Process "$app\Corda.exe" -PassThru
           Start-Sleep 8
-          if ($cuerda.HasExited) { throw "Cuerda se ha cerrado sola al abrirla" }
-          # Como se actualiza sola: con Cuerda abierta, sin preguntas y volviendo a abrirla.
+          if ($corda.HasExited) { throw "Corda se ha cerrado sola al abrirla" }
+          # Como se actualiza sola: con Corda abierta, sin preguntas y volviendo a abrirla.
           function Update($tasks) {
-            $p = Start-Process "dist\CuerdaSetup.exe" -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/REABRIR=1", "/MERGETASKS=$tasks" -PassThru
+            $p = Start-Process "dist\CordaSetup.exe" -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/REABRIR=1", "/MERGETASKS=$tasks" -PassThru
             $null = $p.Handle   # sin esto no se conserva el código de salida
             if (-not $p.WaitForExit(120000)) { throw "La actualización no termina" }
             if ($p.ExitCode -ne 0) { throw "La actualización ha terminado con código $($p.ExitCode)" }
             Start-Sleep 8
-            $open = @(Get-Process Cuerda -ErrorAction SilentlyContinue)
-            if ($open.Count -ne 1) { throw "Tras actualizar hay $($open.Count) Cuerdas abiertas" }
+            $open = @(Get-Process Corda -ErrorAction SilentlyContinue)
+            if ($open.Count -ne 1) { throw "Tras actualizar hay $($open.Count) Cordas abiertas" }
             $open[0]
           }
           $new = Update "startup"
-          if ($new.Id -eq $cuerda.Id) { throw "La actualización no ha cerrado la versión abierta" }
+          if ($new.Id -eq $corda.Id) { throw "La actualización no ha cerrado la versión abierta" }
           if (-not (Test-Path $link)) { throw "Al actualizar ha dejado de arrancar con Windows" }
           $new = Update "!startup"
           if (Test-Path $link) { throw "Al actualizar ha vuelto a arrancar con Windows" }
@@ -115,35 +115,84 @@ jobs:
           $new.WaitForExit()
           $p = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
           Start-Sleep 3
-          if ((Test-Path "$app\Cuerda.exe") -or (Test-Path $link)) { throw "La desinstalación deja restos" }
+          if ((Test-Path "$app\Corda.exe") -or (Test-Path $link)) { throw "La desinstalación deja restos" }
           Write-Host "Instalador correcto"
 
-      - name: Publicar CuerdaSetup.exe en GitHub Releases
+      - name: Probar el paso de Cuerda 2.2.0 a Corda
+        shell: pwsh
+        run: |
+          $old = Join-Path $env:RUNNER_TEMP "CuerdaSetup.exe"
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v2.2.0/CuerdaSetup.exe" -OutFile $old
+          $app = "$env:LOCALAPPDATA\Programs\Cuerda"   # se instala encima, en la misma carpeta
+          $startup = [Environment]::GetFolderPath("Startup")
+          $desktop = [Environment]::GetFolderPath("Desktop")
+          $programs = [Environment]::GetFolderPath("Programs")
+          $documents = [Environment]::GetFolderPath("MyDocuments")
+          $p = Start-Process $old -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=`"startup,desktopicon`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "No se ha podido instalar la 2.2.0" }
+          New-Item -ItemType Directory -Force "$documents\Cuerda", "$env:LOCALAPPDATA\Cuerda" | Out-Null
+          Set-Content "$documents\Cuerda\original.txt" "original"
+          Set-Content "$env:LOCALAPPDATA\Cuerda\prueba.txt" "ajustes"
+          $null = Start-Process "$app\Cuerda.exe" -PassThru
+          Start-Sleep 8
+          if (-not (Get-Process Cuerda -ErrorAction SilentlyContinue)) { throw "La 2.2.0 no se ha abierto" }
+          # Lo mismo que lanza la 2.2.0 al pulsar «Actualizar».
+          $p = Start-Process "dist\CordaSetup.exe" -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/REABRIR=1", "/MERGETASKS=startup" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(120000)) { throw "La actualización no termina" }
+          if ($p.ExitCode -ne 0) { throw "La actualización ha terminado con código $($p.ExitCode)" }
+          Start-Sleep 8
+          if (Get-Process Cuerda -ErrorAction SilentlyContinue) { throw "Sigue abierta Cuerda" }
+          if (@(Get-Process Corda -ErrorAction SilentlyContinue).Count -ne 1) { throw "Corda no se ha abierto" }
+          foreach ($gone in "$app\Cuerda.exe", "$startup\Cuerda.lnk", "$desktop\Cuerda.lnk", "$programs\Cuerda", "$documents\Cuerda", "$env:LOCALAPPDATA\Cuerda") {
+            if (Test-Path $gone) { throw "Queda del nombre de antes: $gone" }
+          }
+          foreach ($kept in "$app\Corda.exe", "$startup\Corda.lnk", "$desktop\Corda.lnk", "$programs\Corda\Corda.lnk", "$documents\Corda\original.txt", "$env:LOCALAPPDATA\Corda\prueba.txt") {
+            if (-not (Test-Path $kept)) { throw "Falta tras el cambio de nombre: $kept" }
+          }
+          Stop-Process -Name Corda -Force
+          Start-Sleep 2
+          $p = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          Start-Sleep 3
+          if ((Test-Path "$app\Corda.exe") -or (Test-Path "$startup\Corda.lnk") -or (Test-Path "$desktop\Corda.lnk")) { throw "La desinstalación deja restos" }
+          if (-not (Test-Path "$documents\Corda\original.txt")) { throw "La desinstalación ha borrado un original" }
+          Write-Host "Cambio de nombre correcto"
+
+      - name: Publicar CordaSetup.exe en GitHub Releases
+        if: github.ref_name == github.event.repository.default_branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
         run: |
-          [xml]$csproj = Get-Content "src/Cuerda.csproj"
+          [xml]$csproj = Get-Content "src/Corda.csproj"
           $ver = "$($csproj.Project.PropertyGroup.Version)".Trim()
-          if ([string]::IsNullOrWhiteSpace($ver)) { throw "Falta <Version> en src/Cuerda.csproj" }
+          if ([string]::IsNullOrWhiteSpace($ver)) { throw "Falta <Version> en src/Corda.csproj" }
           $tag = "v$ver"
           gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag "dist/CuerdaSetup.exe" --clobber
+          $published = $LASTEXITCODE -eq 0
+          $files = @("dist/CordaSetup.exe")
+          # La 2.2.0 solo se actualiza desde un repositorio llamado cuerda-windows y con este nombre de archivo.
+          if ($env:GITHUB_REPOSITORY -like "*/cuerda-windows") {
+            Copy-Item "dist/CordaSetup.exe" "dist/CuerdaSetup.exe"
+            $files += "dist/CuerdaSetup.exe"
+          }
+          if ($published) {
+            gh release upload $tag $files --clobber
           } else {
-            gh release create $tag "dist/CuerdaSetup.exe" `
-              --title "Cuerda $tag — Instalador para Windows" `
-              --notes "Descarga y ejecuta **CuerdaSetup.exe** (Windows 10/11, 64 bits). No hace falta instalar nada más."
+            gh release create $tag $files `
+              --title "Corda $tag — Instalador para Windows" `
+              --notes "Descarga y ejecuta **CordaSetup.exe** (Windows 10/11, 64 bits). No hace falta instalar nada más."
           }
 
-      - name: Guardar copia en Actions (solo CuerdaSetup.exe)
+      - name: Guardar copia en Actions (solo CordaSetup.exe)
         uses: actions/upload-artifact@v4
         with:
-          name: CuerdaSetup
-          path: dist/CuerdaSetup.exe
+          name: CordaSetup
+          path: dist/CordaSetup.exe
 
   deploy-pages:
     needs: build-installer
+    if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     environment:
       name: github-pages

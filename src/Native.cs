@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>Lo que hay que pedirle directamente a Windows.</summary>
     internal static class Native
@@ -92,7 +92,7 @@ namespace CuerdaWin
 
         public SystemMessages()
         {
-            HwndSourceParameters parameters = new HwndSourceParameters("Cuerda.Mensajes")
+            HwndSourceParameters parameters = new HwndSourceParameters("Corda.Mensajes")
             {
                 WindowStyle = 0,
                 ParentWindow = new IntPtr(-3)   // HWND_MESSAGE

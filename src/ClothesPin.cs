@@ -3,7 +3,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>
     /// Una pinza de madera vista de frente y girada un poco, para que se vea el canto. Son

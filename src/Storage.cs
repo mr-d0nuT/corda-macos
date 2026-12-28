@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>Lo que se elige en el menú de la bandeja.</summary>
     internal sealed class Settings
@@ -20,7 +20,7 @@ namespace CuerdaWin
 
     /// <summary>
     /// Ajustes, prendas fijadas y archivos movidos o copiados a la cuerda, en
-    /// %LOCALAPPDATA%\Cuerda. Lo demás no se guarda: desaparece al cerrar la aplicación.
+    /// %LOCALAPPDATA%\Corda. Lo demás no se guarda: desaparece al cerrar la aplicación.
     /// </summary>
     internal sealed class Storage
     {
@@ -39,10 +39,13 @@ namespace CuerdaWin
         }
 
         private readonly string _folder;
+        private readonly Func<string, string> _current;
 
-        public Storage(string folder)
+        /// <param name="current">Dónde está ahora un archivo guardado con la ruta de antes.</param>
+        public Storage(string folder, Func<string, string> current = null)
         {
             _folder = folder;
+            _current = current ?? (path => path);
             Directory.CreateDirectory(CacheFolder);
         }
 
@@ -94,8 +97,8 @@ namespace CuerdaWin
                 Garment g = new Garment
                 {
                     Kind = r.Kind, Title = r.Title ?? "", Text = r.Text ?? "", Pinned = r.Pinned,
-                    FilePath = r.FilePath, FileIsCached = r.FileIsCached, HungAt = r.HungAt,
-                    Files = r.Files ?? Array.Empty<string>(), MovedFrom = r.MovedFrom, FilesAreCopies = r.FilesAreCopies
+                    FilePath = _current(r.FilePath), FileIsCached = r.FileIsCached, HungAt = r.HungAt,
+                    Files = Array.ConvertAll(r.Files ?? Array.Empty<string>(), path => _current(path)), MovedFrom = r.MovedFrom, FilesAreCopies = r.FilesAreCopies
                 };
                 // Un archivo que falta no se descarta: puede estar en un disco sin conectar.
                 if (g.Kind == GarmentKind.File && g.Files.Length == 0) continue;

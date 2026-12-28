@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace CuerdaWin
+namespace CordaWin
 {
     /// <summary>
     /// Dibuja la cuerda y mueve las prendas. Cada prenda es un dibujo que solo se repinta
