@@ -142,8 +142,10 @@ final class EdgeControlsTests: XCTestCase {
     @MainActor
     func testElegirUnaOpcionLosEnciende() throws {
         var settings = EdgeSettings()
+        settings.enabled = true   // en un Mac sin trackpad, como el de GitHub, apagado no hay submenú
         let item = EdgeMenu(settings: { settings }, change: { $0(&settings) }, onRefresh: { _ in }).item()
         let menu = try XCTUnwrap(item.submenu)
+        settings.enabled = false
         func press(_ item: NSMenuItem?) { _ = item?.target?.perform(item?.action) }
         XCTAssertFalse(settings.enabled)
         press(menu.items.last { $0.submenu != nil }?.submenu?.items.last)
