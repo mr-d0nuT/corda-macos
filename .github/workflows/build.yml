@@ -46,7 +46,8 @@ jobs:
           [ -s dist/Corda.zip.firma ] && [ -s dist/Cuerda.zip.firma ] || { echo "::error::Falta la firma: revisa el secreto CLAVE_ACTUALIZACIONES"; exit 1; }
           # La app enseña como novedades lo que hay antes de «## Instalar».
           { cat instalador/novedades.md; printf '\n## Instalar\n\n'; cat instalador/notas.md; } > dist/notas.md
-          gh release create "$GITHUB_REF_NAME" dist/CordaInstalador.pkg dist/Corda.zip dist/Corda.zip.firma dist/Cuerda.zip dist/Cuerda.zip.firma --title "Corda $version para macOS" --notes-file dist/notas.md
+          cp dist/CordaInstalador.pkg dist/CuerdaInstalador.pkg   # los enlaces compartidos antes del cambio de nombre
+          gh release create "$GITHUB_REF_NAME" dist/CordaInstalador.pkg dist/CuerdaInstalador.pkg dist/Corda.zip dist/Corda.zip.firma dist/Cuerda.zip dist/Cuerda.zip.firma --title "Corda $version para macOS" --notes-file dist/notas.md
 
       - uses: actions/upload-artifact@v4
         with:

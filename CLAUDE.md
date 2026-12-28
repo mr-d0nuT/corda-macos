@@ -32,6 +32,7 @@ Hasta la 1.1.0 la app y el repositorio se llamaban Cuerda (`cuerda-macos`). «La
 
 - El identificador sigue siendo `io.github.mr-d0nut.cuerda`: la 1.1.0 no acepta otro al actualizarse.
 - Cada versión publica además `Cuerda.zip`, la misma app con el nombre viejo por fuera, porque es lo único que sabe buscar la 1.1.0. Al abrirse, `FormerName` le cambia el nombre y muda la carpeta de datos.
+- También publica `CuerdaInstalador.pkg`, igual que el otro, para los enlaces directos que ya se habían compartido.
 - No crees otro repositorio llamado `cuerda-macos`: GitHub dejaría de redirigir a este, y la 1.1.0 no encontraría las versiones nuevas.
 
 ## Decisiones
