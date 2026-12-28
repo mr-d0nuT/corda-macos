@@ -62,7 +62,7 @@ Los archivos no cuelgan como una tela, sino como una hoja de papel, más pequeñ
 
 ![Un trackpad con sus cuatro bordes marcados: luz de la pantalla a la izquierda, volumen a la derecha, luz del teclado arriba y canciones abajo](docs/imagenes/bordes.png)
 
-Desliza un dedo por un borde y regula lo que tenga asignado; de esquina a esquina va de 0 a 100. Viene desactivado: enciéndelo en el menú de Corda, en **Bordes del trackpad › Activar**. No pide ningún permiso.
+Desliza un dedo por un borde y regula lo que tenga asignado; de esquina a esquina va de 0 a 100. Viene desactivado: enciéndelo en el menú de Corda, en **Bordes del trackpad › Activar**, o elige ahí cualquier opción y se enciende solo. No pide ningún permiso.
 
 | De fábrica | |
 | :--- | :--- |

@@ -72,7 +72,12 @@ struct EdgeMenu {
     private func choice<T: CaseIterable & Equatable>(_ menu: NSMenu, _ title: String, _ key: WritableKeyPath<EdgeSettings, T>, name: (T) -> String) {
         let choices = NSMenu()
         for value in T.allCases {
-            let item = choices.addAction(name(value)) { change { $0[keyPath: key] = value } }
+            let item = choices.addAction(name(value)) {
+                change {
+                    $0[keyPath: key] = value
+                    $0.enabled = true   // quien elige qué hace un borde quiere usarlo: apagado parecería que no funciona
+                }
+            }
             onRefresh { item.state = settings()[keyPath: key] == value ? .on : .off }
         }
         menu.addItem(holder(title, choices))

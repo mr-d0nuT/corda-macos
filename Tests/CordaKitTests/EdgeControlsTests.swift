@@ -138,6 +138,21 @@ final class EdgeControlsTests: XCTestCase {
     }
 
     /// Se pulsa cada opción del menú, en los tres idiomas, y se mira que cambie algo y quede marcada.
+    /// Elegir la vibración o qué hace un borde con todo apagado no hacía nada, y parecía estropeado.
+    @MainActor
+    func testElegirUnaOpcionLosEnciende() throws {
+        var settings = EdgeSettings()
+        let item = EdgeMenu(settings: { settings }, change: { $0(&settings) }, onRefresh: { _ in }).item()
+        let menu = try XCTUnwrap(item.submenu)
+        func press(_ item: NSMenuItem?) { _ = item?.target?.perform(item?.action) }
+        XCTAssertFalse(settings.enabled)
+        press(menu.items.last { $0.submenu != nil }?.submenu?.items.last)
+        XCTAssertEqual(settings.haptics, .strong)
+        XCTAssertTrue(settings.enabled)
+        press(menu.items.first)
+        XCTAssertFalse(settings.enabled, "y se pueden apagar")
+    }
+
     @MainActor
     func testTodoElMenuFunciona() {
         defer { Language.chosen = nil }
