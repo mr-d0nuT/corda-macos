@@ -2,7 +2,7 @@
 
 App de barra de menús en Swift y AppKit, sin dependencias. Cuelga bajo la barra de menús las capturas y lo que se copia. Es la hermana de [cuerda-windows](https://github.com/mr-d0nuT/cuerda-windows), que ya está publicada: mismo diseño y mismo comportamiento, escrita aparte.
 
-El README explica el uso y de qué se ocupa cada archivo. La app, los textos y los comentarios van en español.
+El README explica el uso y de qué se ocupa cada archivo. Los comentarios y la documentación van en español. Los textos de la app, en castellano y en catalán, juntos en cada `t("…", "…")`: al cambiar uno, cambia el otro.
 
 ## Estado
 
@@ -10,16 +10,19 @@ Compila, y las pruebas y la app funcionan en un MacBook con muesca y macOS 26. L
 
 - Una captura (⌘⇧4, y también con ⌃ para copiarla) cuelga **una sola** prenda.
 - La cuerda baja al llevar el puntero arriba, al centro, y se recoge al apartarlo. Con dos pantallas y con una app a pantalla completa.
-- Soltar un archivo desde el Finder y elegir en el menú; arrastrar una prenda a otra app.
+- Arrastrar un archivo desde el Finder (la hoja sustituye a la imagen que trae el Finder), soltarlo y elegir en el menú; arrastrar una prenda a otra app.
+- Actualizar desde una versión publicada anterior.
 - «Arrancar al iniciar sesión», y los permisos que pide macOS para el Escritorio y el portapapeles.
 
-`swift test` necesita Xcode: las Command Line Tools no traen XCTest. `LineControllerTests` abre la cuerda en pantalla y le manda clics y teclas.
+`swift test` necesita Xcode: las Command Line Tools no traen XCTest. `LineControllerTests` abre la cuerda en pantalla y le manda clics y teclas: con la pantalla dormida o bloqueada falla, porque macOS no manda fotogramas.
 
 Si el trabajo `web` falla al activar Pages, hay que elegir **GitHub Actions** en Settings › Pages del repo.
 
 ## Publicar
 
-`VERSION` manda. Cada cambio en `main` compila, prueba el instalador y actualiza la web. Al subir una etiqueta con el mismo número (`v1.0.0`) se crea además la versión con `CuerdaInstalador.pkg`. Aún no hay ninguna publicada, así que el botón de descarga de la web no funcionará hasta entonces.
+`VERSION` manda. Cada cambio en `main` compila, prueba el instalador y actualiza la web. Al subir una etiqueta con el mismo número (`v1.0.0`) se crea además la versión con `CuerdaInstalador.pkg`, `Cuerda.zip` y su firma. Antes, pon en `instalador/novedades.md` lo nuevo, en castellano y en catalán: es lo que enseña el aviso de actualización.
+
+Las apps instaladas solo aceptan un `Cuerda.zip` firmado con la clave privada del secreto `CLAVE_ACTUALIZACIONES`. La pública está en `UpdateSignature`. Hay copia de la privada en el Llavero de quien publica («Cuerda: clave para firmar actualizaciones»). Si se pierde, las versiones instaladas ya no podrán actualizarse solas.
 
 La app lleva firma local, sin cuenta de desarrollador de Apple. Por eso macOS bloquea el instalador la primera vez, y al actualizar puede volver a pedir los permisos. Con un certificado «Developer ID Application» basta ponerlo en la variable `FIRMA` al ejecutar `empaquetar.sh`; faltaría firmar el `.pkg` y notarizarlo.
 
@@ -33,4 +36,5 @@ La app lleva firma local, sin cuenta de desarrollador de Apple. Por eso macOS bl
 - Lo fijado, los archivos guardados y los ajustes están en `~/Library/Application Support/Cuerda`. Lo demás se olvida al salir.
 - Un original movido a la cuerda no está en ningún otro sitio. Nunca se borra sin preguntar, y va a la papelera; tampoco se cae al llenarse la cuerda.
 - Arrastrar fuera siempre copia. Si se permitiera mover, el Finder se llevaría la captura original.
+- Los archivos son hojas de papel (`Garment.isPaper`) y lo demás es tela. Mientras se arrastra uno solo se usa su icono: leerlo antes de que lo suelten podría hacer que macOS pidiera permiso.
 - La zona de soltar se pinta al arrastrar un archivo porque macOS no deja soltar nada donde la ventana es transparente.

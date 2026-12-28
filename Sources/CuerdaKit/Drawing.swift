@@ -74,6 +74,15 @@ extension CGContext {
     }
 }
 
+extension CGContext {
+    /// Un resplandor que se apaga hacia fuera.
+    func glow(_ color: CGColor, at center: CGPoint, radius: CGFloat) {
+        guard let clear = color.copy(alpha: 0),
+              let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [color, clear] as CFArray, locations: nil) else { return }
+        drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
+    }
+}
+
 extension CGPath {
     static func rounded(_ area: CGRect, _ radius: CGFloat) -> CGPath {
         let radius = max(0, min(radius, area.width / 2, area.height / 2))
@@ -107,9 +116,10 @@ struct Lettering {
     private let string: NSAttributedString
     let size: CGSize
 
-    init(_ text: String, _ font: NSFont, _ color: CGColor, fitting: CGSize = CGSize(width: 900, height: 40)) {
+    init(_ text: String, _ font: NSFont, _ color: CGColor, fitting: CGSize = CGSize(width: 900, height: 40), middle: Bool = false) {
         let style = NSMutableParagraphStyle()
-        style.lineBreakMode = .byWordWrapping
+        // En los nombres de archivo se quita lo del medio, para que se siga viendo la extensión.
+        style.lineBreakMode = middle ? .byTruncatingMiddle : .byWordWrapping
         string = NSAttributedString(string: text, attributes: [
             .font: font, .foregroundColor: NSColor(cgColor: color) ?? .black, .paragraphStyle: style
         ])

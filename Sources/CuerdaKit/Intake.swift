@@ -9,8 +9,8 @@ final class Intake {
     private let vault: FileVault
     private var echoes = EchoFilter()
 
-    /// Una prenda nueva, lista para colgar.
-    var onArrival: (Garment) -> Void = { _ in }
+    /// Una prenda nueva, lista para colgar, y dónde si se ha elegido el sitio.
+    var onArrival: (Garment, Clothesline.Spot?) -> Void = { _, _ in }
 
     /// - Parameters:
     ///   - folder: donde se guardan las imágenes que solo están en el portapapeles.
@@ -22,8 +22,10 @@ final class Intake {
         self.settings = settings
     }
 
-    /// - Parameter file: archivo del usuario, o nil si la imagen solo está en el portapapeles.
-    func picture(_ data: Data, file: URL? = nil) {
+    /// - Parameters:
+    ///   - file: archivo del usuario, o nil si la imagen solo está en el portapapeles.
+    ///   - asFile: se ha copiado el archivo, no es una captura.
+    func picture(_ data: Data, file: URL? = nil, asFile: Bool = false) {
         guard settings().hangPictures, let image = Pictures.decode(data) else { return }
         let fingerprint = Pictures.fingerprint(image)
         let hanging = line.picture(withFingerprint: fingerprint)
@@ -38,6 +40,7 @@ final class Intake {
         }
 
         let garment = Garment(.picture)
+        garment.cameAsFile = asFile
         garment.picture = image
         garment.fingerprint = fingerprint
         if let file {
@@ -50,8 +53,8 @@ final class Intake {
                 garment.fileIsOwn = true
             }
         }
-        garment.title = garment.file?.lastPathComponent ?? "Imagen"
-        onArrival(garment)
+        garment.title = garment.file?.lastPathComponent ?? t("Imagen", "Imatge")
+        onArrival(garment, nil)
     }
 
     func text(_ copied: String) {
@@ -59,10 +62,10 @@ final class Intake {
         guard !text.isEmpty, line.newest?.text != text else { return }
         if let address = Self.webAddress(text) {
             guard settings().hangLinks else { return }
-            onArrival(Garment(.link, title: address.host ?? text, text: text))
+            onArrival(Garment(.link, title: address.host ?? text, text: text), nil)
         } else {
             guard settings().hangNotes else { return }
-            onArrival(Garment(.note, title: Self.firstLine(text), text: text))
+            onArrival(Garment(.note, title: Self.firstLine(text), text: text), nil)
         }
     }
 
@@ -71,9 +74,9 @@ final class Intake {
         // Al revés, porque las nuevas entran por la izquierda: quedan en el orden en que venían.
         for file in files.prefix(Self.filesAtOnce).reversed() where line.garment(for: file) == nil {
             if let data = Self.pictureData(file), Pictures.decode(data) != nil {
-                picture(data, file: file)
+                picture(data, file: file, asFile: true)
             } else if settings().hangFiles {
-                onArrival(Self.garment(for: file))
+                onArrival(Self.garment(for: file), nil)
             }
         }
     }
@@ -82,8 +85,10 @@ final class Intake {
     enum Drop { case shortcut, move, copy }
 
     /// Archivos soltados a mano: se cuelgan aunque estén desactivados en el menú.
-    /// - Parameter finish: recibe los que no se han podido mover o copiar.
-    func drop(_ files: [URL], as way: Drop, then finish: @escaping ([URL]) -> Void = { _ in }) {
+    /// - Parameters:
+    ///   - spot: dónde se han soltado.
+    ///   - finish: recibe los que no se han podido mover o copiar.
+    func drop(_ files: [URL], as way: Drop, at spot: Clothesline.Spot = .first, then finish: @escaping ([URL]) -> Void = { _ in }) {
         let vault = self.vault
         // Mover o copiar desde otro disco tarda: mientras, la cuerda sigue viva.
         DispatchQueue.global(qos: .userInitiated).async {
@@ -91,25 +96,35 @@ final class Intake {
                 (from: file, to: way == .shortcut ? file : try? vault.keep(file, moving: way == .move))
             }
             DispatchQueue.main.async {
-                for case let (from, to?) in results.reversed() { self.hangDropped(from, now: to, way) }
+                // Del último al primero, cada uno a la izquierda del anterior: quedan en el orden en que venían.
+                var spot = spot
+                for case let (from, to?) in results.reversed() {
+                    if let hung = self.hangDropped(from, now: to, way, at: spot) { spot = .before(hung) }
+                }
                 finish(results.filter { $0.to == nil }.map(\.from))
             }
         }
     }
 
-    private func hangDropped(_ from: URL, now file: URL, _ way: Drop) {
+    /// - Returns: la prenda nueva, o nil si ya colgaba.
+    private func hangDropped(_ from: URL, now file: URL, _ way: Drop, at spot: Clothesline.Spot) -> Garment? {
         // Si el original ya colgaba como acceso directo, esa misma prenda lo sigue.
         let known = way == .copy ? nil : line.garment(for: from)
-        if known != nil && way == .shortcut { return }
+        if known != nil && way == .shortcut { return nil }
         let garment = known ?? Self.garment(for: file)
         garment.file = file
         garment.title = file.lastPathComponent
         garment.kept = way != .shortcut || vault.contains(file)
         if way == .move && from != file { garment.origin = from }
-        if known == nil { onArrival(garment) } else { line.edited() }
+        guard known == nil else {
+            line.edited()
+            return nil
+        }
+        onArrival(garment, spot)
+        return garment
     }
 
-    /// Las imágenes cuelgan a la vista; lo demás, con su icono y su nombre.
+    /// Las imágenes cuelgan a la vista; lo demás, con su primera página o su icono.
     private static func garment(for file: URL) -> Garment {
         guard let data = pictureData(file), let image = Pictures.decode(data) else {
             let garment = Garment(.file, title: file.lastPathComponent)
@@ -118,6 +133,7 @@ final class Intake {
         }
         let garment = Garment(.picture, title: file.lastPathComponent)
         garment.picture = image
+        garment.cameAsFile = true
         garment.fingerprint = Pictures.fingerprint(image)
         garment.file = file
         return garment

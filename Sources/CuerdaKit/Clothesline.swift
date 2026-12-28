@@ -39,11 +39,25 @@ final class Clothesline {
         fingerprint.isEmpty ? nil : garments.first { $0.fingerprint == fingerprint }
     }
 
-    func hang(_ garment: Garment) {
-        if let leaving = nextToLeave { garments.removeAll { $0 == leaving } }
+    /// Dónde se cuelga lo nuevo. Lo que llega solo entra por la izquierda.
+    enum Spot: Equatable {
+        case first, before(Garment), last
+    }
+
+    func hang(_ garment: Garment, at spot: Spot = .first) {
+        var index = 0
+        switch spot {
+        case .first: break
+        case .before(let neighbour): index = garments.firstIndex(of: neighbour) ?? 0
+        case .last: index = garments.count
+        }
+        if let leaving = nextToLeave, let old = garments.firstIndex(of: leaving) {
+            garments.remove(at: old)
+            if old < index { index -= 1 }
+        }
         arrivals += 1
         garment.arrival = arrivals
-        garments.insert(garment, at: 0)
+        garments.insert(garment, at: index)
         onChange()
     }
 

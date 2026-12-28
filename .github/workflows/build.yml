@@ -29,6 +29,8 @@ jobs:
         run: swift run CuerdaArte imagenes docs/imagenes
 
       - name: Crear el instalador
+        env:
+          CLAVE_ACTUALIZACIONES: ${{ secrets.CLAVE_ACTUALIZACIONES }}
         run: bash instalador/empaquetar.sh
 
       - name: Probar el instalador
@@ -41,7 +43,10 @@ jobs:
         run: |
           version=$(tr -d '[:space:]' < VERSION)
           [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::La etiqueta no coincide con VERSION ($version)"; exit 1; }
-          gh release create "$GITHUB_REF_NAME" dist/CuerdaInstalador.pkg --title "Cuerda $version para macOS" --notes-file instalador/notas.md
+          [ -s dist/Cuerda.zip.firma ] || { echo "::error::Falta la firma: revisa el secreto CLAVE_ACTUALIZACIONES"; exit 1; }
+          # La app enseña como novedades lo que hay antes de «## Instalar».
+          { cat instalador/novedades.md; printf '\n## Instalar\n\n'; cat instalador/notas.md; } > dist/notas.md
+          gh release create "$GITHUB_REF_NAME" dist/CuerdaInstalador.pkg dist/Cuerda.zip dist/Cuerda.zip.firma --title "Cuerda $version para macOS" --notes-file dist/notas.md
 
       - uses: actions/upload-artifact@v4
         with:

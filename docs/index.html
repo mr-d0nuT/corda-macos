@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cuerda para Mac</title>
-  <meta name="description" content="Tiende bajo la barra de menús tus capturas y todo lo que copias. Para macOS 13 o posterior, sin conexión." />
+  <meta name="description" content="Tiende bajo la barra de menús tus capturas y todo lo que copias. Para macOS 13 o posterior, en catalán y en castellano." />
   <style>
     :root {
       --sky: #dfe8ee; --paper: #faf5ea; --ink: #2f2a23; --soft: #6b6355;
@@ -32,10 +32,13 @@
     .picture { padding: 11px; }
     .picture i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(135deg, #e98b5b, #f4c659); }
     .picture.sea i { background: linear-gradient(135deg, #3d7f9c, #8fc7b5); }
-    .pin { position: absolute; top: -13px; width: 10px; height: 29px; border-radius: 2px; background: linear-gradient(90deg, #e9c894, #b88a52 48%, #6b4a22 50%, #e9c894 54%, #b88a52); z-index: 2; }
-    .pin::after { content: ""; position: absolute; left: -1px; right: -1px; top: 10px; height: 3px; border-radius: 2px; background: #97999f; }
-    .pin.l { left: 12px; } .pin.r { right: 12px; }
-    .kept .pin { background: linear-gradient(90deg, #e06c54, #a83e2c 48%, #5f1f14 50%, #e06c54 54%, #a83e2c); }
+    /* Cada pinza son dos palas: la de atrás va por detrás de la tela y la de delante, por encima. */
+    .pin, .garment::before, .garment::after { position: absolute; top: -21px; width: 34px; height: 52px; background: center / contain no-repeat; }
+    .pin { z-index: 2; pointer-events: none; background-image: url("imagenes/pinza-delante.png"); }
+    .garment::before, .garment::after { content: ""; z-index: -1; background-image: url("imagenes/pinza-detras.png"); }
+    .pin.l, .garment::before { left: 3px; } .pin.r, .garment::after { right: -3px; }
+    .kept .pin { background-image: url("imagenes/pinza-roja-delante.png"); }
+    .kept::before, .kept::after { background-image: url("imagenes/pinza-roja-detras.png"); }
     .cross { position: absolute; right: 12px; top: 20px; z-index: 3; width: 24px; height: 24px; padding: 0; border: 1px solid #fff; border-radius: 50%; background: #342e28; color: #fff; font: 13px/1 -apple-system, sans-serif; cursor: pointer; }
     .cross:hover { background: var(--red); }
     .cross:focus-visible, .button:focus-visible, #again:focus-visible { outline: 3px solid #deb26c; outline-offset: 2px; }
@@ -43,8 +46,8 @@
     .gone { pointer-events: none; }
     .gone .cross { visibility: hidden; }
     .gone .cloth { animation: fall .85s linear forwards; }
-    .gone .pin { animation: unclip .24s ease-out forwards; }
-    .gone .pin.l { animation-delay: .17s; }
+    .gone .pin, .gone::before, .gone::after { animation: unclip .24s ease-out forwards; }
+    .gone .pin.l, .gone::before { animation-delay: .17s; }
     @keyframes unclip { 50% { transform: translateY(-9px) rotate(12deg); } 100% { transform: rotate(24deg); opacity: 0; } }
     @keyframes fall {
       0% { transform: none; animation-timing-function: ease-in; }
@@ -78,7 +81,7 @@
     @media (max-width: 430px) { .garments { gap: 12px; padding-inline: 12px; } .garment { width: 158px; } }
     @media (prefers-reduced-motion: reduce) {
       .garment { animation: none; }
-      .gone .cloth, .gone .pin { animation: none; opacity: 0; }
+      .gone .cloth, .gone .pin, .gone::before, .gone::after { animation: none; opacity: 0; }
     }
   </style>
 </head>
@@ -108,7 +111,7 @@
       <h1>Tu portapapeles,<br />tendido al sol</h1>
       <p>Las capturas que haces y lo que copias se quedan colgados bajo la barra de menús. Acerca el ratón y la cuerda baja. Apártalo y se recoge.</p>
       <a class="button" id="download" href="#">Descargar para Mac</a>
-      <small>macOS 13 o posterior, Apple Silicon e Intel. Gratis y de código abierto.<br />Prueba la cruz de una prenda. <button id="again">Volver a tender</button></small>
+      <small>macOS 13 o posterior, Apple Silicon e Intel. En catalán y en castellano. Gratis y de código abierto.<br />Prueba la cruz de una prenda. <button id="again">Volver a tender</button></small>
     </div>
   </header>
 
@@ -121,9 +124,10 @@
         <div><h3>Fija lo que usas a diario</h3><p>Queda a la izquierda del nudo, con pinzas rojas, y sigue ahí al reiniciar.</p></div>
         <div><h3>Descuelga sin miedo</h3><p>La prenda se suelta, cae y desaparece. Con ⌘Z vuelve a su sitio.</p></div>
         <div><h3>Ordénala a tu gusto</h3><p>Arrastra una prenda a lo largo de la cuerda y las demás le abren sitio. Tira de ella hacia abajo y te llevas una copia a un correo, un chat o una carpeta.</p></div>
-        <div><h3>Tiende también archivos</h3><p>Suéltalos en la cuerda y elige: un acceso directo, mover el original o hacer una copia. Si un original solo está ahí, avisa antes de borrarlo.</p></div>
+        <div><h3>Tiende también archivos</h3><p>Cuelgan como hojas de papel, con su primera página o la foto a la vista. Suéltalos donde quieras y elige: un acceso directo, mover el original o hacer una copia. Si un original solo está ahí, avisa antes de borrarlo.</p></div>
         <div><h3>Arranca con el Mac, si quieres</h3><p>Te lo pregunta la primera vez y lo cambias cuando quieras en su menú, en la barra de menús.</p></div>
-        <div><h3>Todo se queda en tu equipo</h3><p>No se conecta a internet e ignora las contraseñas que los gestores marcan como privadas.</p></div>
+        <div><h3>Se pone al día</h3><p>Avisa cuando hay una versión nueva y, si quieres, la instala y vuelve con todo lo que tenías colgado.</p></div>
+        <div><h3>Lo que cuelgas se queda en tu equipo</h3><p>Solo se conecta a GitHub, para buscar versiones nuevas; puedes desactivarlo. Ignora las contraseñas que los gestores marcan como privadas.</p></div>
       </div>
     </section>
 

@@ -2,7 +2,7 @@
 
 **Tu portapapeles, tendido al sol.**
 
-Cuerda tiende bajo la barra de menús las capturas que haces y los textos, enlaces, imágenes y archivos que copias. Acerca el puntero arriba y la cuerda baja; apártalo y se recoge. Para macOS 13 o posterior, con Apple Silicon o Intel, sin conexión y sin cuentas.
+Cuerda tiende bajo la barra de menús las capturas que haces y los textos, enlaces, imágenes y archivos que copias. Acerca el puntero arriba y la cuerda baja; apártalo y se recoge. Para macOS 13 o posterior, con Apple Silicon o Intel, en catalán y en castellano, y sin cuentas.
 
 ![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
 
@@ -18,7 +18,11 @@ La primera vez te pregunta si quieres que arranque al iniciar sesión. Puedes ca
 
 macOS puede pedirte permiso para que Cuerda vea la carpeta donde guardas las capturas, que suele ser el Escritorio, y para leer lo que copias. Sin el primero solo cuelga lo que copies; sin el segundo, solo las capturas guardadas.
 
-Para actualizar, abre el instalador nuevo encima. Para desinstalar, saca antes de la cuerda los originales que hayas movido a ella, sal de Cuerda y lleva la app a la papelera.
+Cuerda busca versiones nuevas una vez al día. Cuando hay una, te enseña las novedades y, si pulsas **Actualizar**, la descarga, comprueba su firma, se sustituye y se vuelve a abrir con todo lo que tenías colgado. Después, macOS puede volver a pedirte los permisos. En su menú puedes buscar cuando quieras o desactivar el aviso. **Desde la 1.0.0 hay que pasar a mano**, abriendo el instalador nuevo encima: esa versión aún no sabe actualizarse.
+
+Usa el idioma del Mac. Para cambiarlo, elige **Idioma** en su menú.
+
+Para desinstalar, saca antes de la cuerda los originales que hayas movido a ella, sal de Cuerda y lleva la app a la papelera.
 
 ## Cómo se usa
 
@@ -29,7 +33,7 @@ Para actualizar, abre el instalador nuevo encima. Para desinstalar, saca antes d
 | Doble clic | Abre la imagen, el enlace o el archivo, o edita la nota |
 | Arrastrar a lo largo de la cuerda | Cambia la prenda de sitio |
 | Arrastrar hacia abajo | Lleva una copia a otra aplicación o carpeta |
-| Soltar un archivo en la cuerda | Lo cuelga: pregunta si quieres un acceso directo, mover el original o hacer una copia |
+| Soltar un archivo en la cuerda | Lo cuelga donde lo sueltes: pregunta si quieres un acceso directo, mover el original o hacer una copia |
 | Clic en la cruz | La prenda se suelta de las pinzas, cae y desaparece |
 | Clic derecho | Copiar el texto de la imagen, guardar, fijar, dejar flotando… |
 
@@ -47,6 +51,12 @@ Los atajos sin `⌃` `⌥` funcionan con la cuerda abierta y activa: ábrela con
 
 ![La prenda se suelta de una pinza, luego de la otra, cae y se desvanece](docs/imagenes/caida.png)
 
+## Archivos
+
+![Un PDF arrastrado sobre la cuerda, convertido en una hoja de papel que aparta a las demás prendas](docs/imagenes/soltar.png)
+
+Los archivos no cuelgan como una tela, sino como una hoja de papel, más pequeña y de una sola pinza. Si es un documento se ve su primera página, y si es una foto, la foto entera. Cuando macOS no tiene vista previa, como en un zip o una carpeta, sale su icono. La etiqueta dice el nombre y si es un acceso directo, una copia o el original.
+
 ## Qué se guarda y qué no
 
 - Caben doce prendas sueltas. Al llegar otra, cae la más antigua.
@@ -57,7 +67,7 @@ Los atajos sin `⌃` `⌥` funcionan con la cuerda abierta y activa: ábrela con
 - Lo demás se olvida al salir de Cuerda. Las imágenes copiadas pasan por `~/Library/Application Support/Cuerda/Copias`, que se limpia sola al abrir la app cuando tienen más de un día.
 - Descolgar una captura no borra su archivo.
 - Se ignoran las contraseñas que los gestores marcan como privadas.
-- Nada sale del Mac. El texto de las capturas se lee con el reconocimiento de macOS.
+- Nada de lo que cuelgas sale del Mac. Cuerda solo se conecta a GitHub, para ver si hay una versión nueva y descargarla si la aceptas. El texto de las capturas se lee con el reconocimiento de macOS.
 
 ## Compilar
 
@@ -68,7 +78,7 @@ swift test                      # pruebas
 bash instalador/empaquetar.sh   # crea dist/CuerdaInstalador.pkg
 ```
 
-Cada cambio en `main` se compila, se prueba instalándolo en un Mac de GitHub y actualiza la web. Para publicar una versión, cambia `VERSION` y sube una etiqueta con el mismo número, por ejemplo `v1.0.1`.
+Cada cambio en `main` se compila, se prueba instalándolo en un Mac de GitHub y actualiza la web. Para publicar una versión, cambia `VERSION` y sube una etiqueta con el mismo número, por ejemplo `v1.1.1`. Las novedades que enseña la app salen de `instalador/novedades.md`.
 
 | En `Sources/CuerdaKit` | De qué se ocupa |
 | :--- | :--- |
@@ -76,11 +86,13 @@ Cada cambio en `main` se compila, se prueba instalándolo en un Mac de GitHub y 
 | `Clothesline`, `Garment` | Qué cuelga, en qué orden, mover, fijar y deshacer |
 | `ClipboardInbox`, `ScreenshotInbox` | Entradas: portapapeles y carpeta de capturas |
 | `Intake`, `EchoFilter` | Qué se cuelga; evita que una captura salga repetida |
-| `LineScene`, `RopeShape`, `GarmentArt`, `Drawing` | La cuerda, el viento y el dibujo de las prendas |
+| `LineScene`, `RopeShape`, `GarmentArt`, `PaperArt`, `PinArt`, `Drawing` | La cuerda, el viento y el dibujo de las prendas, las hojas y las pinzas |
 | `FallMotion`, `FallingGarment` | La caída al descolgar |
 | `LineController`, `LineView`, `FrameClock` | Mostrar, ocultar, ratón, teclado y búsqueda |
 | `Storage`, `FileVault` | Ajustes, prendas que duran y archivos guardados en la cuerda |
-| `Pictures`, `TextRecognizer` | Imágenes y lectura de texto |
+| `Pictures`, `PagePreview`, `TextRecognizer` | Imágenes, primera página de los documentos y lectura de texto |
+| `Updater`, `UpdateWindow` | Buscar, comprobar e instalar versiones nuevas |
+| `Language` | Los textos en catalán y en castellano |
 | `StatusMenu`, `LoginItem`, `HotKeys`, `Windows` | Menú, arranque, atajos y ventanas auxiliares |
 | `DocumentationArt` | Icono e imágenes de esta página |
 

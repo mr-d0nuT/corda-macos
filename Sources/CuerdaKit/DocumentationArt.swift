@@ -15,6 +15,7 @@ public enum DocumentationArt {
     }
 
     public static func writePictures(to folder: URL) throws {
+        Language.chosen = .spanish   // los de la web, sea cual sea el idioma del Mac
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let garments = sample()
 
@@ -48,6 +49,13 @@ public enum DocumentationArt {
         full.advance(0.012)
         try write(picture(width: 1440, height: LineScene.height) { full.render(in: $0) }, to: folder.appendingPathComponent("llena.png"))
 
+        // Las pinzas de la web, a tres veces su tamaño.
+        for (name, pin) in [("pinza", PinArt(red: false, scale: 2)), ("pinza-roja", PinArt(red: true, scale: 2))] {
+            try write(pin.front.image, to: folder.appendingPathComponent(name + "-delante.png"))
+            try write(pin.back.image, to: folder.appendingPathComponent(name + "-detras.png"))
+        }
+        try writeDrop(to: folder.appendingPathComponent("soltar.png"))
+
         let falling = FallingArt(garments[3], hanging: CGAffineTransform(skew: 4 * .pi / 180), scale: 2)
         let moments: [CGFloat] = [0, 0.09, 0.17, 0.30, 0.42, 0.55, 0.68, 0.80]
         try write(picture(width: 250 * CGFloat(moments.count), height: 740) { context in
@@ -60,6 +68,44 @@ public enum DocumentationArt {
                 caption.draw(at: CGPoint(x: 250 * CGFloat(index) + 110, y: 6))
             }
         }, to: folder.appendingPathComponent("caida.png"))
+    }
+
+    /// Un PDF en el aire, a punto de tenderse.
+    private static func writeDrop(to file: URL) throws {
+        let report = FileManager.default.temporaryDirectory.appendingPathComponent("Presupuesto.pdf")
+        try Data().write(to: report)   // basta con que exista para que macOS dé su icono
+        defer { try? FileManager.default.removeItem(at: report) }
+        let garments = sample()
+        let photo = shot(600, 400, rgb(250, 190, 90), rgb(40, 120, 170), "Playa")
+        photo.title = "playa.jpg"
+        photo.cameAsFile = true
+        let scene = LineScene()
+        scene.width = 1440
+        scene.show([garments[1], garments[2], garments[7], photo, garments[4]])
+        scene.awaitingDrop = true
+        for _ in 0..<40 { scene.advance(0.012) }
+        let guest = Garment(.file, title: report.lastPathComponent)
+        guest.file = report
+        scene.invite(guest, count: 1, at: 420)
+        for step in 0..<40 {
+            scene.carry(to: 420 + CGFloat(step) * 5)
+            scene.advance(0.012)
+        }
+        for _ in 0..<25 { scene.advance(0.012) }
+        try write(picture(width: 1440, height: LineScene.height) { scene.render(in: $0) }, to: file)
+    }
+
+    /// Una página de mentira, con sus renglones.
+    private static func document(_ title: String) -> Garment {
+        let garment = Garment(.file, title: title)
+        garment.preview = Sprite(CGRect(x: 0, y: 0, width: 420, height: 594), scale: 1) { context in
+            context.fill(CGPath(rect: CGRect(x: 0, y: 0, width: 420, height: 594), transform: nil), rgb(255, 255, 255))
+            context.fill(CGPath(rect: CGRect(x: 44, y: 150, width: 210, height: 26), transform: nil), rgb(58, 88, 134))
+            for row in 0..<13 {
+                context.fill(CGPath(rect: CGRect(x: 44, y: 204 + CGFloat(row) * 25, width: row % 4 == 3 ? 200 : 332, height: 9), transform: nil), rgb(170, 172, 178))
+            }
+        }.image
+        return garment
     }
 
     private static func picture(width: CGFloat, height: CGFloat, draw: (CGContext) -> Void) -> CGImage {
@@ -85,7 +131,8 @@ public enum DocumentationArt {
             shot(683, 335, rgb(240, 128, 80), rgb(250, 205, 70), "Captura"),
             Garment(.note, text: "Un párrafo largo sin título, como casi todo lo que se copia de una página web o de un correo electrónico cualquiera."),
             shot(400, 620, rgb(46, 139, 87), rgb(152, 251, 152), "Móvil"),
-            Garment(.note, text: "for prenda in cuerda {\n    prenda.tender()\n    guardar(prenda)\n}")
+            Garment(.note, text: "for prenda in cuerda {\n    prenda.tender()\n    guardar(prenda)\n}"),
+            document("Contrato.pdf")
         ]
     }
 
@@ -98,7 +145,7 @@ public enum DocumentationArt {
                 let bar = CGRect(x: width * 0.08, y: height * (0.42 + CGFloat(row) * 0.12), width: width * (0.8 - CGFloat(row) * 0.13), height: height * 0.05)
                 context.fill(CGPath(rect: bar, transform: nil), rgb(255, 255, 255, 0.47))
             }
-            Lettering(title, .systemFont(ofSize: height * 0.09), rgb(20, 20, 20)).draw(at: CGPoint(x: width * 0.1, y: height * 0.21))
+            Lettering(title, .systemFont(ofSize: height * 0.09), rgb(20, 20, 20), fitting: CGSize(width: width, height: height * 0.2)).draw(at: CGPoint(x: width * 0.1, y: height * 0.21))
         }.image
         return garment
     }

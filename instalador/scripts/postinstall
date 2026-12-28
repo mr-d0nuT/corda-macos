@@ -1,7 +1,9 @@
 #!/bin/bash
 # Abre Cuerda en la sesión de quien está usando el Mac, no como administrador.
 person=$(/usr/bin/stat -f %Su /dev/console)
+# La app pasa a ser suya, como si la hubiera arrastrado a Aplicaciones: así puede actualizarse sin contraseña.
 if [ -n "$person" ] && [ "$person" != "root" ] && [ "$person" != "loginwindow" ]; then
+    /usr/sbin/chown -R "$person" "$2/Cuerda.app"
     /bin/launchctl asuser "$(/usr/bin/id -u "$person")" /usr/bin/sudo -u "$person" /usr/bin/open "$2/Cuerda.app" || true
 fi
 exit 0

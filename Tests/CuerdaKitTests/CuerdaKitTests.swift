@@ -15,7 +15,7 @@ final class CuerdaKitTests: XCTestCase {
         line = Clothesline()
         intake = Intake(line: line, folder: folder.appendingPathComponent("copias"),
                         vault: FileVault(folder: folder.appendingPathComponent("archivos"))) { [unowned self] in self.settings }
-        intake.onArrival = { [unowned self] in self.line.hang($0) }
+        intake.onArrival = { [unowned self] in self.line.hang($0, at: $1 ?? .first) }
     }
 
     override func tearDownWithError() throws {
@@ -401,14 +401,114 @@ final class CuerdaKitTests: XCTestCase {
         XCTAssertNil(scene.putDown())
     }
 
+    func testElArchivoArrastradoSeHaceSitioYSeCuelgaAhi() throws {
+        let all = Array(fill(3).reversed())
+        let scene = LineScene()
+        scene.width = 1200
+        scene.show(all)
+        func wait() { for _ in 0..<150 { scene.advance(0.012) } }
+        func x(_ garment: Garment) -> CGFloat? {
+            stride(from: CGFloat(0), to: 1200, by: 2).first { scene.garment(at: CGPoint(x: $0, y: 90))?.garment == garment }
+        }
+        wait()
+        let start = try all.map { try XCTUnwrap(x($0)) }
+        let guest = Garment(.file, title: "informe.pdf")
+        scene.invite(guest, count: 1, at: 600)
+        scene.carry(to: start[1] + 190)   // pasa por encima de la del medio, a su derecha
+        wait()
+        XCTAssertEqual(scene.guest, guest)
+        XCTAssertLessThan(try XCTUnwrap(x(all[1])), start[1] - 20, "se aparta")
+        XCTAssertNil(scene.garment(at: CGPoint(x: start[1] + 190, y: 90)), "aún no cuelga")
+
+        // Lo que llega mientras tanto no la quita de en medio.
+        scene.show(all + [Garment(.note, text: "otra")])
+        XCTAssertEqual(scene.guest, guest)
+        scene.show(all)
+
+        XCTAssertEqual(scene.settleGuest(), .before(all[2]))
+        wait()
+        XCTAssertEqual(scene.guest, guest, "espera a que se elija")
+        let hung = Garment(.file, title: "informe.pdf")
+        scene.welcome(hung)
+        line.hang(hung, at: .before(all[2]))
+        XCTAssertEqual(line.inOrder(), [all[0], all[1], hung, all[2]])
+        scene.show(line.inOrder())
+        XCTAssertNil(scene.guest)
+        wait()
+        XCTAssertNotNil(x(hung))
+
+        // Si se va sin soltarlo, todo vuelve a su sitio.
+        line.takeDown([hung])
+        scene.show(line.inOrder())
+        scene.invite(guest, count: 2, at: 1100)
+        wait()
+        scene.dismissGuest(guest)
+        wait()
+        XCTAssertNil(scene.guest)
+        for (garment, place) in zip(all, start) { XCTAssertEqual(try XCTUnwrap(x(garment)), place, accuracy: 6) }
+    }
+
+    func testVariosArchivosSeCuelganEnOrdenDondeSeSueltan() throws {
+        let all = Array(fill(2).reversed())
+        let files = try ["a.txt", "b.txt", "c.txt"].map { name -> URL in
+            let file = folder.appendingPathComponent(name)
+            try Data(name.utf8).write(to: file)
+            return file
+        }
+        drop(files, as: .copy, at: .before(all[1]))
+        XCTAssertEqual(titles, ["g1", "a.txt", "b.txt", "c.txt", "g0"])
+        drop([files[0]], as: .copy, at: .last)
+        XCTAssertEqual(titles.count, 6)
+        XCTAssertEqual(titles.first, "g1")
+        XCTAssertTrue(titles.last != "g0", "va detrás de todas")
+    }
+
+    func testConLaCuerdaLlenaSeCuelgaDondeSeSuelta() {
+        let all = Array(fill(Clothesline.looseLimit).reversed())
+        let new = Garment(.note, title: "nueva")
+        line.hang(new, at: .before(all.last!))   // la que deja sitio es justo la vecina
+        XCTAssertEqual(line.inOrder(), all.dropLast() + [new])
+    }
+
+    func testLasFotosDelMovilSalenDerechas() throws {
+        let data = NSMutableData()
+        let target = try XCTUnwrap(CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil))
+        CGImageDestinationAddImage(target, snip(), [kCGImagePropertyOrientation: 6] as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(target))
+        let photo = try XCTUnwrap(Pictures.decode(data as Data))
+        XCTAssertEqual([photo.width, photo.height], [200, 320])
+    }
+
+    func testLosArchivosSonHojasYLasCapturasTela() throws {
+        let photo = folder.appendingPathComponent("foto.png"), report = folder.appendingPathComponent("informe.txt")
+        try XCTUnwrap(Pictures.encode(snip())).write(to: photo)
+        try Data(String(repeating: "hola\n", count: 40).utf8).write(to: report)
+        intake.picture(try XCTUnwrap(Pictures.encode(snip(1))))
+        drop([photo, report], as: .shortcut)
+        let hung = line.inOrder()
+        XCTAssertEqual(hung.map(\.isPaper), [true, true, false])
+        XCTAssertLessThan(GarmentArt.cloth(hung[0]).width, GarmentArt.cloth(hung[2]).width)
+        for garment in hung { garment.pinned = true }
+        let storage = Storage(folder: folder.appendingPathComponent("datos"))
+        storage.saveHung(hung)
+        XCTAssertEqual(storage.loadHung().map(\.isPaper), [true, true, false])
+
+        let seen = expectation(description: "primera página")
+        PagePreview.make(for: report) { page in
+            XCTAssertGreaterThan(page.height, 100)
+            seen.fulfill()
+        }
+        wait(for: [seen], timeout: 15)
+    }
+
     // MARK: Utilidades
 
     /// - Returns: los que no se han podido mover o copiar.
     @discardableResult
-    private func drop(_ files: [URL], as way: Intake.Drop) -> [URL] {
+    private func drop(_ files: [URL], as way: Intake.Drop, at spot: Clothesline.Spot = .first) -> [URL] {
         let done = expectation(description: "archivos en su sitio")
         var failed: [URL] = []
-        intake.drop(files, as: way) {
+        intake.drop(files, as: way, at: spot) {
             failed = $0
             done.fulfill()
         }
@@ -421,7 +521,7 @@ final class CuerdaKitTests: XCTestCase {
     @discardableResult
     private func fill(_ count: Int) -> [Garment] {
         let new = (0..<count).map { Garment(.note, title: "g\($0)", text: "g\($0)") }
-        new.forEach(line.hang)
+        new.forEach { line.hang($0) }
         return new
     }
 

@@ -8,6 +8,16 @@ import UniformTypeIdentifiers
 enum Pictures {
     static func decode(_ data: Data) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0 else { return nil }
+        let about = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        if let turned = about?[kCGImagePropertyOrientation] as? Int, turned != 1,
+           let width = about?[kCGImagePropertyPixelWidth] as? Int, let height = about?[kCGImagePropertyPixelHeight] as? Int {
+            // Las cámaras guardan la foto tal como sale del sensor y anotan cómo hay que girarla.
+            let upright = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: max(width, height), kCGImageSourceShouldCacheImmediately: true
+            ] as CFDictionary)
+            if let upright { return upright }
+        }
         return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
     }
 

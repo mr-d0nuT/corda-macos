@@ -1,0 +1,4 @@
+/* Los avisos de permisos de macOS, en catalán. */
+"NSDesktopFolderUsageDescription" = "macOS hi desa les captures de pantalla, i Cuerda les penja quan les fas.";
+"NSDocumentsFolderUsageDescription" = "Has triat aquesta carpeta per a les captures de pantalla, i Cuerda les penja quan les fas.";
+"NSDownloadsFolderUsageDescription" = "Has triat aquesta carpeta per a les captures de pantalla, i Cuerda les penja quan les fas.";

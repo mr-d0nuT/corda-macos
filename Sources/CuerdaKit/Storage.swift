@@ -8,6 +8,10 @@ struct Settings: Codable, Equatable {
     var hangFiles = true
     /// Ya se ha preguntado si debe arrancar al iniciar sesión.
     var askedAboutLogin = false
+    var checkUpdates = true
+    var lastUpdateCheck: Date?
+    /// Sin elegir, el del Mac.
+    var language: Language?
 }
 
 extension Settings {
@@ -20,6 +24,9 @@ extension Settings {
         hangLinks = try saved.decodeIfPresent(Bool.self, forKey: .hangLinks) ?? hangLinks
         hangFiles = try saved.decodeIfPresent(Bool.self, forKey: .hangFiles) ?? hangFiles
         askedAboutLogin = try saved.decodeIfPresent(Bool.self, forKey: .askedAboutLogin) ?? askedAboutLogin
+        checkUpdates = try saved.decodeIfPresent(Bool.self, forKey: .checkUpdates) ?? checkUpdates
+        language = try? saved.decodeIfPresent(Language.self, forKey: .language)
+        lastUpdateCheck = try saved.decodeIfPresent(Date.self, forKey: .lastUpdateCheck)
     }
 }
 
@@ -35,6 +42,7 @@ final class Storage {
         var pinned: Bool
         var kept: Bool
         var origin: URL?
+        var cameAsFile: Bool?
     }
 
     private let folder: URL
@@ -61,7 +69,7 @@ final class Storage {
     func saveHung(_ garments: [Garment]) {
         write(garments.map {
             Record(kind: $0.kind, title: $0.title, text: $0.text, file: $0.file, fileIsOwn: $0.fileIsOwn, hungAt: $0.hungAt,
-                   pinned: $0.pinned, kept: $0.kept, origin: $0.origin)
+                   pinned: $0.pinned, kept: $0.kept, origin: $0.origin, cameAsFile: $0.cameAsFile)
         }, to: hungFile)
     }
 
@@ -72,6 +80,7 @@ final class Storage {
             garment.pinned = record.pinned
             garment.kept = record.kept
             garment.origin = record.origin
+            garment.cameAsFile = record.cameAsFile ?? (record.kind == .picture && record.kept)   // la 1.0.0 no lo anotaba
             garment.file = record.file
             garment.fileIsOwn = record.fileIsOwn
             garment.hungAt = record.hungAt

@@ -23,6 +23,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: LineController?
     private var status: StatusMenu?
     private var intake: Intake?
+    private var updates: Updates?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let id = Bundle.main.bundleIdentifier, NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 {
@@ -30,6 +31,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         NSApp.mainMenu = Self.editMenu()
+        Language.chosen = settings.language
 
         let controller = LineController(line: line, clipboard: clipboard, vault: storage.vault)
         self.controller = controller
@@ -37,11 +39,11 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let intake = Intake(line: line, folder: storage.copies, vault: storage.vault) { [unowned self] in settings }
         self.intake = intake
-        intake.onArrival = { controller.hang($0) }
+        intake.onArrival = { controller.hang($0, at: $1) }
         clipboard.onPicture = { intake.picture($0) }
         clipboard.onText = { intake.text($0) }
         clipboard.onFiles = { intake.files($0) }
-        controller.onDrop = { intake.drop($0, as: $1, then: $2) }
+        controller.onDrop = { intake.drop($0, as: $1, at: $2, then: $3) }
         screenshots.onScreenshot = { intake.picture($1, file: $0) }
 
         let status = StatusMenu(settings: { [unowned self] in settings }) { [unowned self] key in
@@ -49,10 +51,22 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             storage.save(settings)
         }
         self.status = status
+        status.onLanguage = { [unowned self] in
+            settings.language = $0
+            Language.chosen = $0
+            storage.save(settings)
+        }
         status.onToggle = { controller.toggle() }
         status.onSearch = { controller.open(search: true, onPurpose: true) }
         status.onFolder = { [storage] in storage.vault.reveal() }
         status.onClear = { [line] in controller.takeDown(line.loose) }
+
+        let updates = Updates(settings: { [unowned self] in settings }, checked: { [unowned self] in
+            settings.lastUpdateCheck = $0
+            storage.save(settings)
+        }, beforeRestart: { [storage, line] in storage.saveHung(line.inOrder()) })
+        self.updates = updates
+        status.onUpdate = { updates.check(onPurpose: true) }
 
         let toggles = HotKeys.add(kVK_ANSI_T) { controller.toggle() }
         let searches = HotKeys.add(kVK_ANSI_F) { controller.open(search: true, onPurpose: true) }
@@ -63,6 +77,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         // Se asoma un momento al arrancar, para que se vea dónde está.
         controller.open(onPurpose: false, staying: 2.5)
         askAboutLogin()
+        updates.start()
     }
 
     /// Abrir Cuerda otra vez desde Aplicaciones enseña la cuerda.
@@ -74,8 +89,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private func restoreHung(_ controller: LineController) {
         let hung = storage.loadHung()
         line.restore(hung)
-        hung.forEach(controller.readText)
+        hung.forEach(controller.lookInside)
         storage.cleanCopies(keeping: hung)
+        // Tras una actualización vuelve todo; al salir otra vez solo queda lo que dura.
+        storage.saveHung(line.lasting)
         let refresh = line.onChange
         line.onChange = { [storage, line] in
             refresh()
@@ -91,10 +108,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
             NSApp.activate(ignoringOtherApps: true)
             let alert = NSAlert()
-            alert.messageText = "¿Quieres que Cuerda arranque al iniciar sesión?"
-            alert.informativeText = "Puedes cambiarlo cuando quieras en su menú, en la barra de menús."
-            alert.addButton(withTitle: "Sí, arrancar siempre")
-            alert.addButton(withTitle: "Ahora no")
+            alert.messageText = t("¿Quieres que Cuerda arranque al iniciar sesión?", "Vols que Cuerda s’obri en iniciar la sessió?")
+            alert.informativeText = t("Puedes cambiarlo cuando quieras en su menú, en la barra de menús.", "Ho pots canviar quan vulguis al seu menú, a la barra de menús.")
+            alert.addButton(withTitle: t("Sí, arrancar siempre", "Sí, obre-la sempre"))
+            alert.addButton(withTitle: t("Ahora no", "Ara no"))
             if alert.runModal() == .alertFirstButtonReturn { StatusMenu.setLogin(true) }
         }
     }

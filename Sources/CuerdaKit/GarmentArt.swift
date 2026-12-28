@@ -1,7 +1,8 @@
 import AppKit
 
 /// Dibuja las prendas. El origen es el punto de la cuerda del que cuelgan: la tela se
-/// dobla un poco por encima y dos pinzas de madera la sujetan por las esquinas.
+/// dobla un poco por encima y dos pinzas de madera la sujetan por las esquinas. Los archivos,
+/// que son de papel, están en `PaperArt`, y las pinzas en `PinArt`.
 enum GarmentArt {
     private static let maxPicture = CGSize(width: 150, height: 98)
     private static let minPicture = CGSize(width: 84, height: 50)
@@ -20,6 +21,7 @@ enum GarmentArt {
 
     /// La tela completa, dobladillo incluido.
     static func cloth(_ garment: Garment) -> CGRect {
+        if garment.isPaper { return paper(garment) }
         var size = maxPicture
         if let picture = garment.picture {
             let scale = min(size.width / CGFloat(picture.width), size.height / CGFloat(picture.height))
@@ -33,17 +35,22 @@ enum GarmentArt {
         CGRect(x: cloth.minX + hem, y: hem, width: cloth.width - hem * 2, height: cloth.maxY - hem * 2)
     }
 
-    /// Distancia de cada pinza al centro de la prenda.
-    static func pinOffset(_ garment: Garment) -> CGFloat { cloth(garment).width / 2 - pinInset }
+    /// Distancia de cada pinza al centro de la prenda. El papel cuelga de una sola, en el centro.
+    static func pinOffset(_ garment: Garment) -> CGFloat { garment.isPaper ? 0 : cloth(garment).width / 2 - pinInset }
 
     static func cross(_ garment: Garment) -> CGPoint {
+        if garment.isPaper {
+            let page = Self.page(garment)
+            return CGPoint(x: page.maxX - 8, y: page.minY + 16)
+        }
         let inside = Self.inside(Self.cloth(garment))
         return CGPoint(x: inside.maxX - 11, y: inside.minY + 21)
     }
 
     // MARK: Prendas
 
-    static func sprite(_ garment: Garment, hovered: Bool = false, selected: Bool = false, scale: CGFloat) -> Sprite {
+    static func sprite(_ garment: Garment, hovered: Bool = false, selected: Bool = false, arriving: Int = 0, scale: CGFloat) -> Sprite {
+        if garment.isPaper { return paperSprite(garment, hovered: hovered, selected: selected, arriving: arriving, scale: scale) }
         let cloth = Self.cloth(garment)
         return Sprite(cloth.insetBy(dx: -24, dy: -24), scale: scale) { context in
             let inside = Self.inside(cloth)
@@ -62,7 +69,7 @@ enum GarmentArt {
             case .picture: drawPicture(garment, inside, context)
             case .note: drawNote(garment, inside, fabric)
             case .link: drawLink(garment, inside, fabric, context)
-            case .file: drawFile(garment, inside, fabric, context)
+            case .file: break   // es de papel
             }
             drawFolds(shape, cloth, pinOffset(garment), context)
 
@@ -170,21 +177,6 @@ enum GarmentArt {
         drawTime(garment, r, fabric)
     }
 
-    private static func drawFile(_ garment: Garment, _ r: CGRect, _ fabric: Fabric, _ context: CGContext) {
-        // El icono que le pone el Finder; el de un archivo que ya no está es una hoja en blanco.
-        let icon = NSWorkspace.shared.icon(forFile: garment.file?.path ?? "")
-        var area = CGRect(x: r.minX + 2, y: r.minY + 9, width: 40, height: 40)
-        if let image = icon.cgImage(forProposedRect: &area, context: NSGraphicsContext.current, hints: [.interpolation: NSImageInterpolation.high.rawValue]) {
-            context.drawUpright(image, in: CGRect(x: r.minX + 2, y: r.minY + 9, width: 40, height: 40))
-        }
-        Lettering(garment.title, .systemFont(ofSize: 11, weight: .semibold), fabric.ink, fitting: CGSize(width: r.width - 8, height: 28))
-            .draw(at: CGPoint(x: r.minX + 4, y: r.minY + 52))
-        // Dice si lo que cuelga es solo un acceso o el archivo está aquí.
-        Lettering(garment.origin != nil ? "Original" : garment.kept ? "Copia" : "Acceso directo", .systemFont(ofSize: 8.2), fabric.faint)
-            .draw(at: CGPoint(x: r.minX + 4, y: r.maxY - 12))
-        drawTime(garment, r, fabric)
-    }
-
     private static func drawTime(_ garment: Garment, _ r: CGRect, _ fabric: Fabric) {
         let time = Lettering(garment.hungAt.formatted(date: .omitted, time: .shortened), .systemFont(ofSize: 8.2), fabric.faint)
         time.draw(at: CGPoint(x: r.maxX - 4 - time.size.width, y: r.maxY - 12))
@@ -192,32 +184,6 @@ enum GarmentArt {
 
     private static func isCode(_ text: String) -> Bool {
         text.contains("\n") && text.filter { "{}();=<>[]".contains($0) }.count > text.count / 22
-    }
-
-    // MARK: Pinzas
-
-    /// Pinza de madera centrada en la cuerda. Las de lo fijado van pintadas de rojo.
-    static func pin(red: Bool, scale: CGFloat) -> Sprite {
-        let light = red ? rgb(224, 108, 84) : rgb(233, 200, 148)
-        let dark = red ? rgb(168, 62, 44) : rgb(184, 138, 82)
-        return Sprite(CGRect(x: -10, y: -16, width: 20, height: 38), scale: scale) { context in
-            context.fill(.rounded(CGRect(x: -4.6, y: -11, width: 11, height: 29), 3), rgb(0, 0, 0, 0.2))
-            for side: CGFloat in [-1, 1] {
-                // Las dos palas se abren hacia arriba y se juntan sobre la tela.
-                let leg = CGPath.through([CGPoint(x: side * 0.4, y: 16), CGPoint(x: side * 3.9, y: 15),
-                                          CGPoint(x: side * 5, y: -12), CGPoint(x: side * 1.7, y: -12.6)], closed: true)
-                context.saveGState()
-                context.addPath(leg)
-                context.clip()
-                context.gradient(from: side < 0 ? light : dark, at: CGPoint(x: min(side * 0.4, side * 5), y: 0),
-                                 to: side < 0 ? dark : light, at: CGPoint(x: max(side * 0.4, side * 5), y: 0))
-                context.restoreGState()
-                context.stroke(leg, rgb(70, 40, 10, 0.43), width: 0.5)
-            }
-            // El muelle
-            context.fill(.rounded(CGRect(x: -5.2, y: -2.2, width: 10.4, height: 3.4), 1.7), rgb(150, 152, 158))
-            context.fill(.rounded(CGRect(x: -4.4, y: -1.8, width: 8.8, height: 0.9), 0.45), rgb(255, 255, 255, 0.6))
-        }
     }
 
     // MARK: Piezas comunes

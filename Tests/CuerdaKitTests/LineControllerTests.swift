@@ -120,6 +120,85 @@ final class LineControllerTests: XCTestCase {
         XCTAssertEqual(asked, 3)
     }
 
+    func testArrastrarUnArchivoYElegirEnElMenu() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("CuerdaTests-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("informe.txt")
+        try Data("hola".utf8).write(to: file)
+        let vault = FileVault(folder: folder.appendingPathComponent("archivos"))
+        let scene = try Stage(notes: 2, vault: vault)   // n1 n0
+        defer { scene.end() }
+        let intake = Intake(line: scene.line, folder: folder, vault: vault) { Settings() }
+        intake.onArrival = { scene.controller.hang($0, at: $1) }
+        scene.controller.onDrop = { intake.drop($0, as: $1, at: $2, then: $3) }
+        var choice: Int?
+        scene.controller.showDropMenu = { menu, _, _ in
+            guard let choice else { return false }
+            menu.performActionForItem(at: choice)
+            return true
+        }
+        let drag = Drag(file, over: scene.view)
+        defer { drag.draggingPasteboard.releaseGlobally() }
+
+        // Pasa de largo.
+        XCTAssertEqual(scene.view.draggingEntered(drag), .copy)
+        XCTAssertNotNil(scene.view.scene.guest)
+        scene.view.draggingExited(drag)
+        XCTAssertNil(scene.view.scene.guest)
+
+        // Se suelta entre las dos y se cierra el menú sin elegir.
+        func dropInTheMiddle() {
+            _ = scene.view.draggingEntered(drag)
+            drag.x = scene.view.bounds.width / 2
+            XCTAssertEqual(scene.view.draggingUpdated(drag), .copy)
+            XCTAssertTrue(scene.view.performDragOperation(drag))
+            scene.view.draggingEnded(drag)
+            XCTAssertNotNil(scene.view.scene.guest, "la hoja espera a que se elija")
+            scene.wait(1)
+            XCTAssertNil(scene.view.scene.guest)
+        }
+        dropInTheMiddle()
+        XCTAssertEqual(scene.titles, ["n1", "n0"])
+
+        choice = 4   // hacer una copia
+        dropInTheMiddle()
+        XCTAssertEqual(scene.titles, ["n1", "informe.txt", "n0"])
+        XCTAssertTrue(scene.line.inOrder()[1].kept)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    /// Un archivo que llega arrastrado desde otra aplicación.
+    @MainActor
+    private final class Drag: NSObject, NSDraggingInfo {
+        let draggingPasteboard = NSPasteboard(name: .init("cuerda.pruebas." + UUID().uuidString))
+        let view: NSView
+        var x: CGFloat = 40
+
+        init(_ file: URL, over view: NSView) {
+            self.view = view
+            super.init()
+            draggingPasteboard.clearContents()
+            draggingPasteboard.writeObjects([file as NSURL])
+        }
+
+        var draggingLocation: NSPoint { view.convert(NSPoint(x: x, y: 90), to: nil) }
+        var draggingDestinationWindow: NSWindow? { view.window }
+        var draggingSourceOperationMask: NSDragOperation { .copy }
+        var draggedImageLocation: NSPoint { draggingLocation }
+        var draggedImage: NSImage? { nil }
+        var draggingSource: Any? { nil }
+        var draggingSequenceNumber: Int { 1 }
+        var draggingFormation: NSDraggingFormation = .default
+        var animatesToDestination = false
+        var numberOfValidItemsForDrop = 1
+        var springLoadingHighlight: NSSpringLoadingHighlight { .none }
+        func slideDraggedImage(to screenPoint: NSPoint) {}
+        func resetSpringLoading() {}
+        func enumerateDraggingItems(options: NSDraggingItemEnumerationOptions, for view: NSView?, classes: [AnyClass],
+                                    searchOptions: [NSPasteboard.ReadingOptionKey: Any], using block: (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void) {}
+    }
+
     func testReconoceUnaAplicacionAPantallaCompleta() {
         let notched = CGRect(x: 0, y: 0, width: 1470, height: 956)
         XCTAssertTrue(LineController.fills(CGRect(x: 0, y: 33, width: 1470, height: 923), notched, notch: 32))

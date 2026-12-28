@@ -19,6 +19,10 @@ final class Garment: Equatable {
     var kept = false
     /// De dónde vino, si lo que se movió fue el original.
     var origin: URL?
+    /// Es una imagen, pero llegó como archivo y no como captura: cuelga como una hoja.
+    var cameAsFile = false
+    /// La primera página, cuando macOS sabe enseñarla.
+    var preview: CGImage?
     /// Orden de llegada; lo pone la cuerda.
     var arrival = 0
 
@@ -36,6 +40,10 @@ final class Garment: Equatable {
     }
 
     static func == (a: Garment, b: Garment) -> Bool { a === b }
+
+    var isPaper: Bool { kind == .file || cameAsFile }
+    /// Lo que se ve en la hoja.
+    var page: CGImage? { picture ?? preview }
 
     var hasFile: Bool {
         guard let file else { return false }

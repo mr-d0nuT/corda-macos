@@ -14,8 +14,8 @@ final class LineView: NSView, NSDraggingSource {
     /// Lo que se estaba moviendo sale de la cuerda: las demás vuelven a su sitio.
     var onCarryCancelled: () -> Void = {}
     var canMove: () -> Bool = { true }
-    /// Archivos soltados, y dónde.
-    var onDrop: ([URL], NSPoint) -> Void = { _, _ in }
+    /// Archivos soltados, y en qué sitio de la cuerda.
+    var onDrop: ([URL], Clothesline.Spot) -> Void = { _, _ in }
     /// Devuelve true si ha atendido la tecla.
     var onKey: (NSEvent) -> Bool = { _ in false }
 
@@ -154,14 +154,40 @@ final class LineView: NSView, NSDraggingSource {
         drag.draggingSource is LineView ? [] : ClipboardInbox.files(in: drag.draggingPasteboard)
     }
 
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { files(sender).isEmpty ? [] : .copy }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        let files = files(sender)
+        guard let first = files.first else { return [] }
+        // Con el icono basta: abrir el archivo antes de que lo suelten podría hacer que macOS pidiera permiso.
+        let guest = Garment(.file, title: files.count == 1 ? first.lastPathComponent : t("\(files.count) archivos", "\(files.count) fitxers"))
+        guest.file = first
+        scene.invite(guest, count: files.count, at: convert(sender.draggingLocation, from: nil).x)
+        // La hoja ya es el archivo: la imagen que trae el Finder la taparía. Al salir vuelve sola.
+        sender.enumerateDraggingItems(options: .clearNonenumeratedImages, for: self, classes: [NSPasteboardItem.self], searchOptions: [:]) { item, _, _ in
+            item.imageComponentsProvider = nil
+        }
+        return .copy
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard let guest = scene.guest, guest == scene.carried else { return [] }
+        scene.carry(to: convert(sender.draggingLocation, from: nil).x)
+        return .copy
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) { dismissFlyingGuest() }
+    override func draggingEnded(_ sender: NSDraggingInfo) { dismissFlyingGuest() }
+
+    /// Lo que ya se ha soltado se queda, a la espera de lo que se elija.
+    private func dismissFlyingGuest() {
+        if let guest = scene.guest, guest == scene.carried { scene.dismissGuest(guest) }
+    }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let files = files(sender)
         guard !files.isEmpty else { return false }
         // Primero termina el arrastre: el Finder espera respuesta mientras el menú está abierto.
-        let place = convert(sender.draggingLocation, from: nil)
-        DispatchQueue.main.async { [weak self] in self?.onDrop(files, place) }
+        let spot = scene.settleGuest()
+        DispatchQueue.main.async { [weak self] in self?.onDrop(files, spot) }
         return true
     }
 

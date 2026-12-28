@@ -11,6 +11,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     var onSearch: () -> Void = {}
     var onClear: () -> Void = {}
     var onFolder: () -> Void = {}
+    var onUpdate: () -> Void = {}
+    var onLanguage: (Language?) -> Void = { _ in }
 
     private let settings: () -> Settings
     private let change: (WritableKeyPath<Settings, Bool>) -> Void
@@ -19,23 +21,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         self.settings = settings
         self.change = change
         super.init()
-
         menu.delegate = self
-        hint(menu.addAction("Mostrar u ocultar la cuerda") { [weak self] in self?.onToggle() }, "t")
-        hint(menu.addAction("Buscar") { [weak self] in self?.onSearch() }, "f")
-        menu.addItem(.separator())
-        option("Colgar imágenes y capturas", \.hangPictures)
-        option("Colgar textos", \.hangNotes)
-        option("Colgar enlaces", \.hangLinks)
-        option("Colgar archivos copiados", \.hangFiles)
-        menu.addItem(.separator())
-        let login = menu.addAction("Arrancar al iniciar sesión") { Self.setLogin(!LoginItem.enabled) }
-        // Se mira cada vez: también se cambia desde Ajustes del Sistema.
-        refreshers.append { login.state = LoginItem.enabled ? .on : .off }
-        menu.addItem(.separator())
-        menu.addAction("Descolgar todo lo que no esté fijado") { [weak self] in self?.onClear() }
-        menu.addAction("Abrir la carpeta de archivos guardados") { [weak self] in self?.onFolder() }
-        menu.addAction("Salir de Cuerda") { NSApp.terminate(nil) }
+        build()
 
         item.menu = menu
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
@@ -51,14 +38,54 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         refresh()
     }
 
+    /// Se rehace al cambiar de idioma.
+    private func build() {
+        menu.removeAllItems()
+        refreshers = []
+        hint(menu.addAction(t("Mostrar u ocultar la cuerda", "Mostra o amaga la corda")) { [weak self] in self?.onToggle() }, "t")
+        hint(menu.addAction(t("Buscar", "Cerca")) { [weak self] in self?.onSearch() }, "f")
+        menu.addItem(.separator())
+        option(t("Colgar imágenes y capturas", "Penja imatges i captures"), \.hangPictures)
+        option(t("Colgar textos", "Penja textos"), \.hangNotes)
+        option(t("Colgar enlaces", "Penja enllaços"), \.hangLinks)
+        option(t("Colgar archivos copiados", "Penja fitxers copiats"), \.hangFiles)
+        menu.addItem(.separator())
+        let login = menu.addAction(t("Arrancar al iniciar sesión", "Obre en iniciar la sessió")) { Self.setLogin(!LoginItem.enabled) }
+        // Se mira cada vez: también se cambia desde Ajustes del Sistema.
+        refreshers.append { login.state = LoginItem.enabled ? .on : .off }
+        option(t("Avisar de versiones nuevas", "Avisa de versions noves"), \.checkUpdates)
+        menu.addItem(languages())
+        menu.addItem(.separator())
+        menu.addAction(t("Descolgar todo lo que no esté fijado", "Despenja tot el que no estigui fixat")) { [weak self] in self?.onClear() }
+        menu.addAction(t("Abrir la carpeta de archivos guardados", "Obre la carpeta de fitxers desats")) { [weak self] in self?.onFolder() }
+        menu.addItem(.separator())
+        menu.addAction(t("Buscar actualizaciones…", "Cerca actualitzacions…")) { [weak self] in self?.onUpdate() }
+        menu.addAction(t("Salir de Cuerda", "Surt de Cuerda")) { NSApp.terminate(nil) }
+    }
+
+    private func languages() -> NSMenuItem {
+        let choices = NSMenu()
+        for (title, language) in [(t("Automático, el del Mac", "Automàtic, el del Mac"), nil), ("Català", .catalan), ("Castellano", .spanish)] as [(String, Language?)] {
+            let item = choices.addAction(title) { [weak self] in
+                self?.onLanguage(language)
+                self?.build()
+                self?.refresh()
+            }
+            refreshers.append { [weak self] in item.state = self?.settings().language == language ? .on : .off }
+        }
+        let holder = NSMenuItem(title: "Idioma", action: nil, keyEquivalent: "")
+        holder.submenu = choices
+        return holder
+    }
+
     static func setLogin(_ enabled: Bool) {
         do {
             try LoginItem.set(enabled)
         } catch {
             NSApp.activate(ignoringOtherApps: true)
             let alert = NSAlert()
-            alert.messageText = "macOS no ha dejado cambiar el arranque"
-            alert.informativeText = "Puedes hacerlo en Ajustes del Sistema › General › Ítems de inicio."
+            alert.messageText = t("macOS no ha dejado cambiar el arranque", "macOS no ha deixat canviar l’inici automàtic")
+            alert.informativeText = t("Puedes hacerlo en Ajustes del Sistema › General › Ítems de inicio.", "Ho pots fer a Configuració del Sistema › General › Ítems d’inici.")
             alert.runModal()
         }
     }
