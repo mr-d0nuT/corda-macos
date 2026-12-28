@@ -12,6 +12,7 @@ struct Settings: Codable, Equatable {
     var lastUpdateCheck: Date?
     /// Sin elegir, el del Mac.
     var language: Language?
+    var edges = EdgeSettings()
 }
 
 extension Settings {
@@ -27,6 +28,7 @@ extension Settings {
         checkUpdates = try saved.decodeIfPresent(Bool.self, forKey: .checkUpdates) ?? checkUpdates
         language = try? saved.decodeIfPresent(Language.self, forKey: .language)
         lastUpdateCheck = try saved.decodeIfPresent(Date.self, forKey: .lastUpdateCheck)
+        edges = try saved.decodeIfPresent(EdgeSettings.self, forKey: .edges) ?? edges
     }
 }
 

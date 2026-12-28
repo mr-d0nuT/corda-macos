@@ -54,8 +54,15 @@ struct Updater {
 
     /// Las novedades en el idioma de la app, sin las instrucciones de instalación que van detrás.
     static func news(_ body: String) -> String {
-        let parts = body.components(separatedBy: "## Instalar")[0].components(separatedBy: "## En català")
-        let mine = Language.current == .catalan && parts.count > 1 ? parts[1] : parts[0]
+        // Lo primero va en castellano; lo demás, cada idioma tras su título.
+        let parts = body.components(separatedBy: "## Instalar")[0].components(separatedBy: "\n## ")
+        let title: String?
+        switch Language.current {
+        case .spanish: title = nil
+        case .catalan: title = "En català"
+        case .english: title = "In English"
+        }
+        let mine = title.flatMap { title in parts.first { $0.hasPrefix(title) }?.dropFirst(title.count) } ?? parts[0][...]
         return mine.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

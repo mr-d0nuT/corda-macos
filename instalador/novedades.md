@@ -1,7 +1,12 @@
-- **Cuerda ahora se llama Corda.** Es la misma app: conserva lo que tenías colgado, tus archivos y tus ajustes. macOS puede volver a pedirte los permisos, y Corda, si quieres que arranque al iniciar sesión.
-- **El icono ya no se esconde detrás de la muesca.** La camiseta de la barra de menús, con todas las opciones, sale a la derecha. Puedes moverla arrastrándola con ⌘.
+- **Los bordes del trackpad son mandos.** Desliza un dedo por un lado para cambiar el volumen, la luz de la pantalla, la del teclado o la canción. Viene desactivado: enciéndelo en la camiseta › Bordes del trackpad › Activar, y ahí mismo elige qué hace cada borde. No pide permisos.
+- **Corda también habla inglés**, además de castellano y catalán.
 
 ## En català
 
-- **Cuerda ara es diu Corda.** És la mateixa app: conserva el que tenies penjat, els teus fitxers i els ajustos. El macOS et pot tornar a demanar els permisos, i Corda, si vols que s’obri en iniciar la sessió.
-- **La icona ja no s’amaga darrere l’osca de la pantalla.** La samarreta de la barra de menús, amb totes les opcions, surt a la dreta. La pots moure arrossegant-la amb ⌘.
+- **Les vores del trackpad són comandaments.** Fes lliscar un dit per un costat per canviar el volum, la llum de la pantalla, la del teclat o la cançó. Ve desactivat: engega-ho a la samarreta › Vores del trackpad › Activa, i allà mateix tria què fa cada vora. No demana permisos.
+- **Corda també parla anglès**, a més de castellà i català.
+
+## In English
+
+- **The trackpad edges are controls.** Slide a finger along a side to change the volume, screen brightness, keyboard light or track. It is off by default: turn it on under the T-shirt icon › Trackpad Edges › Turn On, and choose there what each edge does. It needs no permissions.
+- **Corda now speaks English**, as well as Spanish and Catalan.

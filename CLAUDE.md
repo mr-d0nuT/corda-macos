@@ -2,7 +2,7 @@
 
 App de barra de menús en Swift y AppKit, sin dependencias. Cuelga bajo la barra de menús las capturas y lo que se copia. Es la hermana de [Corda para Windows](https://github.com/mr-d0nuT/cuerda-windows), que ya está publicada: mismo diseño y mismo comportamiento, escrita aparte.
 
-El README explica el uso y de qué se ocupa cada archivo. Los comentarios y la documentación van en español. Los textos de la app, en castellano y en catalán, juntos en cada `t("…", "…")`: al cambiar uno, cambia el otro.
+El README explica el uso y de qué se ocupa cada archivo. Los comentarios y la documentación van en español. Los textos de la app, en castellano, catalán e inglés, por ese orden y juntos en cada `t("…", "…", "…")`: al cambiar uno, cambia los otros.
 
 ## Estado
 
@@ -12,6 +12,7 @@ Compila, y las pruebas y la app funcionan en un MacBook con muesca y macOS 26. L
 - La cuerda baja al llevar el puntero arriba, al centro, y se recoge al apartarlo. Con dos pantallas y con una app a pantalla completa.
 - Arrastrar un archivo desde el Finder (la hoja sustituye a la imagen que trae el Finder), soltarlo y elegir en el menú; arrastrar una prenda a otra app.
 - Actualizar desde una versión publicada anterior.
+- Los bordes del trackpad con el dedo: los cuatro lados, que el puntero no se mueva y que no salte al usar el Mac con normalidad. También con un Magic Trackpad, al conectarlo y al despertar el Mac.
 - «Arrancar al iniciar sesión», y los permisos que pide macOS para el Escritorio y el portapapeles.
 
 `swift test` necesita Xcode: las Command Line Tools no traen XCTest. `LineControllerTests` abre la cuerda en pantalla y le manda clics y teclas: con la pantalla dormida o bloqueada falla, porque macOS no manda fotogramas.
@@ -20,7 +21,7 @@ Si el trabajo `web` falla al activar Pages, hay que elegir **GitHub Actions** en
 
 ## Publicar
 
-`VERSION` manda. Cada cambio en `main` compila, prueba el instalador y actualiza la web. Al subir una etiqueta con el mismo número (`v1.0.0`) se crea además la versión con `CordaInstalador.pkg`, `Corda.zip`, `Cuerda.zip` y sus firmas. Antes, pon en `instalador/novedades.md` lo nuevo, en castellano y en catalán: es lo que enseña el aviso de actualización.
+`VERSION` manda. Cada cambio en `main` compila, prueba el instalador y actualiza la web. Al subir una etiqueta con el mismo número (`v1.0.0`) se crea además la versión con `CordaInstalador.pkg`, `Corda.zip`, `Cuerda.zip` y sus firmas. Antes, pon en `instalador/novedades.md` lo nuevo, en castellano, en catalán (`## En català`) y en inglés (`## In English`): es lo que enseña el aviso de actualización.
 
 Las apps instaladas solo aceptan un `Corda.zip` firmado con la clave privada del secreto `CLAVE_ACTUALIZACIONES`. La pública está en `UpdateSignature`. Hay copia de la privada en el Llavero de quien publica («Cuerda: clave para firmar actualizaciones»). Si se pierde, las versiones instaladas ya no podrán actualizarse solas.
 
@@ -46,4 +47,6 @@ Hasta la 1.1.0 la app y el repositorio se llamaban Cuerda (`cuerda-macos`). «La
 - Un original movido a la cuerda no está en ningún otro sitio. Nunca se borra sin preguntar, y va a la papelera; tampoco se cae al llenarse la cuerda.
 - Arrastrar fuera siempre copia. Si se permitiera mover, el Finder se llevaría la captura original.
 - Los archivos son hojas de papel (`Garment.isPaper`) y lo demás es tela. Mientras se arrastra uno solo se usa su icono: leerlo antes de que lo suelten podría hacer que macOS pidiera permiso.
+- Los bordes del trackpad usan funciones de macOS sin interfaz pública (`SystemLibrary`): no hay otra forma de leer el trackpad entero ni de regular la luz. Si faltan, esa parte deja de estar disponible y la app sigue igual. No piden permisos, y así debe seguir.
+- `EdgeGestures` descarta ante la duda: es peor cambiar el volumen sin querer que tener que repetir el gesto. Cada motivo de descarte tiene su prueba.
 - La zona de soltar se pinta al arrastrar un archivo porque macOS no deja soltar nada donde la ventana es transparente.

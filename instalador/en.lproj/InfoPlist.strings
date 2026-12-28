@@ -1,0 +1,4 @@
+/* Los avisos de permisos de macOS, en inglés. */
+"NSDesktopFolderUsageDescription" = "macOS saves screenshots there, and Corda hangs them as you take them.";
+"NSDocumentsFolderUsageDescription" = "You chose this folder for screenshots, and Corda hangs them as you take them.";
+"NSDownloadsFolderUsageDescription" = "You chose this folder for screenshots, and Corda hangs them as you take them.";

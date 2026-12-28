@@ -389,7 +389,7 @@ final class LineScene {
         drawZone(context)
         context.draw(pieces.rope)
         if hangers.isEmpty && zone < 0.1 {
-            draw(t("Aún no hay nada tendido. Haz una captura con ⌘⇧4, copia algo o suelta aquí un archivo.", "Encara no hi ha res estès. Fes una captura amb ⌘⇧4, copia alguna cosa o deixa anar aquí un fitxer."), size: 12.5, at: CGPoint(x: width / 2, y: rope.height(at: width / 2) + 36), context)
+            draw(t("Aún no hay nada tendido. Haz una captura con ⌘⇧4, copia algo o suelta aquí un archivo.", "Encara no hi ha res estès. Fes una captura amb ⌘⇧4, copia alguna cosa o deixa anar aquí un fitxer.", "Nothing hanging yet. Take a screenshot with ⌘⇧4, copy something or drop a file here."), size: 12.5, at: CGPoint(x: width / 2, y: rope.height(at: width / 2) + 36), context)
         }
         drawKnot(pieces.knot, context)
 
@@ -419,7 +419,7 @@ final class LineScene {
             if garment == hovered && garment != carried { context.draw(crossHovered ? pieces.hotCross : pieces.cross, at: GarmentArt.cross(garment)) }
             let foot = CGPoint(x: 0, y: GarmentArt.cloth(garment).maxY + 4)
             if let copied, copied.garment == garment, time < copied.until {
-                draw(t("✓  Copiado", "✓  Copiat"), size: 11, at: foot, context)
+                draw(t("✓  Copiado", "✓  Copiat", "✓  Copied"), size: 11, at: foot, context)
             } else if showsNumbers, let number = loose.firstIndex(where: { $0 === hanger }), number < 9 {
                 draw("⌘ \(number + 1)", size: 11, at: foot, context)
             }
@@ -445,7 +445,7 @@ final class LineScene {
         context.restoreGState()
         context.stroke(.rounded(area.insetBy(dx: 7, dy: 7), 14), rgb(176, 136, 82, 0.95), width: 1.6, dash: [7, 5.5])
         if !hangers.contains(where: \.isGuest) {
-            draw(t("Trae aquí el archivo para tenderlo", "Porta aquí el fitxer per estendre’l"), size: 12.5, at: CGPoint(x: width / 2, y: Self.height - 27), context)
+            draw(t("Trae aquí el archivo para tenderlo", "Porta aquí el fitxer per estendre’l", "Bring the file here to hang it"), size: 12.5, at: CGPoint(x: width / 2, y: Self.height - 27), context)
         }
         context.restoreGState()
     }
@@ -455,7 +455,7 @@ final class LineScene {
         guard let guest, let hanger = hangers.first(where: { $0.garment == guest }) else { return }
         let text: String
         if guest == carried {
-            text = t("Suéltalo para tenderlo aquí", "Deixa’l anar per estendre’l aquí")
+            text = t("Suéltalo para tenderlo aquí", "Deixa’l anar per estendre’l aquí", "Drop it to hang it here")
         } else if let working, time - working.since > 0.4 {
             text = working.text
         } else {

@@ -55,6 +55,7 @@ public enum DocumentationArt {
             try write(pin.back.image, to: folder.appendingPathComponent(name + "-detras.png"))
         }
         try writeDrop(to: folder.appendingPathComponent("soltar.png"))
+        try writeEdges(to: folder.appendingPathComponent("bordes.png"))
 
         let falling = FallingArt(garments[3], hanging: CGAffineTransform(skew: 4 * .pi / 180), scale: 2)
         let moments: [CGFloat] = [0, 0.09, 0.17, 0.30, 0.42, 0.55, 0.68, 0.80]
@@ -68,6 +69,58 @@ public enum DocumentationArt {
                 caption.draw(at: CGPoint(x: 250 * CGFloat(index) + 110, y: 6))
             }
         }, to: folder.appendingPathComponent("caida.png"))
+    }
+
+    /// El trackpad con lo que hace cada borde, y el aviso que sale al recorrerlo.
+    private static func writeEdges(to file: URL) throws {
+        let pad = CGRect(x: 60, y: 40, width: 488, height: 296), strip: CGFloat = 26
+        try write(picture(width: 960, height: 376) { context in
+            context.fill(CGPath.rounded(CGRect(x: 0, y: 0, width: 960, height: 376), 18), rgb(223, 232, 238))
+            context.saveGState()
+            context.addPath(CGPath.rounded(pad, 22))
+            context.clip()
+            context.fill(CGPath(rect: pad, transform: nil), rgb(250, 247, 240))
+            for edge in [CGRect(x: pad.minX, y: pad.minY, width: strip, height: pad.height), CGRect(x: pad.maxX - strip, y: pad.minY, width: strip, height: pad.height),
+                         CGRect(x: pad.minX, y: pad.minY, width: pad.width, height: strip), CGRect(x: pad.minX, y: pad.maxY - strip, width: pad.width, height: strip)] {
+                context.fill(CGPath(rect: edge, transform: nil), rgb(62, 104, 164, 0.3))
+            }
+            context.restoreGState()
+            context.stroke(CGPath.rounded(pad, 22), rgb(120, 112, 98), width: 1.5)
+
+            func arrow(_ from: CGPoint, _ to: CGPoint) {
+                context.stroke(CGPath.through([from, to], closed: false), Theme.accent, width: 3)
+                for (tip, other) in [(from, to), (to, from)] {
+                    let angle = atan2(other.y - tip.y, other.x - tip.x)
+                    let sides = [angle - 0.6, angle + 0.6].map { CGPoint(x: tip.x + 9 * cos($0), y: tip.y + 9 * sin($0)) }
+                    context.stroke(CGPath.through([sides[0], tip, sides[1]], closed: false), Theme.accent, width: 3)
+                }
+            }
+            let half = strip / 2
+            arrow(CGPoint(x: pad.minX + half, y: pad.minY + 50), CGPoint(x: pad.minX + half, y: pad.maxY - 50))
+            arrow(CGPoint(x: pad.maxX - half, y: pad.minY + 50), CGPoint(x: pad.maxX - half, y: pad.maxY - 50))
+            arrow(CGPoint(x: pad.minX + 70, y: pad.minY + half), CGPoint(x: pad.maxX - 70, y: pad.minY + half))
+            arrow(CGPoint(x: pad.minX + 70, y: pad.maxY - half), CGPoint(x: pad.maxX - 70, y: pad.maxY - half))
+
+            func label(_ control: EdgeControl, _ place: (CGSize) -> CGPoint) {
+                let text = Lettering(control.title, .systemFont(ofSize: 15, weight: .semibold), rgb(47, 42, 35))
+                text.draw(at: place(text.size))
+            }
+            let settings = EdgeSettings()
+            label(settings.left) { CGPoint(x: pad.minX + strip + 14, y: pad.midY - $0.height / 2) }
+            label(settings.right) { CGPoint(x: pad.maxX - strip - 14 - $0.width, y: pad.midY - $0.height / 2) }
+            label(settings.top) { CGPoint(x: pad.midX - $0.width / 2, y: pad.minY + strip + 12) }
+            label(settings.bottom) { CGPoint(x: pad.midX - $0.width / 2, y: pad.maxY - strip - 12 - $0.height) }
+
+            let pin = PinArt(red: false, scale: 2)
+            let notices = [LevelNotice(symbol: "speaker.wave.3.fill", text: "72 %", level: 0.72), LevelNotice(symbol: "sun.max.fill", text: "55 %", level: 0.55),
+                           LevelNotice(symbol: "keyboard", text: "30 %", level: 0.3)]
+            for (index, notice) in notices.enumerated() {
+                context.saveGState()
+                context.translateBy(x: 608, y: 64 + CGFloat(index) * 88)
+                LevelArt(notice: notice, theme: Theme(), pin: pin).render(in: context)
+                context.restoreGState()
+            }
+        }, to: file)
     }
 
     /// Un PDF en el aire, a punto de tenderse.

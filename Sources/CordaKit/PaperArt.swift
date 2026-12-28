@@ -117,7 +117,7 @@ extension GarmentArt {
         name.draw(at: CGPoint(x: area.midX - name.size.width / 2, y: area.minY + 3))
         let faint = rgb(112, 86, 50)
         let original = garment.origin != nil
-        Lettering(original ? "Original" : garment.kept ? t("Copia", "Còpia") : t("Acceso directo", "Accés directe"),
+        Lettering(original ? "Original" : garment.kept ? t("Copia", "Còpia", "Copy") : t("Acceso directo", "Accés directe", "Shortcut"),
                   .systemFont(ofSize: 7.8, weight: original ? .bold : .regular), original ? rgb(158, 52, 34) : faint)
             .draw(at: CGPoint(x: area.minX + 6, y: area.maxY - 13))
         let time = Lettering(garment.hungAt.formatted(date: .omitted, time: .shortened), .systemFont(ofSize: 7.8), faint)

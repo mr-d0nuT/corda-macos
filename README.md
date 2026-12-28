@@ -2,7 +2,7 @@
 
 **Tu portapapeles, tendido al sol.**
 
-Corda tiende bajo la barra de menús las capturas que haces y los textos, enlaces, imágenes y archivos que copias. Acerca el puntero arriba y la cuerda baja; apártalo y se recoge. Para macOS 13 o posterior, con Apple Silicon o Intel, en catalán y en castellano, y sin cuentas.
+Corda tiende bajo la barra de menús las capturas que haces y los textos, enlaces, imágenes y archivos que copias. Acerca el puntero arriba y la cuerda baja; apártalo y se recoge. Para macOS 13 o posterior, con Apple Silicon o Intel, en inglés, castellano y catalán, y sin cuentas. Además, si quieres, convierte los bordes del trackpad en mandos de volumen y luz.
 
 ![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
 
@@ -20,7 +20,7 @@ macOS puede pedirte permiso para que Corda vea la carpeta donde guardas las capt
 
 Corda busca versiones nuevas una vez al día. Cuando hay una, te enseña las novedades y, si pulsas **Actualizar**, la descarga, comprueba su firma, se sustituye y se vuelve a abrir con todo lo que tenías colgado. Después, macOS puede volver a pedirte los permisos. En su menú puedes buscar cuando quieras o desactivar el aviso. **Desde la 1.0.0 hay que pasar a mano**, abriendo el instalador nuevo encima: esa versión aún no sabe actualizarse.
 
-Usa el idioma del Mac. Para cambiarlo, elige **Idioma** en su menú.
+Usa el idioma del Mac: castellano, catalán o, en los demás casos, inglés. Para cambiarlo, elige **Idioma** en su menú.
 
 Para desinstalar, saca antes de la cuerda los originales que hayas movido a ella, sal de Corda y lleva la app a la papelera.
 
@@ -56,6 +56,26 @@ Los atajos sin `⌃` `⌥` funcionan con la cuerda abierta y activa: ábrela con
 ![Un PDF arrastrado sobre la cuerda, convertido en una hoja de papel que aparta a las demás prendas](docs/imagenes/soltar.png)
 
 Los archivos no cuelgan como una tela, sino como una hoja de papel, más pequeña y de una sola pinza. Si es un documento se ve su primera página, y si es una foto, la foto entera. Cuando macOS no tiene vista previa, como en un zip o una carpeta, sale su icono. La etiqueta dice el nombre y si es un acceso directo, una copia o el original.
+
+## Los bordes del trackpad
+
+![Un trackpad con sus cuatro bordes marcados: luz de la pantalla a la izquierda, volumen a la derecha, luz del teclado arriba y canciones abajo](docs/imagenes/bordes.png)
+
+Desliza un dedo por un borde y regula lo que tenga asignado; de esquina a esquina va de 0 a 100. Viene desactivado: enciéndelo en el menú de Corda, en **Bordes del trackpad › Activar**. No pide ningún permiso.
+
+| De fábrica | |
+| :--- | :--- |
+| Borde derecho, arriba y abajo | Volumen |
+| Borde izquierdo, arriba y abajo | Luz de la pantalla |
+| Borde de arriba, a los lados | Luz del teclado |
+| Borde de abajo, a los lados y rápido | Canción siguiente o anterior |
+| Con `⌥` `⇧` pulsadas | Ajuste fino: cuatro veces más despacio |
+
+En el mismo menú eliges qué hace cada borde, un doble toque en las esquinas (silenciar, pausar, mostrar la cuerda, bloquear el Mac…), la anchura de la franja, qué parte de los lados cuenta y la fuerza de la vibración. Las esquinas vienen vacías porque, con «Tocar para hacer clic», dos toques también son un doble clic.
+
+Para que no salte sin querer, solo cuenta un dedo solo, que empiece en la franja de fuera y avance recto y pegado al borde. No cuenta si vienes de mover el puntero, si estás escribiendo, si hay un botón pulsado, si se apoya la palma o si hay más dedos. Si aun así te estorba, elige una franja más estrecha o **Solo con fn o ⌥ pulsada**.
+
+Funciona con el trackpad del portátil y con el Magic Trackpad, no con el Magic Mouse. La luz se regula en las pantallas que macOS sabe regular, como la del portátil.
 
 ## Qué se guarda y qué no
 
@@ -93,7 +113,10 @@ Cada cambio en `main` se compila, se prueba instalándolo en un Mac de GitHub y 
 | `FormerName` | El paso de Cuerda, el nombre de antes, a Corda |
 | `Pictures`, `PagePreview`, `TextRecognizer` | Imágenes, primera página de los documentos y lectura de texto |
 | `Updater`, `UpdateWindow` | Buscar, comprobar e instalar versiones nuevas |
-| `Language` | Los textos en catalán y en castellano |
+| `EdgeGestures`, `EdgeSettings` | Reconocer los gestos de los bordes del trackpad y descartar lo demás |
+| `Trackpad`, `SystemLevels`, `SystemLibrary` | Leer los dedos y vibrar; volumen, luz de la pantalla y del teclado |
+| `EdgeControls`, `TrackpadEdges`, `EdgeMenu`, `LevelArt` | Qué cambia cada gesto, sus opciones y el aviso en pantalla |
+| `Language` | Los textos en inglés, castellano y catalán |
 | `StatusMenu`, `LoginItem`, `HotKeys`, `Windows` | Menú, arranque, atajos y ventanas auxiliares |
 | `DocumentationArt` | Icono e imágenes de esta página |
 

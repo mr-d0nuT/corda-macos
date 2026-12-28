@@ -1,0 +1,4 @@
+/* Los avisos de permisos de macOS, en castellano. */
+"NSDesktopFolderUsageDescription" = "macOS guarda ahí las capturas de pantalla, y Corda las cuelga al hacerlas.";
+"NSDocumentsFolderUsageDescription" = "Has elegido esta carpeta para las capturas de pantalla, y Corda las cuelga al hacerlas.";
+"NSDownloadsFolderUsageDescription" = "Has elegido esta carpeta para las capturas de pantalla, y Corda las cuelga al hacerlas.";

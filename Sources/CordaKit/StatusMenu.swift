@@ -15,9 +15,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     var onLanguage: (Language?) -> Void = { _ in }
 
     private let settings: () -> Settings
-    private let change: (WritableKeyPath<Settings, Bool>) -> Void
+    private let change: ((inout Settings) -> Void) -> Void
 
-    init(settings: @escaping () -> Settings, change: @escaping (WritableKeyPath<Settings, Bool>) -> Void) {
+    init(settings: @escaping () -> Settings, change: @escaping ((inout Settings) -> Void) -> Void) {
         self.settings = settings
         self.change = change
         super.init()
@@ -53,30 +53,40 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private func build() {
         menu.removeAllItems()
         refreshers = []
-        hint(menu.addAction(t("Mostrar u ocultar la cuerda", "Mostra o amaga la corda")) { [weak self] in self?.onToggle() }, "t")
-        hint(menu.addAction(t("Buscar", "Cerca")) { [weak self] in self?.onSearch() }, "f")
+        hint(menu.addAction(t("Mostrar u ocultar la cuerda", "Mostra o amaga la corda", "Show or Hide the Line")) { [weak self] in self?.onToggle() }, "t")
+        hint(menu.addAction(t("Buscar", "Cerca", "Search")) { [weak self] in self?.onSearch() }, "f")
         menu.addItem(.separator())
-        option(t("Colgar imágenes y capturas", "Penja imatges i captures"), \.hangPictures)
-        option(t("Colgar textos", "Penja textos"), \.hangNotes)
-        option(t("Colgar enlaces", "Penja enllaços"), \.hangLinks)
-        option(t("Colgar archivos copiados", "Penja fitxers copiats"), \.hangFiles)
+        option(t("Colgar imágenes y capturas", "Penja imatges i captures", "Hang Images and Screenshots"), \.hangPictures)
+        option(t("Colgar textos", "Penja textos", "Hang Text"), \.hangNotes)
+        option(t("Colgar enlaces", "Penja enllaços", "Hang Links"), \.hangLinks)
+        option(t("Colgar archivos copiados", "Penja fitxers copiats", "Hang Copied Files"), \.hangFiles)
         menu.addItem(.separator())
-        let login = menu.addAction(t("Arrancar al iniciar sesión", "Obre en iniciar la sessió")) { Self.setLogin(!LoginItem.enabled) }
+        menu.addItem(edges())
+        menu.addItem(.separator())
+        let login = menu.addAction(t("Arrancar al iniciar sesión", "Obre en iniciar la sessió", "Open at Login")) { Self.setLogin(!LoginItem.enabled) }
         // Se mira cada vez: también se cambia desde Ajustes del Sistema.
         refreshers.append { login.state = LoginItem.enabled ? .on : .off }
-        option(t("Avisar de versiones nuevas", "Avisa de versions noves"), \.checkUpdates)
+        option(t("Avisar de versiones nuevas", "Avisa de versions noves", "Notify Me of New Versions"), \.checkUpdates)
         menu.addItem(languages())
         menu.addItem(.separator())
-        menu.addAction(t("Descolgar todo lo que no esté fijado", "Despenja tot el que no estigui fixat")) { [weak self] in self?.onClear() }
-        menu.addAction(t("Abrir la carpeta de archivos guardados", "Obre la carpeta de fitxers desats")) { [weak self] in self?.onFolder() }
+        menu.addAction(t("Descolgar todo lo que no esté fijado", "Despenja tot el que no estigui fixat", "Take Down Everything Not Pinned")) { [weak self] in self?.onClear() }
+        menu.addAction(t("Abrir la carpeta de archivos guardados", "Obre la carpeta de fitxers desats", "Open the Saved Files Folder")) { [weak self] in self?.onFolder() }
         menu.addItem(.separator())
-        menu.addAction(t("Buscar actualizaciones…", "Cerca actualitzacions…")) { [weak self] in self?.onUpdate() }
-        menu.addAction(t("Salir de Corda", "Surt de Corda")) { NSApp.terminate(nil) }
+        menu.addAction(t("Buscar actualizaciones…", "Cerca actualitzacions…", "Check for Updates…")) { [weak self] in self?.onUpdate() }
+        menu.addAction(t("Salir de Corda", "Surt de Corda", "Quit Corda")) { NSApp.terminate(nil) }
+    }
+
+    private func edges() -> NSMenuItem {
+        EdgeMenu(settings: { [settings] in settings().edges }, change: { [weak self] edit in
+            self?.change { edit(&$0.edges) }
+            self?.refresh()
+        }, onRefresh: { [weak self] in self?.refreshers.append($0) }).item()
     }
 
     private func languages() -> NSMenuItem {
         let choices = NSMenu()
-        for (title, language) in [(t("Automático, el del Mac", "Automàtic, el del Mac"), nil), ("Català", .catalan), ("Castellano", .spanish)] as [(String, Language?)] {
+        let automatic: [(String, Language?)] = [(t("Automático, el del Mac", "Automàtic, el del Mac", "Automatic (Same as the Mac)"), nil)]
+        for (title, language) in automatic + Language.allCases.map({ ($0.name, $0) }) {
             let item = choices.addAction(title) { [weak self] in
                 self?.onLanguage(language)
                 self?.build()
@@ -84,7 +94,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             }
             refreshers.append { [weak self] in item.state = self?.settings().language == language ? .on : .off }
         }
-        let holder = NSMenuItem(title: "Idioma", action: nil, keyEquivalent: "")
+        let holder = NSMenuItem(title: t("Idioma", "Idioma", "Language"), action: nil, keyEquivalent: "")
         holder.submenu = choices
         return holder
     }
@@ -95,8 +105,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         } catch {
             NSApp.activate(ignoringOtherApps: true)
             let alert = NSAlert()
-            alert.messageText = t("macOS no ha dejado cambiar el arranque", "macOS no ha deixat canviar l’inici automàtic")
-            alert.informativeText = t("Puedes hacerlo en Ajustes del Sistema › General › Ítems de inicio.", "Ho pots fer a Configuració del Sistema › General › Ítems d’inici.")
+            alert.messageText = t("macOS no ha dejado cambiar el arranque", "macOS no ha deixat canviar l’inici automàtic", "macOS wouldn’t change the login setting")
+            alert.informativeText = t("Puedes hacerlo en Ajustes del Sistema › General › Ítems de inicio.", "Ho pots fer a Configuració del Sistema › General › Ítems d’inici.", "You can do it in System Settings › General › Login Items.")
             alert.runModal()
         }
     }
@@ -109,7 +119,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     private func option(_ title: String, _ key: WritableKeyPath<Settings, Bool>) {
         let item = menu.addAction(title) { [weak self] in
-            self?.change(key)
+            self?.change { $0[keyPath: key].toggle() }
             self?.refresh()
         }
         refreshers.append { [weak self] in item.state = self?.settings()[keyPath: key] == true ? .on : .off }

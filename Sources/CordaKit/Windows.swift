@@ -18,7 +18,7 @@ final class NoteEditor: NSObject, NSWindowDelegate {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 320),
                           styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         super.init()
-        window.title = t("Editar nota", "Edita la nota")
+        window.title = t("Editar nota", "Edita la nota", "Edit Note")
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.minSize = NSSize(width: 300, height: 200)
@@ -34,9 +34,9 @@ final class NoteEditor: NSObject, NSWindowDelegate {
         scroll.hasVerticalScroller = true
         scroll.documentView = text
 
-        let cancel = NSButton(title: t("Cancelar", "Cancel·la"), target: self, action: #selector(cancelEdit))
+        let cancel = NSButton(title: t("Cancelar", "Cancel·la", "Cancel"), target: self, action: #selector(cancelEdit))
         cancel.keyEquivalent = "\u{1b}"
-        let accept = NSButton(title: t("Guardar", "Desa"), target: self, action: #selector(acceptEdit))
+        let accept = NSButton(title: t("Guardar", "Desa", "Save"), target: self, action: #selector(acceptEdit))
         accept.keyEquivalent = "\r"
         accept.keyEquivalentModifierMask = .command
 

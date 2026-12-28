@@ -53,7 +53,7 @@ final class Intake {
                 garment.fileIsOwn = true
             }
         }
-        garment.title = garment.file?.lastPathComponent ?? t("Imagen", "Imatge")
+        garment.title = garment.file?.lastPathComponent ?? t("Imagen", "Imatge", "Image")
         onArrival(garment, nil)
     }
 

@@ -11,15 +11,15 @@
     <key>CFBundleShortVersionString</key><string>__VERSION__</string>
     <key>CFBundleVersion</key><string>__VERSION__</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-    <key>CFBundleDevelopmentRegion</key><string>es</string>
-    <key>CFBundleLocalizations</key><array><string>es</string><string>ca</string></array>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array><string>en</string><string>es</string><string>ca</string></array>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>© 2026 mr-d0nuT. Licencia MIT.</string>
-    <key>NSDesktopFolderUsageDescription</key><string>macOS guarda ahí las capturas de pantalla, y Corda las cuelga al hacerlas.</string>
-    <key>NSDocumentsFolderUsageDescription</key><string>Has elegido esta carpeta para las capturas de pantalla, y Corda las cuelga al hacerlas.</string>
-    <key>NSDownloadsFolderUsageDescription</key><string>Has elegido esta carpeta para las capturas de pantalla, y Corda las cuelga al hacerlas.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>macOS saves screenshots there, and Corda hangs them as you take them.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>You chose this folder for screenshots, and Corda hangs them as you take them.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>You chose this folder for screenshots, and Corda hangs them as you take them.</string>
 </dict>
 </plist>

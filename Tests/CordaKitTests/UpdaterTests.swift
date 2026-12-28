@@ -35,14 +35,18 @@ final class UpdaterTests: XCTestCase {
 
     func testCadaIdiomaConSusNovedades() {
         defer { Language.chosen = nil }
-        let body = "- Hola\n\n## En català\n\n- Bon dia\n\n## Instalar\n\nDescarga"
+        let body = "- Hola\n\n## En català\n\n- Bon dia\n\n## In English\n\n- Good morning\n\n## Instalar\n\nDescarga"
         Language.chosen = .spanish
         XCTAssertEqual(Updater.news(body), "- Hola")
-        XCTAssertEqual(t("Abrir", "Obre"), "Abrir")
+        XCTAssertEqual(t("Abrir", "Obre", "Open"), "Abrir")
         Language.chosen = .catalan
         XCTAssertEqual(Updater.news(body), "- Bon dia")
         XCTAssertEqual(Updater.news("- Hola"), "- Hola", "sin traducir, las que haya")
-        XCTAssertEqual(t("Abrir", "Obre"), "Obre")
+        XCTAssertEqual(t("Abrir", "Obre", "Open"), "Obre")
+        Language.chosen = .english
+        XCTAssertEqual(Updater.news(body), "- Good morning")
+        XCTAssertEqual(Updater.news("- Hola\n\n## En català\n\n- Bon dia"), "- Hola", "las de antes no venían en inglés")
+        XCTAssertEqual(t("Abrir", "Obre", "Open"), "Open")
     }
 
     func testBuscaUnaVezAlDia() {

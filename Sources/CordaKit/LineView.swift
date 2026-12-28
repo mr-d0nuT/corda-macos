@@ -158,7 +158,7 @@ final class LineView: NSView, NSDraggingSource {
         let files = files(sender)
         guard let first = files.first else { return [] }
         // Con el icono basta: abrir el archivo antes de que lo suelten podría hacer que macOS pidiera permiso.
-        let guest = Garment(.file, title: files.count == 1 ? first.lastPathComponent : t("\(files.count) archivos", "\(files.count) fitxers"))
+        let guest = Garment(.file, title: files.count == 1 ? first.lastPathComponent : t("\(files.count) archivos", "\(files.count) fitxers", "\(files.count) files"))
         guest.file = first
         scene.invite(guest, count: files.count, at: convert(sender.draggingLocation, from: nil).x)
         // La hoja ya es el archivo: la imagen que trae el Finder la taparía. Al salir vuelve sola.
