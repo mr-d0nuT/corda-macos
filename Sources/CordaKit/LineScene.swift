@@ -436,10 +436,11 @@ final class LineScene {
         for hanger in stack.reversed() where !hanger.fallen && !hanger.isGuest {
             let local = point.applying(placement(hanger).inverted())
             func isOn(_ button: CGPoint) -> Bool { hypot(local.x - button.x, local.y - button.y) <= 12 }
+            // Los dos botones asoman por fuera de la prenda.
             if isOn(GarmentArt.pinButton(hanger.garment)) { return (hanger.garment, .pin) }
-            guard GarmentArt.cloth(hanger.garment).contains(local) else { continue }
             // Lo fijado no tiene cruz: para descolgarlo con ella hay que soltarlo antes.
-            return (hanger.garment, !hanger.garment.pinned && isOn(GarmentArt.cross(hanger.garment)) ? .cross : .cloth)
+            if !hanger.garment.pinned && isOn(GarmentArt.cross(hanger.garment)) { return (hanger.garment, .cross) }
+            if GarmentArt.cloth(hanger.garment).contains(local) { return (hanger.garment, .cloth) }
         }
         return nil
     }

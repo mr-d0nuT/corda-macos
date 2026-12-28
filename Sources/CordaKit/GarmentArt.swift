@@ -41,19 +41,19 @@ enum GarmentArt {
     /// Distancia de cada pinza al centro de la prenda. El papel cuelga de una sola, en el centro.
     static func pinOffset(_ garment: Garment) -> CGFloat { garment.isPaper ? 0 : cloth(garment).width / 2 - pinInset }
 
+    /// La cruz va sobre el borde derecho, a caballo, para no tapar lo que hay en la prenda.
     static func cross(_ garment: Garment) -> CGPoint {
         if garment.isPaper {
             let page = Self.page(garment)
-            return CGPoint(x: page.maxX - 8, y: page.minY + 16)
+            return CGPoint(x: page.maxX + 1, y: page.minY + 25)
         }
-        let inside = Self.inside(Self.cloth(garment))
-        return CGPoint(x: inside.maxX - 11, y: inside.minY + 21)
+        return CGPoint(x: cloth(garment).maxX + 1, y: 29)
     }
 
-    /// La chincheta, enfrente de la cruz. En la tela asoma por el borde, para no tapar el principio del texto.
+    /// La chincheta, igual y enfrente: cuanto más lejos de la cruz, más difícil descolgar algo al ir a fijarlo.
     static func pinButton(_ garment: Garment) -> CGPoint {
         let cross = Self.cross(garment)
-        return CGPoint(x: garment.isPaper ? -cross.x : cloth(garment).minX + 2, y: cross.y)
+        return CGPoint(x: -cross.x, y: cross.y)
     }
 
     // MARK: Prendas
