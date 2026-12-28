@@ -13,13 +13,16 @@ namespace CordaWin
         private readonly Clothesline _line;
         private readonly Settings _settings;
         private readonly string _cacheFolder;
+        private readonly FileKeeper _keeper;
         private readonly EchoFilter _echoes = new EchoFilter();
 
         /// <summary>Una prenda nueva, lista para colgar.</summary>
         public event Action<Garment> Arrived;
 
-        public Intake(Clothesline line, Settings settings, string cacheFolder)
+        /// <param name="cacheFolder">Donde se guardan las imágenes que solo están en el portapapeles.</param>
+        public Intake(Clothesline line, Settings settings, string cacheFolder, FileKeeper keeper)
         {
+            _keeper = keeper;
             _line = line;
             _settings = settings;
             _cacheFolder = cacheFolder;
@@ -35,32 +38,75 @@ namespace CordaWin
             Garment hanging = _line.FindPicture(fingerprint);
             if (_echoes.IsEcho(fingerprint, hanging != null, hanging != null && hanging == _line.Newest, DateTime.UtcNow))
             {
-                // El archivo definitivo llega el último: la prenda pasa a apuntar a él.
-                if (path != null && hanging != null && hanging.FileIsCached)
+                if (path == null || hanging == null) return;
+                if (hanging.FileIsCached)
                 {
-                    hanging.FilePath = path;
-                    hanging.FileIsCached = false;
+                    // El archivo definitivo llega el último: la prenda pasa a apuntar a él.
+                    Attach(path, data, hanging);
                     hanging.Title = Path.GetFileName(path);
+                    _line.NotifyEdited();
+                }
+                else if (hanging.FilePath != path && OnlyOnTheLine(path))
+                {
+                    FileKeeper.Recycle(path);   // la misma captura otra vez: ya cuelga
                 }
                 return;
             }
 
-            bool cached = path == null;
-            if (cached)
+            Garment garment = new Garment { Kind = GarmentKind.Picture, Picture = picture, Fingerprint = fingerprint };
+            if (path != null) Attach(path, data, garment);
+            else
             {
-                Directory.CreateDirectory(_cacheFolder);
-                path = Path.Combine(_cacheFolder, "captura_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + ".png");
-                File.WriteAllBytes(path, data);
+                garment.FilePath = Save(data, ".png");
+                garment.FileIsCached = true;
             }
-            Arrived?.Invoke(new Garment
+            garment.Title = Path.GetFileName(path ?? garment.FilePath);
+            Arrived?.Invoke(garment);
+        }
+
+        /// <summary>La captura se queda en su carpeta, con una copia por si la borran, o se muda a la de Corda.</summary>
+        private void Attach(string path, byte[] data, Garment garment)
+        {
+            string own = garment.FileIsCached ? garment.FilePath : null;
+            garment.FileIsCached = false;
+            if (OnlyOnTheLine(path))
             {
-                Kind = GarmentKind.Picture,
-                Title = Path.GetFileName(path),
-                Picture = picture,
-                FilePath = path,
-                FileIsCached = cached,
-                Fingerprint = fingerprint
-            });
+                try
+                {
+                    garment.FilePath = _keeper.Take(path);
+                    garment.OnlyHere = true;
+                    return;
+                }
+                catch { }   // otro programa la tiene abierta: se queda donde está
+            }
+            garment.FilePath = path;
+            try { garment.Spare = own ?? Save(data, Path.GetExtension(path)); }
+            catch { }   // sin sitio en el disco, sigue valiendo la original
+        }
+
+        /// <summary>
+        /// Solo se muda una captura recién hecha. Lo que se copia a esa carpeta, o baja a ella
+        /// desde OneDrive, conserva su fecha y no se toca.
+        /// </summary>
+        private bool OnlyOnTheLine(string path)
+        {
+            if (!_settings.ScreenshotsOnlyHere) return false;
+            try { return DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < TimeSpan.FromMinutes(2); }
+            catch { return false; }
+        }
+
+        private string Save(byte[] data, string extension)
+        {
+            string path = NewCachePath(_cacheFolder, extension);
+            File.WriteAllBytes(path, data);
+            return path;
+        }
+
+        /// <summary>Un nombre libre en la caché, que se limpia sola de lo que ya no cuelga.</summary>
+        public static string NewCachePath(string folder, string extension)
+        {
+            Directory.CreateDirectory(folder);
+            return Path.Combine(folder, "captura_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6) + extension);
         }
 
         public void Text(string text)

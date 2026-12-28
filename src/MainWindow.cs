@@ -31,6 +31,7 @@ namespace CordaWin
         private readonly Clothesline _line;
         private readonly ClipboardInbox _clipboard;
         private readonly FileKeeper _keeper;
+        private readonly string _cacheFolder;
         private readonly LineCanvas _canvas = new LineCanvas { Height = LineHeight };
         private readonly TranslateTransform _slide = new TranslateTransform();
         private readonly DispatcherTimer _pointerTimer;
@@ -55,8 +56,9 @@ namespace CordaWin
         private DateTime? _awaySince;
         private DateTime _lastDrop;
 
-        public MainWindow(Clothesline line, ClipboardInbox clipboard, SystemMessages messages, FileKeeper keeper)
+        public MainWindow(Clothesline line, ClipboardInbox clipboard, SystemMessages messages, FileKeeper keeper, string cacheFolder)
         {
+            _cacheFolder = cacheFolder;
             _line = line;
             _keeper = keeper;
             _clipboard = clipboard;
@@ -81,6 +83,7 @@ namespace CordaWin
             _canvas.CopyRequested += Copy;
             _canvas.OpenRequested += Open;
             _canvas.TakeDownRequested += g => TakeDown(new[] { g });
+            _canvas.PinRequested += TogglePin;
             _canvas.DragRequested += DragOut;
             _canvas.MenuRequested += ShowMenu;
             _canvas.PlaceRequested += Place;
@@ -93,7 +96,12 @@ namespace CordaWin
                 else Toggle();
             };
 
-            SourceInitialized += (s, e) => Native.MakeOverlay(new WindowInteropHelper(this).Handle, false);
+            SourceInitialized += (s, e) =>
+            {
+                IntPtr handle = new WindowInteropHelper(this).Handle;
+                Native.MakeOverlay(handle, false);
+                HwndSource.FromHwnd(handle).AddHook(OnMessage);
+            };
             PreviewKeyDown += OnKeyDown;
             PreviewKeyUp += (s, e) => _canvas.ShowNumbers = Keyboard.Modifiers == ModifierKeys.Control;
             Deactivated += (s, e) =>
@@ -105,6 +113,15 @@ namespace CordaWin
             _pointerTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
             _pointerTimer.Tick += (s, e) => FollowPointer();
             _pointerTimer.Start();
+        }
+
+        /// <summary>WPF no avisa del desplazamiento a lo ancho.</summary>
+        private IntPtr OnMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (message != Native.WmMouseHWheel) return IntPtr.Zero;
+            _canvas.WheelSideways((short)(wParam.ToInt64() >> 16));
+            handled = true;
+            return IntPtr.Zero;
         }
 
         /// <summary>Registra los atajos y devuelve los que ya usa otra aplicación.</summary>
@@ -125,10 +142,9 @@ namespace CordaWin
             _canvas.CloseGaps();
             garment.Pinned = Clothesline.PinnedBetween(left, garment, right);
             if (garment.Kind == GarmentKind.Picture) garment.Thumbnail = GarmentArt.Thumbnail(garment);
-            Garment leaving = _line.MakesRoomFor(garment);
-            if (leaving != null) DropFromCanvas(leaving);
             _line.Hang(garment, left, right);
-            if (garment.Kind == GarmentKind.Picture) ReadText(garment);
+            if (_open) _canvas.Reveal(garment);
+            if (garment.Kind == GarmentKind.Picture) ReadTexts(new[] { garment });
             if (garment.Kind == GarmentKind.File) LoadLook(garment);
         }
 
@@ -136,15 +152,33 @@ namespace CordaWin
         {
             bool pinned = garment.Pinned;
             if (!_line.Place(garment, left, right)) Refresh();   // vuelve a su sitio
-            else if (pinned != garment.Pinned) _canvas.ShowMessage(garment.Pinned ? T("Fijada") : T("Ya no está fijada"));
+            else if (pinned != garment.Pinned) SayPinned(garment);
         }
+
+        private void TogglePin(Garment garment)
+        {
+            _line.TogglePin(garment);
+            SayPinned(garment);
+        }
+
+        private void SayPinned(Garment garment)
+        {
+            _canvas.ShowMessage(garment.Pinned ? T("Fijada: no se descuelga al vaciar la cuerda") : T("Ya no está fijada"));
+        }
+
+        private static readonly SemaphoreSlim Readers = new SemaphoreSlim(6);
 
         /// <summary>Vista previa y tamaño de los archivos, que pueden haber cambiado desde la última vez.</summary>
         private static async void LoadLook(Garment garment)
         {
             string[] files = garment.Files;
-            FileLook look = await FileLook.ReadAsync(files);
-            if (garment.Files == files) garment.Look = look;
+            await Readers.WaitAsync();   // con cientos colgados no se leen todos a la vez
+            try
+            {
+                FileLook look = await FileLook.ReadAsync(files);
+                if (garment.Files == files) garment.Look = look;
+            }
+            finally { Readers.Release(); }
         }
 
         private static Garment Preview(IDataObject data)
@@ -302,17 +336,23 @@ namespace CordaWin
             if (!_line.Undo()) return;
             _canvas.ShowMessage(T("Deshecho"));
             List<Garment> returned = _line.InOrder("").FindAll(g => g.MovedFrom != null && !before.Contains(g));
-            if (returned.Count == 0) return;
+            bool binned = _line.InOrder("").Exists(g => g.OnlyHere && !before.Contains(g));
+            if (returned.Count == 0 && !binned) return;
+            // Se espera también a las capturas que aún estuvieran yendo a la papelera.
             await OnFiles(() => { returned.ForEach(_keeper.Retake); return true; });
             returned.ForEach(LoadLook);
             _line.NotifyEdited();   // para guardar dónde están ahora
         }
 
-        public async void ReadText(Garment garment)
+        /// <summary>Lee el texto de las imágenes de las que aún no se sabe, de una en una.</summary>
+        public async void ReadTexts(ICollection<Garment> garments)
         {
-            string path = garment.FilePath;
-            garment.RecognizedText = await Task.Run(() => TextRecognizer.ReadAsync(path));
-            if (_searching) Refresh();
+            foreach (Garment garment in garments.Where(g => g.Kind == GarmentKind.Picture && g.RecognizedText == null).ToList())
+            {
+                string path = garment.FilePath;
+                garment.RecognizedText = await Task.Run(() => TextRecognizer.ReadAsync(path));
+                _line.NotifyEdited();   // se guarda, para no volver a leerlo al reiniciar
+            }
         }
 
         private void Refresh()
@@ -335,6 +375,8 @@ namespace CordaWin
                 : T("{0} prendas descolgadas  ·  Ctrl + Z lo devuelve", garments.Count));
             List<Garment> moved = garments.Where(g => g.MovedFrom != null).ToList();
             if (moved.Count > 0) ReturnFiles(moved);
+            List<Garment> screenshots = garments.Where(g => g.OnlyHere).ToList();
+            if (screenshots.Count > 0) _ = OnFiles(() => screenshots.Select(g => FileKeeper.ThrowAway(g, _cacheFolder)).ToList());
         }
 
         private bool IsMissing(Garment garment)
@@ -455,12 +497,12 @@ namespace CordaWin
             }
 
             Add(T("Copiar"), () => Copy(garment));
-            if (garment.RecognizedText.Trim().Length > 0) Add(T("Copiar el texto de la imagen"), () => CopyRecognizedText(garment));
+            if (!string.IsNullOrWhiteSpace(garment.RecognizedText)) Add(T("Copiar el texto de la imagen"), () => CopyRecognizedText(garment));
             Add(garment.Kind == GarmentKind.Note ? T("Editar") : T("Abrir"), () => Open(garment));
             if (garment.Kind == GarmentKind.File) Add(T("Mostrar en su carpeta"), () => ShowInFolder(garment));
             else Add(T("Guardar como…"), () => Save(garment));
             menu.Items.Add(new Separator());
-            Add(garment.Pinned ? T("Dejar de fijar") : T("Fijar"), () => _line.TogglePin(garment));
+            Add(garment.Pinned ? T("Dejar de fijar") : T("Fijar"), () => TogglePin(garment));
             if (garment.Kind != GarmentKind.File) Add(T("Dejar flotando en pantalla"), () => { new FloatingWindow(garment).Show(); CloseLine(); });
             menu.Items.Add(new Separator());
             Add(garment.MovedFrom == null ? T("Descolgar") : T("Descolgar y devolver a su carpeta"), () => TakeDown(new[] { garment }));
@@ -495,7 +537,9 @@ namespace CordaWin
             _searchBox.TextChanged += (s, e) =>
             {
                 _searchHint.Visibility = _searchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
-                if (_searching) Refresh();
+                if (!_searching) return;
+                Refresh();
+                _canvas.Rewind();   // los resultados se miran desde el principio
             };
 
             Grid field = new Grid();
@@ -564,6 +608,10 @@ namespace CordaWin
                 _slide.BeginAnimation(TranslateTransform.YProperty, null);
                 _slide.Y = -Height;
                 Show();
+                // Al abrirla se ve lo último que ha llegado, aunque haya mucho fijado delante.
+                UpdateLayout();
+                _canvas.Rewind(false);
+                if (_line.Loose.Count > 0) _canvas.Reveal(_line.Loose[0], false);
                 _slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-Height, 0, TimeSpan.FromMilliseconds(320))
                 {
                     EasingFunction = new QuarticEase { EasingMode = EasingMode.EaseOut }
@@ -694,6 +742,7 @@ namespace CordaWin
                 int step = e.Key == Key.Right ? 1 : -1;
                 int current = _canvas.Selected == null ? (step > 0 ? -1 : shown.Count) : shown.IndexOf(_canvas.Selected);
                 _canvas.Selected = shown[(current + step + shown.Count) % shown.Count];
+                _canvas.Reveal(_canvas.Selected);
             }
             else if (!typing && (e.Key == Key.Delete || e.Key == Key.Back) && _canvas.Selected != null)
             {

@@ -167,7 +167,7 @@ namespace CordaWin
                 Background = Theme.Brush(Theme.Outline), Margin = new Thickness(0, 13, 3, 3)
             };
             _title.Text = T("Descargando Corda {0}", release.Version);
-            _detail.Text = T("Se instalará sola y volverá a abrirse. Lo fijado se conserva.");
+            _detail.Text = T("Se instalará sola y volverá a abrirse. Todo lo colgado se conserva.");
             _body.Children.Add(bar);
             Progress<double> progress = new Progress<double>(part => filled.Width = bar.ActualWidth * Math.Min(1, part));
             try

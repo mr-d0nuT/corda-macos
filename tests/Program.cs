@@ -48,8 +48,24 @@ namespace CordaWin.Tests
                 Run("Una captura descolgada se puede volver a colgar", HangAgain);
                 Run("Textos y enlaces", TextsAndLinks);
                 Run("Deshacer devuelve cada prenda a su sitio", UndoKeepsOrder);
-                Run("La cuerda llena suelta la más antigua, nunca una fijada", LimitSparesPinned);
-                Run("Lo fijado y los ajustes sobreviven a un reinicio", PinnedSurvive);
+                Run("Nada se cae solo, por mucho que se cuelgue", NothingFallsByItself);
+                Run("Todo lo colgado y los ajustes sobreviven a un reinicio", EverythingSurvives);
+                Run("Si se borra una captura de su carpeta, sigue colgada", SpareCopy);
+                Run("Las capturas pueden guardarse solo en la cuerda", ScreenshotsOnlyHere);
+                Run("Las imágenes antiguas se aligeran y se vuelven a leer", LightPictures);
+                Run("La chincheta fija y quita la cruz", PinButton);
+                Run("Una cuerda más larga que la pantalla se desplaza", LongLine);
+                Run("Los extremos de la cuerda ceden y vuelven", LongLineEnds);
+                Run("Llevar una prenda al borde desplaza la cuerda", CarryBeyondTheScreen);
+                Run("Los bordes del panel táctil, de esquina a esquina", EdgesSlide);
+                Run("Usar el panel con normalidad no acciona los bordes", EdgesIgnoreTheRest);
+                Run("Un parpadeo del panel no corta el gesto, y si calla se suelta", EdgesSurviveGaps);
+                Run("Cambiar de canción y doble toque en una esquina", EdgeSwipesAndTaps);
+                Run("Los avisos del panel se juntan en fotogramas", FramesFromReports);
+                Run("Los bordes suben y bajan sin pasarse y sueltan el puntero", EdgesControlLevels);
+                Run("Silencio, y lo que no se puede regular se dice", EdgesMute);
+                Run("El menú de los bordes funciona entero en los tres idiomas", EdgeMenuWorks);
+                Run("El aviso de nivel se dibuja", LevelIsDrawn);
                 Run("Arrancar con Windows se activa y se quita", StartsWithWindows);
                 Run("Una prenda se cambia de sitio, y al cruzar el nudo se fija", PlaceMovesGarment);
                 Run("Al arrastrar una prenda las demás le hacen sitio", CarryAlongTheLine);
@@ -62,7 +78,7 @@ namespace CordaWin.Tests
                 Run("Los archivos copiados con Ctrl + C cuelgan una vez", CopiedFiles);
                 Run("Cada archivo enseña su primera página, su foto o su icono", FilePreviews);
                 Run("Lo arrastrado se ve en la cuerda y se cuelga o cae", GuestOnTheLine);
-                Run("Todos los textos están en catalán", CatalanIsComplete);
+                Run("Todos los textos están en catalán y en inglés", TranslationsAreComplete);
                 Run("El idioma del instalador cuenta solo la primera vez", InstallerLanguage);
                 Run("Solo se ofrecen versiones más nuevas y comprobables", FindsUpdates);
                 Run("Una descarga que no es la publicada se rechaza", DownloadIsVerified);
@@ -154,45 +170,141 @@ namespace CordaWin.Tests
             Equal(false, line.Undo());
         }
 
-        private static void LimitSparesPinned()
+        private static void NothingFallsByItself()
         {
             Clothesline line = Filled(1);
-            Garment pinned = line.Newest;
-            line.TogglePin(pinned);
-            for (int i = 0; i < 20; i++) line.Hang(new Garment { Title = "n" + i });
-            Equal(Clothesline.LooseLimit, line.Loose.Count);
-            Equal(true, line.Pinned.Contains(pinned));
-            Equal("n19", line.Newest.Title);
+            Garment first = line.Newest;
+            for (int i = 0; i < 200; i++) line.Hang(new Garment { Title = "n" + i });
+            Equal(201, line.InOrder("").Count);
+            Equal(first, line.InOrder("")[200]);
+            line.TogglePin(first);
+            line.TakeDown(line.Loose);                                      // vaciar la cuerda desde el menú
+            Equal("g0", Titles(line));
+            line.Undo();
+            Equal(201, line.InOrder("").Count);
         }
 
-        private static void PinnedSurvive()
+        private static void EverythingSurvives()
         {
             string folder = Path.Combine(_folder, "datos");
             Storage storage = new Storage(folder);
-            storage.SaveSettings(new Settings { HangLinks = false });
+            Settings settings = new Settings { HangLinks = false, ScreenshotsOnlyHere = true };
+            settings.Edges.Enabled = true;
+            settings.Edges.TopLeft = EdgeAction.Mute;
+            storage.SaveSettings(settings);
             string cached = Path.Combine(storage.CacheFolder, "captura_vieja.png");
-            string forgotten = Path.Combine(storage.CacheFolder, "captura_olvidada.png");
+            string forgotten = Path.Combine(storage.CacheFolder, "captura_olvidada.jpg");
             foreach (string f in new[] { cached, forgotten })
             {
                 File.WriteAllBytes(f, Pictures.EncodePng(Snip(0)));
                 File.SetLastWriteTimeUtc(f, DateTime.UtcNow.AddDays(-9));
             }
-            storage.SaveKept(new[]
-            {
-                new Garment { Kind = GarmentKind.Note, Text = "ñandú", Title = "ñandú", Pinned = true },
-                new Garment { Kind = GarmentKind.Picture, FilePath = cached, FileIsCached = true, Pinned = true },
-                new Garment { Kind = GarmentKind.Picture, FilePath = Path.Combine(folder, "no existe.png"), Pinned = true }
-            });
+            Clothesline line = new Clothesline();
+            line.Hang(new Garment { Kind = GarmentKind.Note, Text = "suelta", Title = "suelta", HungAt = new DateTime(2026, 1, 3) });
+            line.Hang(new Garment { Kind = GarmentKind.Note, Text = "ñandú", Title = "ñandú", Pinned = true, HungAt = new DateTime(2026, 1, 1) });
+            List<Garment> all = line.InOrder("");
+            all.Add(new Garment { Kind = GarmentKind.Picture, FilePath = cached, FileIsCached = true, RecognizedText = "leído", HungAt = new DateTime(2026, 1, 2) });
+            all.Add(new Garment { Kind = GarmentKind.Picture, FilePath = Path.Combine(folder, "no existe.png") });
+            storage.SaveKept(all);
 
             Storage again = new Storage(folder);
-            List<Garment> pinned = again.LoadKept();
+            List<Garment> kept = again.LoadKept();
             Equal(false, again.LoadSettings().HangLinks);
-            Equal(2, pinned.Count);
-            Equal("ñandú", pinned[0].Text);
-            Equal(Pictures.Fingerprint(Snip(0)), pinned[1].Fingerprint);
+            Equal(true, again.LoadSettings().ScreenshotsOnlyHere);
+            Equal(EdgeAction.Mute, again.LoadSettings().Edges.TopLeft);
+            Equal("ñandú,suelta,", string.Join(",", kept.ConvertAll(g => g.Title)));
+            Equal(true, kept[0].Pinned && !kept[1].Pinned);
+            Equal(Pictures.Fingerprint(Snip(0)), kept[2].Fingerprint);
+            Equal("leído", kept[2].RecognizedText);
+            Equal(true, kept[2].Thumbnail != null);
+            Clothesline restored = new Clothesline();
+            restored.Restore(kept);
+            Equal("suelta", restored.Newest.Title);                         // la última en llegar, no la primera de la lista
             again.CleanCache(new HashSet<string> { cached });
             Equal(true, File.Exists(cached));
             Equal(false, File.Exists(forgotten));
+
+            // Lo que falte en los ajustes, porque los guardó una versión anterior, queda como de fábrica.
+            File.WriteAllText(Path.Combine(folder, "ajustes.json"), "{\"HangNotes\":false,\"Edges\":null}");
+            Settings old = again.LoadSettings();
+            Equal(true, !old.HangNotes && old.HangFiles && !old.ScreenshotsOnlyHere && !old.Edges.Enabled);
+            Equal(EdgeControl.Volume, old.Edges.Right);
+        }
+
+        private static string NewScreenshot(int variant)
+        {
+            string folder = Path.Combine(_folder, "Capturas " + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            string file = Path.Combine(folder, "Captura de pantalla.png");
+            File.WriteAllBytes(file, Pictures.EncodePng(Snip(variant)));
+            return file;
+        }
+
+        private static void SpareCopy()
+        {
+            Setup s = new Setup(_folder);
+            string file = NewScreenshot(0);
+            s.Intake.Picture(File.ReadAllBytes(file), file);
+            Garment garment = s.Line.Newest;
+            Equal(file, garment.FilePath);
+            File.Delete(file);
+            Equal(true, garment.HasFile && garment.FilePath != file);
+
+            Storage storage = new Storage(Path.Combine(s.Folder, "datos"));
+            storage.SaveKept(s.Line.InOrder(""));
+            Equal(garment.Fingerprint, storage.LoadKept()[0].Fingerprint);
+        }
+
+        private static void ScreenshotsOnlyHere()
+        {
+            Setup s = new Setup(_folder);
+            s.Settings.ScreenshotsOnlyHere = true;
+            string file = NewScreenshot(0);
+            s.Intake.Picture(GdiPng(Snip(0)), null);                        // Recortes avisa antes por el portapapeles
+            s.Intake.Picture(File.ReadAllBytes(file), file);
+            Garment garment = s.Line.Newest;
+            Equal(1, s.Line.InOrder("").Count);
+            Equal(false, File.Exists(file));
+            Equal(true, garment.OnlyHere && garment.HasFile && !garment.FileIsCached);
+            Equal("Captura de pantalla.png", Path.GetFileName(garment.FilePath));
+
+            // Lo que baja de OneDrive o se copia a esa carpeta conserva su fecha, y no se toca.
+            string old = NewScreenshot(1);
+            File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddHours(-3));
+            s.Intake.Picture(File.ReadAllBytes(old), old);
+            Equal(true, File.Exists(old));
+            Equal(false, s.Line.Newest.OnlyHere);
+
+            // Con el archivo abierto por otro programa se queda en su sitio, y también cuelga.
+            string busy = NewScreenshot(2);
+            byte[] data = File.ReadAllBytes(busy);
+            using (new FileStream(busy, FileMode.Open, FileAccess.Read, FileShare.Read)) s.Intake.Picture(data, busy);
+            Equal(true, File.Exists(busy));
+            Equal(busy, s.Line.Newest.FilePath);
+
+            Equal(true, FileKeeper.ThrowAway(s.Line.Newest, s.Folder));     // no es solo de la cuerda: no se toca
+            Equal(true, File.Exists(busy));
+            if (Environment.GetEnvironmentVariable("CI") == null) return;   // para no llenar la papelera de nadie
+            string kept = garment.FilePath;
+            Equal(true, FileKeeper.ThrowAway(garment, Path.Combine(s.Folder, "cache")));
+            Equal(false, File.Exists(kept));
+            Equal(true, garment.HasFile);                                   // y se puede deshacer
+            Equal(garment.Fingerprint, Pictures.Fingerprint(Pictures.Decode(File.ReadAllBytes(garment.FilePath))));
+        }
+
+        private static void LightPictures()
+        {
+            Setup s = new Setup(_folder);
+            s.Intake.Arrived += g => g.Thumbnail ??= GarmentArt.Thumbnail(g);
+            for (int i = 0; i < 16; i++) s.Intake.Picture(Pictures.EncodePng(Snip(i)), null);
+            List<Garment> all = s.Line.InOrder("");
+            Equal(16, all.Count);
+            // La miniatura se hace al colgar: la última aún no la tenía cuando se aligeraron las demás.
+            Equal(true, all.Count(g => g.IsWhole) <= Clothesline.WholePictures + 1);
+            Garment oldest = all[15];
+            Equal(false, oldest.IsWhole);
+            Equal(320, oldest.PixelWidth);
+            Equal(oldest.Fingerprint, Pictures.Fingerprint(oldest.Picture));
         }
 
         private static void StartsWithWindows()
@@ -238,18 +350,9 @@ namespace CordaWin.Tests
             Equal(false, g[2].Pinned);
             Equal("g1,g0,g4,g3,g2", Titles(line));
 
-            // Al llenarse cae la más antigua, no la que esté más a la derecha.
-            Clothesline full = Filled(Clothesline.LooseLimit);
-            List<Garment> f = full.InOrder("");
-            Garment oldest = f[f.Count - 1];
-            full.Place(oldest, null, f[0]);
-            full.Hang(new Garment { Title = "nueva" });
-            Equal(false, full.InOrder("").Contains(oldest));
-            Garment moved = new Garment { Title = "movida", MovedFrom = new[] { "x" } };
-            full.Hang(moved, f[2], f[3]);
-            Equal(f[3], full.InOrder("")[full.InOrder("").IndexOf(moved) + 1]);
-            for (int i = 0; i < 20; i++) full.Hang(new Garment());
-            Equal(true, full.InOrder("").Contains(moved));
+            Garment between = new Garment { Title = "entre dos" };
+            line.Hang(between, g[3], g[2]);
+            Equal(g[2], line.InOrder("")[line.InOrder("").IndexOf(between) + 1]);
         }
 
         private static void CarryAlongTheLine()
@@ -290,6 +393,453 @@ namespace CordaWin.Tests
             Equal(1, out_);
             Equal(false, canvas.Carrying);
             Equal("g3,g2,g4,g1,g0", Titles(line));
+        }
+
+        // ---------------------------------------------------------------- la cuerda larga
+
+        private static LineCanvas Canvas(Clothesline line, double width = 1200)
+        {
+            LineCanvas canvas = new LineCanvas { Width = width, Height = 216 };
+            canvas.Measure(new Size(width, 216));
+            canvas.Arrange(new Rect(0, 0, width, 216));
+            canvas.UpdateLayout();
+            canvas.Show(line.InOrder(""));
+            return canvas;
+        }
+
+        private static void Wait(LineCanvas canvas, double seconds = 1.5)
+        {
+            for (double t = 0; t < seconds; t += 0.012) canvas.Advance(0.012);
+        }
+
+        /// <summary>Las que se ven, de izquierda a derecha.</summary>
+        private static List<string> Seen(LineCanvas canvas)
+        {
+            List<string> seen = new List<string>();
+            for (double x = 0; x < canvas.ActualWidth; x += 2)
+                if (canvas.GarmentAt(new Point(x, 90), out _) is Garment g && !seen.Contains(g.Title)) seen.Add(g.Title);
+            return seen;
+        }
+
+        private static void PinButton()
+        {
+            Clothesline line = Filled(3);
+            LineCanvas canvas = Canvas(line);
+            Garment middle = line.InOrder("")[1];
+            int down = 0, opened = 0;
+            canvas.TakeDownRequested += g => down++;
+            canvas.OpenRequested += g => opened++;
+            canvas.PinRequested += g =>
+            {
+                line.TogglePin(g);
+                canvas.Show(line.InOrder(""));
+            };
+            // Dónde está cada botón de la de en medio, que cuelga en el centro.
+            Point Find(GarmentPart wanted)
+            {
+                for (double y = 10; y < 150; y++)
+                    for (double x = 480; x < 720; x++)
+                        if (canvas.GarmentAt(new Point(x, y), out GarmentPart part) == middle && part == wanted) return new Point(x + 4, y + 8);
+                return default;
+            }
+            Point pin = Find(GarmentPart.Pin), cross = Find(GarmentPart.Cross);
+            Equal(true, pin.X > 0 && pin.X < 600 && cross.X > 600);
+            canvas.Press(pin, 1);
+            canvas.Release();
+            Equal(true, middle.Pinned);
+            Equal("g1,g2,g0", Titles(line));
+            canvas.Press(pin, 2);                                           // el segundo clic seguido cae en otra: no la abre
+            canvas.Release();
+            Equal(0, opened);
+            Wait(canvas);
+
+            // Fijada no tiene cruz: en ese sitio, un clic la copia.
+            bool any = false;
+            for (double y = 10; y < 150; y += 3)
+                for (double x = 0; x < 1200; x += 3)
+                    any |= canvas.GarmentAt(new Point(x, y), out GarmentPart part) == middle && part == GarmentPart.Cross;
+            Equal(false, any);
+            Equal(0, down);
+        }
+
+        private static void LongLine()
+        {
+            Clothesline line = Filled(40);                                  // g39 … g0
+            LineCanvas canvas = Canvas(line);
+            Equal(true, canvas.IsLong);
+            Equal("g39", Seen(canvas)[0]);
+            HashSet<string> reached = new HashSet<string>(Seen(canvas));
+            for (int i = 0; i < 80; i++)
+            {
+                canvas.Pan(-120);
+                Wait(canvas, 0.1);
+                reached.UnionWith(Seen(canvas));
+            }
+            Equal(40, reached.Count);
+            Wait(canvas);
+            Equal("g0", Seen(canvas).Last());
+            Equal(0, canvas.OutOfSight().Right);
+            Equal(true, canvas.OutOfSight().Left > 30);
+
+            canvas.Rewind();
+            Wait(canvas, 3);
+            Equal("g39", Seen(canvas)[0]);
+            double before = canvas.Offset;
+            canvas.Pan(-300);
+            Equal(true, Math.Abs(canvas.Offset - before - 300) < 0.01);     // va con los dedos
+            Wait(canvas);
+            Equal(true, Math.Abs(canvas.Offset - before - 300) < 0.01);     // y se queda donde se deja
+
+            Garment far = line.InOrder("")[30];
+            canvas.Reveal(far);
+            Wait(canvas, 3);
+            Equal(true, Seen(canvas).Contains(far.Title));
+            canvas.LetGo(line.InOrder("")[0]);                              // una que no se ve no cae
+            Equal(false, canvas.HasGaps);
+
+            // Si caben todas no se mueve.
+            LineCanvas few = Canvas(Filled(3));
+            Equal(false, few.IsLong);
+            few.Pan(-200);
+            Equal(0.0, few.Offset);
+        }
+
+        private static void LongLineEnds()
+        {
+            Clothesline line = Filled(40);
+            LineCanvas canvas = Canvas(line);
+            for (int i = 0; i < 20; i++) canvas.Pan(60);
+            Equal(true, canvas.Offset < -10 && canvas.Offset > -40);
+            Wait(canvas);
+            Equal(true, Math.Abs(canvas.Offset) < 0.5);
+
+            canvas.Reveal(line.InOrder("")[39], false);
+            line.TakeDown(line.InOrder("").Skip(2).ToList());
+            canvas.Show(line.InOrder(""));
+            Wait(canvas, 3);
+            Equal("g39,g38", string.Join(",", Seen(canvas)));               // al quedar pocas no se ve vacía
+        }
+
+        private static void CarryBeyondTheScreen()
+        {
+            Clothesline line = Filled(40);
+            LineCanvas canvas = Canvas(line);
+            Garment left = null, right = null;
+            canvas.PlaceRequested += (g, l, r) => (left, right) = (l, r);
+            canvas.Press(new Point(120, 90), 1);
+            canvas.CarryTo(new Point(400, 90));
+            canvas.CarryTo(new Point(1190, 90));
+            Wait(canvas, 2);
+            Equal(true, canvas.Offset > 1000);
+            canvas.Release();
+            Equal(true, left != null && right != null && line.InOrder("").IndexOf(right) > 8);
+        }
+
+        // ---------------------------------------------------------------- los bordes del panel táctil
+
+        /// <summary>Un panel de mentira de 122 × 74 mm, y el dedo que lo recorre.</summary>
+        private sealed class Hand
+        {
+            public readonly EdgeSettings Settings = new EdgeSettings { Enabled = true };
+            public readonly EdgeGestures Gestures;
+            public double Now = 10;
+            private int _finger;
+
+            public Hand() => Gestures = new EdgeGestures(Settings, 122, 74);
+
+            public List<EdgeEvent> Feed(params Finger[] fingers) => Gestures.Feed(fingers, Now);
+
+            public List<EdgeEvent> Stroke(double x0, double y0, double x1, double y1, double time = 0.3, bool palm = false, bool second = false, bool lift = true)
+            {
+                _finger++;
+                List<EdgeEvent> events = new List<EdgeEvent>();
+                int steps = Math.Max(2, (int)(time * 100));
+                for (int i = 0; i <= steps; i++)
+                {
+                    double part = (double)i / steps;
+                    Now += 0.01;
+                    Finger finger = new Finger(_finger, x0 + (x1 - x0) * part, y0 + (y1 - y0) * part, palm);
+                    events.AddRange(second && i > steps / 2 ? Feed(finger, new Finger(900, 60, 30)) : Feed(finger));
+                }
+                if (lift) events.AddRange(Lift());
+                events.RemoveAll(e => e.Kind == EdgeEventKind.Armed);
+                return events;
+            }
+
+            public List<EdgeEvent> Lift()
+            {
+                Now += 0.01;
+                List<EdgeEvent> events = Feed();
+                Now += 0.2;
+                events.AddRange(Gestures.Expire(Now));
+                Now += 0.3;
+                return events;
+            }
+
+            public List<EdgeEvent> Tap(double x, double y, double after = 0.1)
+            {
+                Now += after;
+                Feed(new Finger(++_finger, x, y));
+                Now += 0.06;
+                return Feed();
+            }
+        }
+
+        private static double Travelled(List<EdgeEvent> events) => events.Where(e => e.Kind == EdgeEventKind.Moved).Sum(e => e.Part);
+
+        private static void EdgesSlide()
+        {
+            Hand hand = new Hand();
+            hand.Settings.Top = hand.Settings.Bottom = EdgeControl.Volume;
+            foreach ((Edge edge, double x0, double y0, double x1, double y1) in new[]
+            {
+                (Edge.Right, 120.0, 3.0, 120.0, 71.0), (Edge.Left, 2.0, 3.0, 2.0, 71.0), (Edge.Top, 3.0, 72.0, 119.0, 72.0), (Edge.Bottom, 3.0, 2.0, 119.0, 2.0)
+            })
+            {
+                List<EdgeEvent> events = hand.Stroke(x0, y0, x1, y1, 0.6);
+                Equal(new EdgeEvent(EdgeEventKind.Began, edge), events[0]);
+                Equal(new EdgeEvent(EdgeEventKind.Ended, edge), events.Last());
+                Equal(true, Math.Abs(Travelled(events) - 1) < 0.08);        // el lado entero es de 0 a 100
+                Equal(true, Math.Abs(Travelled(hand.Stroke(x1, y1, x0, y0, 0.6)) + 1) < 0.08);
+            }
+        }
+
+        private static void EdgesIgnoreTheRest()
+        {
+            Hand hand = new Hand();
+            Equal(0, hand.Stroke(60, 10, 60, 60).Count);                    // por el centro
+            Equal(0, hand.Stroke(90, 20, 121, 20).Count);                   // llega al borde desde dentro
+            Equal(0, hand.Stroke(121, 20, 80, 25).Count);                   // sale del borde hacia dentro
+            Equal(0, hand.Stroke(120, 10, 95, 60).Count);                   // en diagonal
+            Equal(0, hand.Stroke(112, 10, 112, 60).Count);                  // cerca del borde, pero no en él
+            Equal(0, hand.Stroke(120, 10, 120, 60, palm: true).Count);
+            List<EdgeEvent> cut = hand.Stroke(120, 5, 120, 65, second: true);
+            Equal(EdgeEventKind.Ended, cut.Last().Kind);                    // otro dedo a medias lo termina
+            Equal(true, Travelled(cut) < 0.6);
+
+            hand.Now += 0.01;
+            hand.Feed(new Finger(50, 60, 30));                              // recién movido el puntero
+            hand.Now += 0.01;
+            hand.Feed();
+            hand.Now += 0.08;
+            Equal(0, hand.Stroke(120, 10, 120, 50).Count);
+            Equal(true, hand.Stroke(120, 10, 120, 50).Count > 0);           // un momento después, sí
+            Equal(true, hand.Stroke(120, 10, 120, 50).Count > 0);           // y repetirlo no obliga a esperar
+
+            hand.Gestures.IsBusy = () => true;                              // escribiendo
+            Equal(0, hand.Stroke(120, 10, 120, 60).Count);
+            hand.Gestures.IsBusy = () => false;
+            for (int i = 0; i < 120; i++) { hand.Now += 0.01; hand.Feed(new Finger(60, 120, 30)); }
+            for (int i = 0; i < 30; i++) { hand.Now += 0.01; Equal(0, hand.Feed(new Finger(60, 120, 30 + i)).Count); }  // descansaba
+            hand.Lift();
+
+            hand.Settings.Right = EdgeControl.None;
+            hand.Settings.Area = EdgeArea.Half;
+            hand.Settings.Width = EdgeWidth.Narrow;
+            Equal(0, hand.Stroke(120, 10, 120, 60).Count);
+            Equal(0, hand.Stroke(2, 50, 2, 70).Count);
+            Equal(0, hand.Stroke(4.5, 5, 4.5, 30).Count);
+            Equal(true, hand.Stroke(2, 5, 2, 30).Count > 0);
+            hand.Settings.Enabled = false;
+            Equal(0, hand.Stroke(2, 5, 2, 30).Count);
+        }
+
+        private static void EdgesSurviveGaps()
+        {
+            Hand hand = new Hand();
+            hand.Stroke(120, 10, 120, 40, lift: false);
+            hand.Now += 0.01;
+            Equal(0, hand.Feed().Count);
+            hand.Now += 0.05;
+            Equal(true, Math.Abs(Travelled(hand.Feed(new Finger(777, 120, 42))) - 2.0 / 64) < 0.001);   // sigue aunque vuelva con otro número
+            Equal(EdgeEventKind.Ended, hand.Lift().Single().Kind);
+
+            hand.Stroke(120, 10, 120, 40, lift: false);
+            Equal(0, hand.Gestures.Expire(hand.Now + 0.5).Count);           // quieto, pero apoyado
+            Equal(EdgeEventKind.Ended, hand.Gestures.Expire(hand.Now + 2).Single().Kind);
+        }
+
+        private static void EdgeSwipesAndTaps()
+        {
+            Hand hand = new Hand();
+            Equal(new EdgeEvent(EdgeEventKind.Swiped, Edge.Bottom, 0, true), hand.Stroke(30, 2, 80, 2).Single());
+            Equal(new EdgeEvent(EdgeEventKind.Swiped, Edge.Bottom, 0, false), hand.Stroke(80, 2, 30, 2).Single());
+            Equal(0, hand.Stroke(30, 2, 44, 2).Count);                      // corto
+            Equal(0, hand.Stroke(30, 2, 52, 2, 1.6).Count);                 // lento
+
+            hand.Settings.TopRight = EdgeAction.Mute;
+            Equal(0, hand.Tap(118, 70).Count);
+            Equal(new EdgeEvent(EdgeEventKind.DoubleTapped, Spot: TapSpot.TopRight), hand.Tap(117, 69).Single());
+            Equal(0, hand.Tap(118, 70, 1).Count);                           // el tercero empieza de nuevo
+            Equal(0, hand.Tap(118, 70, 0.8).Count);                         // demasiado separados
+            Equal(0, hand.Tap(4, 70, 1).Count + hand.Tap(4, 70).Count);     // esquina sin función
+            Equal(0, hand.Tap(60, 40, 1).Count + hand.Tap(60, 40).Count);   // en el centro es un clic normal
+        }
+
+        private static void FramesFromReports()
+        {
+            FingerFrames frames = new FingerFrames();
+            (Finger, bool) At(int id, bool down = true) => (new Finger(id, id, id), down);
+            string Ids(List<Finger> fingers) => fingers == null ? "faltan" : string.Join(",", fingers.Select(f => f.Id));
+            Equal("1", Ids(frames.Add(1, new[] { At(1), At(9), At(9) })));  // los huecos que sobran no cuentan
+            Equal("", Ids(frames.Add(1, new[] { At(1, false) })));          // se levanta
+            Equal("faltan", Ids(frames.Add(3, new[] { At(1), At(2) })));    // tres dedos en dos avisos
+            Equal("1,2,3", Ids(frames.Add(0, new[] { At(3), At(9) })));
+            Equal("4", Ids(frames.Add(1, new[] { At(4) })));
+            Equal(72, Marshal.SizeOf<Touchpad.ValueCaps>());
+            Touchpad.IsPresent.ToString();                                  // sin panel táctil tampoco falla
+        }
+
+        private sealed class FakeLevels : ILevels
+        {
+            public double Volume = 0.5, Light = 0.5;
+            public bool HasLight = true;
+            public bool? Muted { get; set; } = false;
+            public double? Level(EdgeControl control) => control == EdgeControl.Volume ? Volume : HasLight ? Light : null;
+            public void Set(EdgeControl control, double level) { if (control == EdgeControl.Volume) Volume = level; else Light = level; }
+        }
+
+        private sealed class FakePointer : PointerHold
+        {
+            public bool Held;
+            public override void Remember() { }
+            public override void Hold() => Held = true;
+            public override void Release() => Held = false;
+        }
+
+        private static void EdgesControlLevels()
+        {
+            FakeLevels levels = new FakeLevels();
+            FakePointer pointer = new FakePointer();
+            EdgeControls controls = new EdgeControls(levels, pointer);
+            EdgeSettings settings = new EdgeSettings { Enabled = true };
+            controls.Apply(settings);
+            void Do(EdgeEventKind kind, double part = 0) => controls.Handle(new EdgeEvent(kind, Edge.Right, part));
+            Do(EdgeEventKind.Began);
+            Equal(true, pointer.Held);
+            for (int i = 0; i < 25; i++) Do(EdgeEventKind.Moved, 0.01);
+            Equal(0.75, Math.Round(levels.Volume, 6));
+            Do(EdgeEventKind.Moved, 3);
+            Equal(1.0, levels.Volume);
+            Do(EdgeEventKind.Moved, -0.1);
+            Equal(0.9, Math.Round(levels.Volume, 6));                       // al volver responde enseguida
+            controls.WantsFine = () => true;
+            Do(EdgeEventKind.Moved, -0.4);
+            Equal(0.8, Math.Round(levels.Volume, 6));
+            Do(EdgeEventKind.Ended);
+            Equal(false, pointer.Held);
+            Do(EdgeEventKind.Moved, -0.5);
+            Equal(0.8, Math.Round(levels.Volume, 6));                       // terminado, ya no cambia
+            Equal(0.5, levels.Light);
+
+            Do(EdgeEventKind.Began);
+            settings.Enabled = false;
+            controls.Apply(settings);
+            Equal(false, pointer.Held);                                     // también al apagarlo a medias
+            settings.Enabled = true;
+            settings.HoldsPointer = false;
+            Do(EdgeEventKind.Began);
+            Equal(false, pointer.Held);
+        }
+
+        private static void EdgesMute()
+        {
+            FakeLevels levels = new FakeLevels { HasLight = false };
+            EdgeControls controls = new EdgeControls(levels, new FakePointer());
+            List<LevelNotice> notices = new List<LevelNotice>();
+            List<EdgeAction> actions = new List<EdgeAction>();
+            controls.Noticed += notices.Add;
+            controls.ActionRequested += actions.Add;
+            controls.Apply(new EdgeSettings { Enabled = true, TopRight = EdgeAction.Mute, BottomLeft = EdgeAction.ShowLine });
+            controls.Handle(new EdgeEvent(EdgeEventKind.DoubleTapped, Spot: TapSpot.TopRight));
+            Equal(true, levels.Muted.Value);
+            Equal("Silencio", notices.Last().Text);
+            controls.Handle(new EdgeEvent(EdgeEventKind.Began, Edge.Right));
+            controls.Handle(new EdgeEvent(EdgeEventKind.Moved, Edge.Right, -0.1));
+            Equal(true, levels.Muted.Value);                                // bajar no lo quita
+            controls.Handle(new EdgeEvent(EdgeEventKind.Moved, Edge.Right, 0.1));
+            Equal(false, levels.Muted.Value);                               // subir, sí
+            controls.Handle(new EdgeEvent(EdgeEventKind.Ended, Edge.Right));
+
+            notices.Clear();
+            controls.Handle(new EdgeEvent(EdgeEventKind.Began, Edge.Left)); // un ordenador sin luz regulable
+            controls.Handle(new EdgeEvent(EdgeEventKind.Moved, Edge.Left, 0.3));
+            Equal(1, notices.Count);
+            Equal(null, notices[0].Level);
+            controls.Handle(new EdgeEvent(EdgeEventKind.DoubleTapped, Spot: TapSpot.BottomLeft));
+            controls.Handle(new EdgeEvent(EdgeEventKind.DoubleTapped, Spot: TapSpot.BottomRight));
+            Equal(EdgeAction.ShowLine, actions.Single());
+
+            // La luz se regula preguntando a Windows por este camino; aquí se prueba con algo que hay en todos los equipos.
+            int systems = 0;
+            foreach (object system in SystemLevels.Brightness.Find("cimv2", "Win32_OperatingSystem"))
+            {
+                Equal(true, SystemLevels.Brightness.Call(system, "Caption", System.Reflection.BindingFlags.GetProperty).ToString().Contains("Windows"));
+                systems++;
+            }
+            Equal(1, systems);
+
+            // Los de verdad: aquí puede no haber ni sonido ni pantalla que regular, pero no deben fallar.
+            SystemLevels real = new SystemLevels();
+            foreach (EdgeControl control in new[] { EdgeControl.Volume, EdgeControl.Brightness })
+                Equal(true, real.Level(control) is null or (>= 0 and <= 1));
+            Console.WriteLine("         volumen aquí: " + (real.Level(EdgeControl.Volume)?.ToString("0.00") ?? "no hay") + ", luz: " + (real.Level(EdgeControl.Brightness)?.ToString("0.00") ?? "no hay"));
+        }
+
+        private static void EdgeMenuWorks()
+        {
+            try
+            {
+                foreach (string language in new[] { "es", "ca", "en" })
+                {
+                    Texts.Use(language);
+                    EdgeSettings settings = new EdgeSettings();
+                    int changes = 0;
+                    EdgeMenu menu = new EdgeMenu(settings, () => changes++);
+                    using (System.Windows.Forms.ToolStripMenuItem holder = new System.Windows.Forms.ToolStripMenuItem())
+                    {
+                        menu.Fill(holder, false);
+                        Equal(false, holder.Enabled);
+                        menu.Fill(holder, true);
+                        Equal(true, holder.Enabled);
+                        int pressed = 0;
+                        void Press(System.Windows.Forms.ToolStripItemCollection items)
+                        {
+                            foreach (System.Windows.Forms.ToolStripMenuItem item in items.OfType<System.Windows.Forms.ToolStripMenuItem>().ToList())
+                            {
+                                Equal(true, item.Text.Length > 0);
+                                if (item.HasDropDownItems) { Press(item.DropDownItems); continue; }
+                                item.PerformClick();
+                                pressed++;
+                            }
+                        }
+                        Press(holder.DropDownItems);
+                        Equal(pressed, changes);
+                        Equal(true, pressed > 60);
+                    }
+                    // En cada lista queda elegida la última, y elegir algo los ha encendido.
+                    Equal(true, settings.Enabled && settings.Fine && settings.NeedsKey && !settings.HoldsPointer);
+                    Equal(EdgeControl.Tracks, settings.Right);
+                    Equal(EdgeAction.Lock, settings.BottomTap);
+                    Equal(EdgeArea.Half, settings.Area);
+                }
+            }
+            finally
+            {
+                Texts.Use("es");
+            }
+        }
+
+        private static void LevelIsDrawn()
+        {
+            foreach (LevelNotice notice in new[] { new LevelNotice(EdgeControls.Loud, "62 %", 0.62), new LevelNotice(EdgeControls.Silent, "Silencio", 0), new LevelNotice(EdgeControls.Dim, "Esta pantalla no se deja regular") })
+            {
+                DrawingVisual plate = new DrawingVisual();
+                PinVisual pin = new PinVisual();
+                LevelPanel.Draw(plate, pin, notice, 1);
+                Equal(true, plate.ContentBounds.Width > 280 && plate.ContentBounds.Width < 330);
+                Equal(notice.Level != null, !pin.Front.ContentBounds.IsEmpty);
+            }
         }
 
         // ---------------------------------------------------------------- archivos
@@ -470,9 +1020,9 @@ namespace CordaWin.Tests
             Garment copy = Garment.ForFiles(new[] { @"C:\copias\b.txt" });
             copy.FilesAreCopies = true;
             foreach (Garment g in new[] { Garment.ForFiles(new[] { @"C:\solo enlace.txt" }), copy, moved }) line.Hang(g);
-            storage.SaveKept(line.Kept);
+            storage.SaveKept(line.InOrder(""));
             List<Garment> kept = new Storage(folder).LoadKept();
-            Equal("a.txt,b.txt", string.Join(",", kept.ConvertAll(g => g.Title)));
+            Equal("a.txt,b.txt,solo enlace.txt", string.Join(",", kept.ConvertAll(g => g.Title)));
             Equal(@"C:\casa\a.txt", kept[0].MovedFrom[0]);
             Equal(false, kept[0].Pinned || kept[0].FilesAreCopies);
             Equal(true, kept[1].FilesAreCopies && kept[1].MovedFrom == null);
@@ -522,7 +1072,6 @@ namespace CordaWin.Tests
             s.Intake.Files(new[] { @"C:\a.txt" });
             s.Intake.Files(new[] { @"C:\a.txt" });
             Equal(1, s.Line.InOrder("").Count);
-            Equal(false, s.Line.Newest.Stays);
             s.Intake.Text("a.txt");
             s.Intake.Files(new[] { @"C:\a.txt", @"C:\b.txt" });
             Equal(3, s.Line.InOrder("").Count);
@@ -637,23 +1186,28 @@ namespace CordaWin.Tests
             Equal(true, canvas.Welcome(preview, 100));                                      // y se puede volver a arrastrar
         }
 
-        private static void CatalanIsComplete()
+        private static void TranslationsAreComplete()
         {
             string code = "";
             foreach (string file in Directory.GetFiles(Path.Combine(Path.GetDirectoryName(ThisFile()), "..", "src"), "*.cs")) code += File.ReadAllText(file);
             HashSet<string> used = new HashSet<string>();
             foreach (Match m in Regex.Matches(code, "\\b(?:T|Item|Option)\\(\"((?:[^\"\\\\]|\\\\.)*)\"")) used.Add(m.Groups[1].Value.Replace("\\\\", "\\"));
             Equal(true, used.Count > 60);
-            Equal("", string.Join(" | ", used.Where(t => !Texts.InCatalan.ContainsKey(t))));
-            Equal("", string.Join(" | ", Texts.InCatalan.Keys.Where(t => !used.Contains(t))));
-            foreach (KeyValuePair<string, string> pair in Texts.InCatalan)
-                foreach (string hole in new[] { "{0}", "{1}" }) Equal(pair.Key.Contains(hole), pair.Value.Contains(hole));
+            foreach (Dictionary<string, string> language in new[] { Texts.InCatalan, Texts.InEnglish })
+            {
+                Equal("", string.Join(" | ", used.Where(t => !language.ContainsKey(t))));
+                Equal("", string.Join(" | ", language.Keys.Where(t => !used.Contains(t))));
+                foreach (KeyValuePair<string, string> pair in language)
+                    foreach (string hole in new[] { "{0}", "{1}" }) Equal(pair.Key.Contains(hole), pair.Value.Contains(hole));
+            }
             try
             {
                 Texts.Use("ca");
                 Equal("a.txt i 1 més", Garment.ForFiles(new[] { @"C:\a.txt", @"C:\b.txt" }).Title);
+                Texts.Use("en");
+                Equal("a.txt and 1 more", Garment.ForFiles(new[] { @"C:\a.txt", @"C:\b.txt" }).Title);
                 Texts.Use("fr");
-                Equal("Copiar", Texts.T("Copiar"));
+                Equal("Copy", Texts.T("Copiar"));
             }
             finally
             {
@@ -859,10 +1413,14 @@ namespace CordaWin.Tests
             public readonly Clothesline Line = new Clothesline();
             public readonly Settings Settings = new Settings();
             public readonly Intake Intake;
+            public readonly FileKeeper Keeper;
+            public readonly string Folder;
 
             public Setup(string folder)
             {
-                Intake = new Intake(Line, Settings, Path.Combine(folder, "cache"));
+                Folder = Path.Combine(folder, Guid.NewGuid().ToString("N"));
+                Keeper = new FileKeeper(Path.Combine(Folder, "Corda"), Path.Combine(Folder, "copias"));
+                Intake = new Intake(Line, Settings, Path.Combine(Folder, "cache"), Keeper);
                 Intake.Arrived += g => Line.Hang(g);
             }
         }

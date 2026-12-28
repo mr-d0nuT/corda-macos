@@ -2,7 +2,7 @@
 
 **Tu portapapeles, tendido al sol.**
 
-Corda tiende en el borde superior de la pantalla las capturas que haces, los textos, enlaces, imágenes y archivos que copias, y los archivos que arrastras hasta ella. Acerca el ratón arriba y la cuerda baja; apártalo y se recoge. Para Windows 10 y 11, en castellano y en catalán, sin cuentas.
+Corda tiende en el borde superior de la pantalla las capturas que haces, los textos, enlaces, imágenes y archivos que copias, y los archivos que arrastras hasta ella. Acerca el ratón arriba y la cuerda baja; apártalo y se recoge. Para Windows 10 y 11, en castellano, catalán e inglés, y sin cuentas. Además, si quieres, convierte los bordes del panel táctil en mandos de volumen y luz.
 
 ![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
 
@@ -16,25 +16,27 @@ El instalador te pregunta si quieres que arranque con Windows. Puedes cambiarlo 
 
 ### Actualizar
 
-Desde la 2.2, Corda mira una vez al día si hay una versión nueva y te avisa junto al reloj. Si pulsas «Actualizar», la descarga, comprueba que es exactamente la publicada en GitHub, la instala y vuelve a abrirse con todo lo que tenías fijado. En el menú del icono puedes buscarla cuando quieras o desactivar el aviso.
+Desde la 2.2, Corda mira una vez al día si hay una versión nueva y te avisa junto al reloj. Si pulsas «Actualizar», la descarga, comprueba que es exactamente la publicada en GitHub, la instala y vuelve a abrirse con todo lo que tenías colgado. En el menú del icono puedes buscarla cuando quieras o desactivar el aviso.
 
-Si tienes una versión anterior, o una Cuerda 2.2 que dice estar al día, descarga el instalador y ejecútalo encima: conserva lo fijado, los archivos y los ajustes.
+Si tienes una versión anterior, o una Cuerda 2.2 que dice estar al día, descarga el instalador y ejecútalo encima: conserva lo colgado, los archivos y los ajustes.
 
 ### Idioma
 
-Corda usa el idioma con el que la instalas. Para cambiarlo, elige «Idioma» en el menú del icono: castellano, catalán o el de Windows.
+Corda usa el idioma con el que la instalas. Para cambiarlo, elige «Idioma» en el menú del icono: castellano, catalán, inglés o el de Windows. Si Windows está en otro idioma, sale en inglés.
 
 ## Cómo se usa
 
 | Con el ratón | |
 | :--- | :--- |
 | Dejar el puntero arriba, en el centro | Baja la cuerda en ese monitor |
+| Dos dedos a los lados, o la rueda del ratón | Desplaza la cuerda cuando hay más prendas de las que caben en la pantalla; a cada lado pone cuántas quedan |
 | Clic en una prenda | La copia |
 | Doble clic | Abre la imagen, el enlace o el archivo, o edita la nota |
-| Arrastrar por la cuerda | Cambia la prenda de sitio. Al cruzar el nudo, se fija o deja de estar fijada |
+| Arrastrar por la cuerda | Cambia la prenda de sitio. Al cruzar el nudo, se fija o deja de estar fijada; al llevarla al borde, la cuerda avanza |
 | Arrastrar hacia abajo, fuera de la cuerda | Lleva una copia a otra aplicación o carpeta |
 | Soltar archivos, enlaces o texto en la cuerda | Los cuelga donde los sueltes |
 | Clic en la cruz | La prenda se suelta de las pinzas, cae y desaparece |
+| Clic en la chincheta, al otro lado | La fija o la suelta. Lo fijado no tiene cruz |
 | Clic derecho | Copiar el texto de la imagen, guardar, fijar, dejar flotando… |
 
 | Con el teclado | |
@@ -66,16 +68,33 @@ Arrastra archivos o carpetas hasta arriba, en el centro de la pantalla. Cuando b
 | **Una copia** (hojas verdes) | En su sitio | La copia va a la papelera pasado un día, la próxima vez que se abra Corda |
 
 - Corda nunca borra un original ni sustituye otro archivo: si el nombre está ocupado, añade un número. Si la carpeta de la que salió ya no existe, el original se queda en `Documentos\Corda`.
-- Los archivos movidos y las copias siguen colgados al reiniciar. Un acceso directo, solo si lo fijas.
 - Los adjuntos del correo y lo que sale de un `.zip` o del navegador no tienen un original en el disco: se cuelga siempre una copia, sin preguntar.
 - Al copiar un archivo con `Ctrl` + `C` cuelga un acceso directo. Con `Ctrl` + `X`, no.
 
+## Los bordes del panel táctil
+
+Desliza un dedo por un borde y regula lo que tenga asignado; de esquina a esquina va de 0 a 100. Viene desactivado: enciéndelo en el menú del icono, en «Bordes del panel táctil › Activar», o elige ahí cualquier opción y se enciende solo.
+
+| De fábrica | |
+| :--- | :--- |
+| Borde derecho, arriba y abajo | Volumen |
+| Borde izquierdo, arriba y abajo | Luz de la pantalla |
+| Borde de abajo, a los lados y rápido | Canción siguiente o anterior |
+| Con `Ctrl` pulsada | Ajuste fino: cuatro veces más despacio |
+
+En el mismo menú eliges qué hace cada borde, un doble toque en las esquinas (silenciar, pausar, mostrar la cuerda, bloquear el equipo…), la anchura de la franja y qué parte de los lados cuenta. Las esquinas vienen vacías porque dos toques también son un doble clic.
+
+Para que no salte sin querer, solo cuenta un dedo solo, que empiece en la franja de fuera y avance recto y pegado al borde. No cuenta si vienes de mover el puntero, si estás escribiendo, si hay un botón pulsado, si se apoya la palma o si hay más dedos. Si aun así te estorba, elige una franja más estrecha o «Solo con Mayús pulsada».
+
+Hace falta un panel táctil de precisión, como el de casi todos los portátiles con Windows 10 u 11. La luz solo se regula en la pantalla del portátil. Si tu portátil ya trae gestos propios en los bordes, usa unos u otros.
+
 ## Qué se guarda y qué no
 
-- Caben doce prendas de paso. Al llegar otra, cae la más antigua. Lo fijado, lo movido y las copias de archivos no cuentan.
-- **Lo fijado se queda**: cuelga a la izquierda del nudo, con pinzas rojas, no lo empuja nada y sigue ahí al reiniciar.
-- Lo demás se olvida al cerrar Corda. Las imágenes copiadas pasan por `%LOCALAPPDATA%\Corda\Cache`, que se limpia sola al arrancar cuando tienen más de un día.
-- Descolgar una captura no borra su archivo de la carpeta de capturas.
+- **Todo lo que cuelga se queda** hasta que lo descuelgas, también al reiniciar, y no hay un máximo.
+- **Lo fijado** cuelga a la izquierda del nudo, con pinzas rojas. No tiene cruz y no se va con «Descolgar todo lo que no esté fijado».
+- **Las capturas** se quedan en su carpeta y cuelgan de la cuerda. Si borras el archivo, la prenda sigue: Corda guarda una copia. Con «Guardar las capturas solo en la cuerda» el archivo se muda a la carpeta de Corda y, al descolgarla, va a la papelera. Solo ocurre con Corda abierta y con capturas recién hechas.
+- Las imágenes copiadas y las copias de las capturas están en `%LOCALAPPDATA%\Corda\Cache`. Al abrir Corda se borran las que ya no cuelgan, cuando tienen más de un día.
+- Descolgar una captura que está en su carpeta no borra el archivo.
 - Se ignoran las contraseñas que los gestores marcan como privadas.
 - Nada de lo que cuelgas sale del equipo. Corda solo se conecta a GitHub, para mirar si hay una versión nueva y descargarla. El texto de las capturas se lee con el OCR de Windows.
 
@@ -105,9 +124,12 @@ Cada cambio en `main` pasa las pruebas, genera el instalador, lo publica en Rele
 | `ClothesPin.cs`, `PinVisual.cs` | Las pinzas: una pala delante de la prenda y otra detrás |
 | `FallMotion.cs`, `FallingGarment.cs` | La caída al descolgar |
 | `MainWindow.cs` | Mostrar, ocultar, ratón, teclado y búsqueda |
+| `EdgeGestures.cs`, `EdgeSettings.cs` | Reconocer los gestos de los bordes del panel táctil y descartar lo demás |
+| `Touchpad.cs`, `SystemLevels.cs` | Leer los dedos; volumen, luz de la pantalla y órdenes de Windows |
+| `EdgeControls.cs`, `EdgeMenu.cs`, `LevelPanel.cs` | Qué cambia cada gesto, sus opciones y el aviso en pantalla |
 | `Storage.cs`, `TextRecognizer.cs`, `Pictures.cs` | Datos en disco, OCR e imágenes |
 | `Updater.cs`, `UpdateNotice.cs` | Buscar, comprobar e instalar versiones nuevas, y el aviso |
-| `Texts.cs` | Los textos en catalán. Si falta uno, las pruebas fallan |
+| `Texts.cs` | Los textos en catalán y en inglés. Si falta uno, las pruebas fallan |
 | `StartupShortcut.cs` | Arrancar con Windows |
 | `FormerName.cs` | El paso de Cuerda, el nombre de antes, a Corda |
 | `TrayIcon.cs`, `FloatingWindow.cs`, `NoteEditor.cs`, `Theme.cs` | Icono, ventanas auxiliares y colores |

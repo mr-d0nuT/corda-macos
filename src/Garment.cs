@@ -17,13 +17,41 @@ namespace CordaWin
         public bool Pinned;
 
         // Solo para imágenes
-        public BitmapSource Picture;
+        /// <summary>Entera. Si se había aligerado, se vuelve a leer del archivo; null si ya no está.</summary>
+        public BitmapSource Picture
+        {
+            get => _whole ?? (_light ? Read() : null);
+            set
+            {
+                _whole = value;
+                _light = false;
+                PixelWidth = value?.PixelWidth ?? 0;
+                PixelHeight = value?.PixelHeight ?? 0;
+            }
+        }
+        private BitmapSource _whole;
+        private bool _light;
+        /// <summary>El tamaño de la imagen, aunque no esté entera en memoria.</summary>
+        public int PixelWidth { get; private set; }
+        public int PixelHeight { get; private set; }
+        public bool IsWhole => _whole != null;
         public BitmapSource Thumbnail;
-        public string FilePath;
+        /// <summary>El archivo de la imagen. Si lo han borrado, la copia de reserva.</summary>
+        public string FilePath
+        {
+            get => !string.IsNullOrEmpty(Spare) && !File.Exists(_file) ? Spare : _file;
+            set => _file = value;
+        }
+        private string _file;
+        /// <summary>Copia de una captura que está en una carpeta del usuario: aunque la borre de allí, sigue colgada.</summary>
+        public string Spare;
+        /// <summary>Es una captura que solo está en la cuerda: al descolgarla, su archivo va a la papelera.</summary>
+        public bool OnlyHere;
         /// <summary>El archivo es una copia en la caché de Corda, no una captura del usuario.</summary>
         public bool FileIsCached;
         public string Fingerprint = "";
-        public string RecognizedText = "";
+        /// <summary>Null si aún no se ha leído.</summary>
+        public string RecognizedText;
 
         // Solo para archivos y carpetas
         public string[] Files = Array.Empty<string>();
@@ -39,12 +67,23 @@ namespace CordaWin
         /// <summary>Orden de llegada. No cambia al mover la prenda por la cuerda.</summary>
         public int Turn;
 
-        /// <summary>Sigue colgada al reiniciar y ninguna prenda nueva la empuja.</summary>
-        public bool Stays => Pinned || MovedFrom != null || FilesAreCopies;
-
         public bool HasFile => Kind == GarmentKind.File
             ? Array.Exists(Files, FileKeeper.Exists)
             : !string.IsNullOrEmpty(FilePath) && File.Exists(FilePath);
+
+        /// <summary>Una captura entera ocupa decenas de megas en memoria. Se queda la miniatura mientras el archivo esté.</summary>
+        public void Lighten()
+        {
+            if (_whole == null || Thumbnail == null || !HasFile) return;
+            _whole = null;
+            _light = true;
+        }
+
+        private BitmapSource Read()
+        {
+            try { return HasFile ? Pictures.Decode(File.ReadAllBytes(FilePath)) : null; }
+            catch { return null; }
+        }
 
         public static Garment ForFiles(string[] paths)
         {

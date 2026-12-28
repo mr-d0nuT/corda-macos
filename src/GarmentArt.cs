@@ -6,7 +6,10 @@ using System.Windows.Media.Imaging;
 
 namespace CordaWin
 {
-    internal record struct GarmentLook(bool Hovered, bool CrossHovered, bool Selected, bool Copied, int Number, bool Lifted);
+    /// <summary>Qué hay bajo el ratón.</summary>
+    internal enum GarmentPart { Cloth, Cross, Pin }
+
+    internal record struct GarmentLook(bool Hovered, GarmentPart Part, bool Selected, bool Copied, int Number, bool Lifted);
 
     /// <summary>
     /// Dibuja las prendas. El origen es el punto de la cuerda del que cuelgan: la tela
@@ -50,12 +53,11 @@ namespace CordaWin
             if (garment.Kind == GarmentKind.File) return FileArt.Bounds(garment);
             double width = MaxPictureWidth;
             double height = MaxPictureHeight;
-            BitmapSource picture = garment.Picture;
-            if (picture != null)
+            if (garment.PixelWidth > 0)
             {
-                double scale = Math.Min(width / picture.PixelWidth, height / picture.PixelHeight);
-                width = Math.Max(MinPictureWidth, picture.PixelWidth * scale);
-                height = Math.Max(MinPictureHeight, picture.PixelHeight * scale);
+                double scale = Math.Min(width / garment.PixelWidth, height / garment.PixelHeight);
+                width = Math.Max(MinPictureWidth, garment.PixelWidth * scale);
+                height = Math.Max(MinPictureHeight, garment.PixelHeight * scale);
             }
             width += Hem * 2;
             return new Rect(-width / 2, -Fold, width, Fold + Hem + height + Hem);
@@ -69,11 +71,17 @@ namespace CordaWin
         /// <summary>Distancia de cada pinza al centro de la prenda. Un archivo vertical lleva una sola, en medio.</summary>
         public static double PinOffset(Garment garment) => garment.Kind == GarmentKind.File ? FileArt.PinOffset(garment) : Cloth(garment).Width / 2 - PinInset;
 
+        /// <summary>La cruz va sobre el borde derecho, a caballo, para no tapar lo que hay en la prenda.</summary>
         public static Point Cross(Garment garment)
         {
-            if (garment.Kind == GarmentKind.File) return FileArt.Cross(garment);
-            Rect inside = Inside(Cloth(garment));
-            return new Point(inside.Right - 11, inside.Top + 21);
+            return new Point((garment.Kind == GarmentKind.File ? FileArt.Sheet(garment) : Cloth(garment)).Right + 1, 29);
+        }
+
+        /// <summary>La chincheta, igual y enfrente: cuanto más lejos de la cruz, más difícil descolgar algo al ir a fijarlo.</summary>
+        public static Point PinButton(Garment garment)
+        {
+            Point cross = Cross(garment);
+            return new Point(-cross.X, cross.Y);
         }
 
         /// <summary>Copia reducida y nítida, para no reescalar la captura entera en cada fotograma.</summary>
@@ -150,7 +158,12 @@ namespace CordaWin
         /// <summary>Lo que no se balancea como tela: la cruz y las etiquetas.</summary>
         public static void DrawExtras(DrawingContext dc, Garment garment, GarmentLook look, double dpi)
         {
-            if (look.Hovered) DrawCross(dc, Cross(garment), look.CrossHovered);
+            if (look.Hovered && !look.Lifted)
+            {
+                // Lo fijado no tiene cruz: para descolgarlo, antes se deja de fijar.
+                if (!garment.Pinned) DrawCross(dc, Cross(garment), look.Part == GarmentPart.Cross);
+                DrawPinButton(dc, PinButton(garment), garment.Pinned, look.Part == GarmentPart.Pin);
+            }
             double bottom = Cloth(garment).Bottom;
             if (look.Copied) DrawLabel(dc, Texts.T("✓  Copiado"), new Point(0, bottom + 4), 11, dpi);
             else if (look.Number > 0) DrawLabel(dc, "Ctrl + " + look.Number, new Point(0, bottom + 4), 11, dpi);
@@ -286,12 +299,41 @@ namespace CordaWin
 
         private static void DrawCross(DrawingContext dc, Point center, bool hot)
         {
-            Color fill = hot ? Color.FromRgb(206, 66, 48) : Color.FromRgb(52, 46, 40);
-            dc.DrawEllipse(Theme.Brush(60, 0, 0, 0), null, new Point(center.X, center.Y + 1), 10.6, 10.6);
-            dc.DrawEllipse(Theme.Brush(fill), new Pen(Theme.Brush(210, 255, 255, 255), 1.1), center, 9.6, 9.6);
+            DrawButton(dc, center, hot ? Color.FromRgb(206, 66, 48) : IdleButton);
             Pen stroke = new Pen(Brushes.White, 1.7) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
             dc.DrawLine(stroke, center + new Vector(-3.1, -3.1), center + new Vector(3.1, 3.1));
             dc.DrawLine(stroke, center + new Vector(3.1, -3.1), center + new Vector(-3.1, 3.1));
+        }
+
+        private static readonly Color IdleButton = Color.FromRgb(52, 46, 40);
+
+        private static void DrawButton(DrawingContext dc, Point center, Color fill)
+        {
+            dc.DrawEllipse(Theme.Brush(60, 0, 0, 0), null, new Point(center.X, center.Y + 1), 10.6, 10.6);
+            dc.DrawEllipse(Theme.Brush(fill), new Pen(Theme.Brush(210, 255, 255, 255), 1.1), center, 9.6, 9.6);
+        }
+
+        /// <summary>Una chincheta inclinada: azul si está fijada o si se va a pulsar.</summary>
+        private static void DrawPinButton(DrawingContext dc, Point center, bool on, bool hot)
+        {
+            DrawButton(dc, center, on ? (hot ? Color.FromRgb(96, 146, 220) : Theme.Accent) : hot ? Theme.Accent : IdleButton);
+            dc.PushTransform(new TranslateTransform(center.X, center.Y));
+            dc.PushTransform(new RotateTransform(36));
+            dc.DrawRoundedRectangle(Brushes.White, null, new Rect(-3.7, -6.4, 7.4, 2.2), 1, 1);
+            StreamGeometry neck = new StreamGeometry();
+            using (StreamGeometryContext c = neck.Open())
+            {
+                c.BeginFigure(new Point(-2, -4.4), true, true);
+                c.LineTo(new Point(2, -4.4), true, true);
+                c.LineTo(new Point(2.5, -0.6), true, true);
+                c.LineTo(new Point(-2.5, -0.6), true, true);
+            }
+            neck.Freeze();
+            dc.DrawGeometry(Brushes.White, null, neck);
+            dc.DrawRoundedRectangle(Brushes.White, null, new Rect(-4.3, -0.9, 8.6, 2), 1, 1);
+            dc.DrawLine(new Pen(Brushes.White, 1.3) { EndLineCap = PenLineCap.Round }, new Point(0, 1), new Point(0, 6.4));
+            dc.Pop();
+            dc.Pop();
         }
 
         /// <summary>Aviso corto centrado en un punto.</summary>

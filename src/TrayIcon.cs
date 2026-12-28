@@ -21,6 +21,7 @@ namespace CordaWin
         public event Action UpdateRequested;
         public event Action QuitRequested;
         public event Action SettingsChanged;
+        public event Action EdgesChanged;
 
         public TrayIcon(Settings settings, StartupShortcut startup)
         {
@@ -29,7 +30,13 @@ namespace CordaWin
             menu.Items.Add(Item("Mostrar u ocultar la cuerda", () => ToggleRequested?.Invoke(), "Ctrl+Alt+T"));
             menu.Items.Add(Item("Buscar", () => SearchRequested?.Invoke(), "Ctrl+Alt+F"));
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(Option("Colgar imágenes y capturas", settings.HangPictures, on => settings.HangPictures = on));
+            ToolStripMenuItem pictures = Option("Colgar imágenes y capturas", settings.HangPictures, on => settings.HangPictures = on);
+            menu.Items.Add(pictures);
+            menu.Items.Add(Option("Guardar las capturas solo en la cuerda", settings.ScreenshotsOnlyHere, on =>
+            {
+                settings.ScreenshotsOnlyHere = on;
+                if (on) pictures.Checked = true;    // sin colgarlas no habría dónde guardarlas
+            }));
             menu.Items.Add(Option("Colgar textos", settings.HangNotes, on => settings.HangNotes = on));
             menu.Items.Add(Option("Colgar enlaces", settings.HangLinks, on => settings.HangLinks = on));
             menu.Items.Add(Option("Colgar archivos copiados", settings.HangFiles, on => settings.HangFiles = on));
@@ -44,6 +51,15 @@ namespace CordaWin
             // Se mira cada vez: también se cambia desde el instalador o el Administrador de tareas.
             menu.Opening += (s, e) => withWindows.Checked = startup.Enabled;
             menu.Items.Add(withWindows);
+            ToolStripMenuItem edges = new ToolStripMenuItem();
+            EdgeMenu edgeMenu = new EdgeMenu(settings.Edges, () =>
+            {
+                EdgesChanged?.Invoke();
+                SettingsChanged?.Invoke();
+            });
+            edgeMenu.Fill(edges, true);
+            menu.Opening += (s, e) => edgeMenu.Fill(edges, Touchpad.IsPresent);
+            menu.Items.Add(edges);
             menu.Items.Add(LanguageMenu());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Item("Buscar actualizaciones", () => UpdateRequested?.Invoke()));
@@ -89,7 +105,8 @@ namespace CordaWin
             {
                 (Item("El de Windows", null), null),
                 (new ToolStripMenuItem("Castellano"), Spanish),
-                (new ToolStripMenuItem("Català"), Catalan)
+                (new ToolStripMenuItem("Català"), Catalan),
+                (new ToolStripMenuItem("English"), English)
             };
             foreach ((ToolStripMenuItem item, string language) in choices)
             {

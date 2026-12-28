@@ -18,6 +18,7 @@ namespace CordaWin
         private const double KnotGap = 26.0;
         private const double SideMargin = 28.0;
         private const double GuestLift = 20.0;
+        private const double BraidWidth = 1.7;
         private const double FirstClip = 0.11;      // segundos desde que se suelta hasta que cierra cada pinza
         private const double SecondClip = 0.21;
 
@@ -73,13 +74,15 @@ namespace CordaWin
         private readonly DrawingVisual _knot = new DrawingVisual();
         private readonly ContainerVisual _behind = new ContainerVisual();
         private readonly ContainerVisual _garments = new ContainerVisual();
+        private readonly DrawingVisual _outOfSight = new DrawingVisual();
         private readonly DrawingVisual _message = new DrawingVisual();
         private readonly List<Hanger> _hangers = new List<Hanger>();
         private readonly Stopwatch _clock = Stopwatch.StartNew();
 
         private double _lastFrame;
         private Garment _hovered;
-        private bool _crossHovered;
+        private GarmentPart _hoveredPart;
+        private bool _pressedButton;    // el clic anterior fue en la cruz o en la chincheta
         private Garment _pressed;
         private Point _pressedAt;
         private List<Garment> _shown = new List<Garment>();
@@ -89,16 +92,25 @@ namespace CordaWin
         private Spring _dip;            // cuánto cede la cuerda con el peso, y dónde
         private double _dipAt;
         private bool _catchesDrops;
+        // La cuerda puede ser mucho más larga que la pantalla. Las posiciones de las prendas son
+        // siempre las de la pantalla; al desplazarla se mueven todas.
+        private double _offset;
+        private double _length;
+        private double? _glide;         // a dónde se está yendo sola
+        private double _pointer;
+        private double _backdropWidth;  // 0 si no está pintado
         private Garment _copied;
         private DateTime _copiedUntil;
         private string _messageText = "";
         private DateTime _messageUntil;
-        private (double, bool, bool, double, double, double, string)? _ropePainted;
+        private (double, bool, bool, double, double, double, double, string)? _ropePainted;
+        private (int, int, double, bool, double)? _outOfSightPainted;
         private (string, double, bool, double)? _messagePainted;
 
         public event Action<Garment> CopyRequested;
         public event Action<Garment> OpenRequested;
         public event Action<Garment> TakeDownRequested;
+        public event Action<Garment> PinRequested;
         public event Action<Garment> DragRequested;
         public event Action<Garment> MenuRequested;
         /// <summary>La prenda se ha dejado entre estas dos; en los extremos, null.</summary>
@@ -115,10 +127,7 @@ namespace CordaWin
         public Garment Guest => _guest?.Garment;
         public double GuestCenter => _guest?.Target ?? ActualWidth / 2;
 
-        /// <summary>
-        /// Lo transparente de la ventana no recibe nada de lo que se arrastra. Mientras haya
-        /// un botón pulsado se rellena con un color que no se ve, para poder soltar entre prendas.
-        /// </summary>
+        /// <summary>Mientras haya un botón pulsado, para poder soltar entre prendas.</summary>
         public bool CatchesDrops
         {
             get => _catchesDrops;
@@ -126,9 +135,22 @@ namespace CordaWin
             {
                 if (_catchesDrops == value) return;
                 _catchesDrops = value;
-                using (DrawingContext dc = _backdrop.RenderOpen())
-                    if (value) dc.DrawRectangle(Theme.Brush(1, 128, 128, 128), null, new Rect(0, 0, ActualWidth, ActualHeight));
+                PaintBackdrop();
             }
+        }
+
+        /// <summary>
+        /// Lo transparente de la ventana no recibe nada: ni lo que se arrastra ni los dos dedos, que
+        /// moverían el programa de detrás. Cuando hace falta se rellena con un color que no se ve.
+        /// Si no, los clics entre las prendas siguen pasando.
+        /// </summary>
+        private void PaintBackdrop()
+        {
+            double width = _catchesDrops || IsLong ? ActualWidth : 0;
+            if (width == _backdropWidth) return;
+            _backdropWidth = width;
+            using (DrawingContext dc = _backdrop.RenderOpen())
+                if (width > 0) dc.DrawRectangle(Theme.Brush(1, 128, 128, 128), null, new Rect(0, 0, width, ActualHeight));
         }
 
         public LineCanvas()
@@ -136,7 +158,7 @@ namespace CordaWin
             Focusable = true;
             AllowDrop = true;
             FocusVisualStyle = null;
-            _layers = new VisualCollection(this) { _backdrop, _behind, _rope, _knot, _garments, _message };
+            _layers = new VisualCollection(this) { _backdrop, _behind, _rope, _knot, _garments, _outOfSight, _message };
             DrawKnot();
             SizeChanged += (s, e) => { Arrange(true); Step(0); };
             // Con la cuerda recogida no se anima nada: ni CPU ni batería.
@@ -218,6 +240,8 @@ namespace CordaWin
         {
             Hanger hanger = _hangers.Find(h => h.Garment == garment && !h.Fallen);
             Window window = Window.GetWindow(this);
+            // Una que no se ve no cae: lo haría en la pantalla de al lado.
+            if (hanger != null && !IsInSight(hanger)) return;
             // Se respeta "Efectos de animación" de Windows desactivado.
             if (hanger == null || window == null || !IsVisible || !SystemParameters.ClientAreaAnimation) return;
 
@@ -272,12 +296,98 @@ namespace CordaWin
             if (hanger != null) hanger.Sway.Speed += speed;
         }
 
+        // ---------------------------------------------------------------- desplazar la cuerda
+
+        private double Limit => Math.Max(0, _length - ActualWidth);
+        /// <summary>No cabe entera en la pantalla.</summary>
+        public bool IsLong => ActualWidth > 0 && Limit > 0.5;
+        public double Offset => _offset;
+
+        /// <summary>
+        /// Dos dedos sobre el panel táctil: la cuerda va con ellos. Windows añade él mismo la
+        /// inercia, así que en los extremos cede solo un poco y vuelve.
+        /// </summary>
+        /// <param name="distance">Hacia la derecha, positiva.</param>
+        public void Pan(double distance)
+        {
+            if (!IsLong) return;
+            _glide = null;
+            double wanted = _offset - distance;
+            if (wanted < 0 && distance > 0) wanted = Math.Max(Math.Min(_offset, -36), wanted);
+            if (wanted > Limit && distance < 0) wanted = Math.Min(Math.Max(_offset, Limit + 36), wanted);
+            Shift(wanted - _offset);
+        }
+
+        /// <summary>Con la rueda del ratón, que va a saltos: se llega deslizándose.</summary>
+        public void Roll(double distance) => _glide = Clamp((_glide ?? _offset) - distance);
+
+        /// <summary>La trae a la vista, con algo de la vecina.</summary>
+        public void Reveal(Garment garment, bool slide = true)
+        {
+            Hanger hanger = _hangers.Find(h => h.Garment == garment && !h.Fallen);
+            if (hanger == null) return;
+            double half = GarmentArt.Cloth(garment).Width / 2 + SideMargin + 40;
+            double place = hanger.Target + _offset;
+            double from = _glide ?? _offset;
+            double wanted = Clamp(Math.Min(place - half, Math.Max(from, place + half - ActualWidth)));
+            if (wanted == from) return;
+            if (slide) _glide = wanted;
+            else Shift(wanted - _offset);
+        }
+
+        /// <summary>Vuelve al principio.</summary>
+        public void Rewind(bool slide = true)
+        {
+            _glide = slide ? 0 : null;
+            if (!slide) Shift(-_offset);
+        }
+
+        private double Clamp(double offset) => Math.Min(Limit, Math.Max(0, offset));
+
+        private void Shift(double step)
+        {
+            if (step == 0) return;
+            _offset += step;
+            _dipAt -= step;
+            foreach (Hanger h in _hangers)
+            {
+                h.Target -= step;
+                if (h == _carried) continue;    // esa va con el ratón
+                h.X.Value -= step;
+                h.Sway.Speed = Math.Max(-150, Math.Min(150, h.Sway.Speed + step * 0.8));   // la tela se queda un poco atrás
+            }
+        }
+
+        /// <summary>Lo que se mueve sola: vuelve de los extremos, se desliza o sigue a la prenda que se lleva al borde.</summary>
+        private void Drift(double dt)
+        {
+            if (_carried != null && IsLong)
+            {
+                const double zone = 80;
+                double push = _pointer < zone ? (_pointer - zone) / zone : Math.Max(0, (_pointer - (ActualWidth - zone)) / zone);
+                double step = Math.Min(Limit - _offset, Math.Max(-_offset, Math.Max(-1, Math.Min(1, push)) * 1100 * dt));
+                if (push == 0 || step == 0) return;
+                Shift(step);
+                Slide(_pointer);
+                return;
+            }
+            double left = Clamp(_glide ?? _offset) - _offset;
+            if (Math.Abs(left) < 0.4) _glide = null;
+            Shift(Math.Abs(left) < 0.4 ? left : left * Math.Min(1, dt * 11));
+        }
+
+        private bool IsInSight(Hanger hanger)
+        {
+            double half = GarmentArt.Cloth(hanger.Garment).Width / 2 + 30;    // con lo que añade el vaivén
+            return hanger.X.Value > -half && hanger.X.Value < ActualWidth + half;
+        }
+
         // ---------------------------------------------------------------- colocación
 
-        /// <summary>Reparte las prendas por su anchura. Si no caben, se solapan sin salirse.</summary>
+        /// <summary>Reparte las prendas por su anchura: centradas si caben y, si no, a lo largo de una cuerda más larga.</summary>
         private void Arrange(bool jump)
         {
-            if (_hangers.Count == 0 || ActualWidth <= 0) return;
+            if (ActualWidth <= 0) return;
             double[] centers = new double[_hangers.Count];
             double cursor = 0;
             for (int i = 0; i < _hangers.Count; i++)
@@ -288,19 +398,15 @@ namespace CordaWin
                 centers[i] = cursor + width / 2;
                 cursor += width;
             }
-
-
-            double first = centers[0];
-            double span = centers[centers.Length - 1] - first;
-            double edges = cursor - span;
-            double room = Math.Max(0, ActualWidth - SideMargin * 2 - edges);
-            double squeeze = span > room ? room / span : 1.0;
-            double left = (ActualWidth - (span * squeeze + edges)) / 2 + first;
+            _length = _hangers.Count == 0 ? 0 : cursor + SideMargin * 2;
+            if (jump) _offset = Clamp(_offset);
+            double left = Math.Max(SideMargin, (ActualWidth - cursor) / 2) - _offset;
+            PaintBackdrop();
 
             for (int i = 0; i < _hangers.Count; i++)
             {
                 Hanger hanger = _hangers[i];
-                hanger.Target = left + (centers[i] - first) * squeeze;
+                hanger.Target = left + centers[i];
                 if (!jump && hanger.Placed) continue;
                 hanger.X = new Spring { Value = hanger.Target };
                 hanger.Placed = true;
@@ -343,6 +449,12 @@ namespace CordaWin
             double elapsed = Math.Min(0.1, now - _lastFrame);
             if (elapsed <= 0) return;
             _lastFrame = now;
+            Advance(elapsed, now);
+        }
+
+        internal void Advance(double elapsed, double now = 0)
+        {
+            Drift(elapsed);
             // Pasos cortos: los muelles siguen estables aunque se pierda algún fotograma.
             int steps = (int)Math.Ceiling(elapsed / 0.012);
             for (int i = 0; i < steps; i++) Move(elapsed / steps, now);
@@ -422,8 +534,13 @@ namespace CordaWin
                 if (h.Fallen) continue;
                 Garment g = h.Garment;
                 int number = g.Pinned || h == _guest ? 0 : ++loose;
+                if (!IsInSight(h))
+                {
+                    if (h.Root.Opacity > 0) h.Root.Opacity = h.Behind.Opacity = 0;
+                    continue;
+                }
                 GarmentLook look = new GarmentLook(
-                    g == _hovered, g == _hovered && _crossHovered, g == Selected,
+                    g == _hovered, g == _hovered ? _hoveredPart : GarmentPart.Cloth, g == Selected,
                     g == _copied && DateTime.UtcNow < _copiedUntil,
                     ShowNumbers && number <= 9 ? number : 0, h == _guest || h == _carried);
 
@@ -446,7 +563,34 @@ namespace CordaWin
             }
             PlaceKnot();
             DrawRope(dpi);
+            DrawOutOfSight(dpi);
             DrawMessage(dpi);
+        }
+
+        /// <summary>Cuántas esperan a cada lado, para que se sepa que hay más.</summary>
+        internal (int Left, int Right) OutOfSight()
+        {
+            int left = 0, right = 0;
+            foreach (Hanger h in _hangers)
+            {
+                if (h.Fallen || h == _guest) continue;
+                if (h.X.Value < 0) left++;
+                else if (h.X.Value > ActualWidth) right++;
+            }
+            return (left, right);
+        }
+
+        private void DrawOutOfSight(double dpi)
+        {
+            (int left, int right) = OutOfSight();
+            (int, int, double, bool, double) state = (left, right, ActualWidth, Theme.IsLight, dpi);
+            if (_outOfSightPainted == state) return;
+            _outOfSightPainted = state;
+            using (DrawingContext dc = _outOfSight.RenderOpen())
+            {
+                if (left > 0) GarmentArt.DrawLabel(dc, "‹  " + left, new Point(34, ActualHeight - 18), 11.5, dpi);
+                if (right > 0) GarmentArt.DrawLabel(dc, right + "  ›", new Point(ActualWidth - 34, ActualHeight - 18), 11.5, dpi);
+            }
         }
 
         private static void PosePins(Hanger h)
@@ -471,8 +615,10 @@ namespace CordaWin
         private void DrawRope(double dpi)
         {
             double dip = Math.Round(_dip.Value, 1);
-            (double, bool, bool, double, double, double, string) state =
-                (ActualWidth, _hangers.Count == 0, Theme.IsLight, dpi, dip, dip == 0 ? 0 : _dipAt, Texts.Language);
+            // El trenzado corre con la cuerda. Se mide en gruesos del trazo, y se repite cada 3,4.
+            double braid = Math.Round((_offset / BraidWidth % 3.4 + 3.4) % 3.4, 1);
+            (double, bool, bool, double, double, double, double, string) state =
+                (ActualWidth, _hangers.Count == 0, Theme.IsLight, dpi, dip, dip == 0 ? 0 : _dipAt, braid, Texts.Language);
             if (_ropePainted == state) return;
             _ropePainted = state;
 
@@ -497,9 +643,9 @@ namespace CordaWin
                 dc.DrawGeometry(null, new Pen(Theme.Brush(Color.FromRgb(138, 104, 62)), 3.8), path);
                 dc.DrawGeometry(null, new Pen(Theme.Brush(Color.FromRgb(196, 160, 108)), 2.8), path);
                 // Los cabos trenzados
-                dc.DrawGeometry(null, new Pen(Theme.Brush(Color.FromRgb(232, 206, 160)), 1.7)
+                dc.DrawGeometry(null, new Pen(Theme.Brush(Color.FromRgb(232, 206, 160)), BraidWidth)
                 {
-                    DashStyle = new DashStyle(new double[] { 1.5, 1.9 }, 0),
+                    DashStyle = new DashStyle(new double[] { 1.5, 1.9 }, braid),
                     DashCap = PenLineCap.Round
                 }, path);
 
@@ -557,20 +703,24 @@ namespace CordaWin
 
         // ---------------------------------------------------------------- ratón
 
-        private Hanger Find(Point p, out bool cross)
+        internal Garment GarmentAt(Point p, out GarmentPart part) => Find(p, out part)?.Garment;
+
+        private Hanger Find(Point p, out GarmentPart part)
         {
-            cross = false;
+            part = GarmentPart.Cloth;
             // Del dibujo de encima al de abajo.
             for (int i = _garments.Children.Count - 1; i >= 0; i--)
             {
                 Hanger h = _hangers.Find(x => x.Root == _garments.Children[i]);
-                if (h == null || h.Fallen || h == _guest) continue;
+                if (h == null || h.Fallen || h == _guest || !IsInSight(h)) continue;
                 Matrix m = Placement(h);
                 if (!m.HasInverse) continue;
                 m.Invert();
                 Point local = m.Transform(p);
-                if (!GarmentArt.Cloth(h.Garment).Contains(local)) continue;
-                cross = (local - GarmentArt.Cross(h.Garment)).Length <= 12;
+                // Los dos botones asoman por fuera de la prenda.
+                if ((local - GarmentArt.PinButton(h.Garment)).Length <= 12) part = GarmentPart.Pin;
+                else if (!h.Garment.Pinned && (local - GarmentArt.Cross(h.Garment)).Length <= 12) part = GarmentPart.Cross;
+                else if (!GarmentArt.Cloth(h.Garment).Contains(local)) continue;
                 return h;
             }
             return null;
@@ -580,7 +730,7 @@ namespace CordaWin
         {
             _pressed = null;
             StopCarrying();
-            _crossHovered = false;
+            _hoveredPart = GarmentPart.Cloth;
             if (_hovered == null) return;
             _hovered = null;
             Stack();
@@ -597,7 +747,12 @@ namespace CordaWin
                 else ReleaseMouseCapture();
                 return;
             }
-            Hanger hanger = Find(p, out _crossHovered);
+            Hover(p);
+        }
+
+        private void Hover(Point p)
+        {
+            Hanger hanger = Find(p, out _hoveredPart);
             if (hanger?.Garment != _hovered)
             {
                 _hovered = hanger?.Garment;
@@ -605,6 +760,24 @@ namespace CordaWin
                 Stack();
             }
             Cursor = hanger != null ? Cursors.Hand : Cursors.Arrow;
+        }
+
+        /// <summary>
+        /// La rueda del ratón gira a golpes de 120; un panel táctil manda valores sueltos, y con dos
+        /// dedos hacia arriba o hacia abajo no se le pide nada a la cuerda.
+        /// </summary>
+        protected override void OnMouseWheel(MouseWheelEventArgs e)
+        {
+            e.Handled = true;
+            if (e.Delta % 120 == 0) Roll(e.Delta * 1.2);
+        }
+
+        /// <param name="delta">Lo que manda Windows: positivo cuando se quiere ver lo que hay a la derecha.</param>
+        public void WheelSideways(int delta)
+        {
+            if (delta % 120 == 0) Roll(-delta * 1.2);
+            else Pan(-delta * 0.9);
+            if (_carried == null && _pressed == null && IsMouseOver) Hover(Mouse.GetPosition(this));
         }
 
         protected override void OnMouseLeave(MouseEventArgs e)
@@ -619,9 +792,16 @@ namespace CordaWin
         {
             _pressed = null;
             _pressedAt = p;
-            Hanger hanger = Find(p, out bool cross);
-            if (hanger == null) return;
-            if (cross) TakeDownRequested?.Invoke(hanger.Garment);
+            Hanger hanger = Find(p, out GarmentPart part);
+            // Al fijarla se va a otro sitio: el segundo clic seguido caería en la que ocupa el suyo.
+            bool stray = clicks > 1 && _pressedButton;
+            if (clicks == 1) _pressedButton = part != GarmentPart.Cloth;
+            if (hanger == null || stray) return;
+            if (part == GarmentPart.Cross) TakeDownRequested?.Invoke(hanger.Garment);
+            else if (part == GarmentPart.Pin)
+            {
+                if (clicks == 1) PinRequested?.Invoke(hanger.Garment);
+            }
             else if (clicks == 2) OpenRequested?.Invoke(hanger.Garment);
             else
             {
@@ -667,7 +847,7 @@ namespace CordaWin
                 if (_carried == null) return;
                 _grip = _carried.X.Value - _pressedAt.X;
                 _hovered = _carried.Garment;
-                _crossHovered = false;
+                _hoveredPart = GarmentPart.Cloth;
                 Stack();
             }
 
@@ -680,11 +860,13 @@ namespace CordaWin
                 return;
             }
 
-            Slide(p.X + _grip);
+            Slide(p.X);
         }
 
-        private void Slide(double x)
+        private void Slide(double pointer)
         {
+            _pointer = pointer;
+            double x = pointer + _grip;
             // La tela se queda atrás al correr.
             _carried.Sway.Speed -= Math.Max(-25, Math.Min(25, (x - _carried.X.Value) * 1.5));
             _carried.X = new Spring { Value = x };
@@ -735,6 +917,8 @@ namespace CordaWin
         {
             // Mientras se decide qué hacer con lo anterior, no se admite nada más.
             if (garment == null || _guest != null) return false;
+            _grip = 0;
+            _pointer = x;
             _carried = _hangers.Find(h => h.Garment == garment && !h.Fallen);
             if (_carried == null)
             {

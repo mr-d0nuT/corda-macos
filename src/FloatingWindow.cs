@@ -43,14 +43,15 @@ namespace CordaWin
 
             DockPanel body = new DockPanel();
             body.Children.Add(header);
-            if (garment.Kind == GarmentKind.Picture)
+            System.Windows.Media.Imaging.BitmapSource picture = garment.Picture;    // puede tener que leerse del archivo
+            if (picture != null)
             {
-                Image image = new Image { Source = garment.Picture, Stretch = Stretch.Uniform };
+                Image image = new Image { Source = picture, Stretch = Stretch.Uniform };
                 RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
                 body.Children.Add(image);
-                double scale = Math.Min(1.0, Math.Min(620.0 / garment.Picture.PixelWidth, 440.0 / garment.Picture.PixelHeight));
-                Width = Math.Max(MinWidth, garment.Picture.PixelWidth * scale + 40);
-                Height = Math.Max(MinHeight, garment.Picture.PixelHeight * scale + 72);
+                double scale = Math.Min(1.0, Math.Min(620.0 / picture.PixelWidth, 440.0 / picture.PixelHeight));
+                Width = Math.Max(MinWidth, picture.PixelWidth * scale + 40);
+                Height = Math.Max(MinHeight, picture.PixelHeight * scale + 72);
             }
             else
             {

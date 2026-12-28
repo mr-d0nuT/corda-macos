@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows.Media.Imaging;
 
 namespace CordaWin
 {
@@ -12,15 +15,17 @@ namespace CordaWin
         public bool HangNotes { get; set; } = true;
         public bool HangLinks { get; set; } = true;
         public bool HangFiles { get; set; } = true;
-        /// <summary>"es", "ca" o null para seguir el idioma de Windows.</summary>
+        /// <summary>Las capturas no se quedan en su carpeta: el archivo se guarda en la de Corda.</summary>
+        public bool ScreenshotsOnlyHere { get; set; }
+        public EdgeSettings Edges { get; set; } = new EdgeSettings();
+        /// <summary>"es", "ca", "en" o null para seguir el idioma de Windows.</summary>
         public string Language { get; set; }
         public bool CheckUpdates { get; set; } = true;
         public DateTime LastUpdateCheck { get; set; }
     }
 
     /// <summary>
-    /// Ajustes, prendas fijadas y archivos movidos o copiados a la cuerda, en
-    /// %LOCALAPPDATA%\Corda. Lo demás no se guarda: desaparece al cerrar la aplicación.
+    /// Los ajustes y todo lo que cuelga, que sigue ahí al reiniciar, en %LOCALAPPDATA%\Corda.
     /// </summary>
     internal sealed class Storage
     {
@@ -36,6 +41,11 @@ namespace CordaWin
             public string[] Files { get; set; }
             public string[] MovedFrom { get; set; }
             public bool FilesAreCopies { get; set; }
+            // Desde la 2.4
+            public string Spare { get; set; }
+            public bool OnlyHere { get; set; }
+            public string Fingerprint { get; set; }
+            public string RecognizedText { get; set; }
         }
 
         private readonly string _folder;
@@ -53,9 +63,15 @@ namespace CordaWin
         public string CopiesFolder => Path.Combine(_folder, "Archivos");
         public string UpdatesFolder => Path.Combine(_folder, "Actualizacion");
         private string SettingsFile => Path.Combine(_folder, "ajustes.json");
+        /// <summary>Se llama así porque hasta la 2.3 solo se guardaba lo fijado.</summary>
         private string KeptFile => Path.Combine(_folder, "fijadas.json");
 
-        public Settings LoadSettings() => Load<Settings>(SettingsFile) ?? new Settings();
+        public Settings LoadSettings()
+        {
+            Settings settings = Load<Settings>(SettingsFile) ?? new Settings();
+            settings.Edges ??= new EdgeSettings();
+            return settings;
+        }
 
         /// <summary>El instalador apunta en qué idioma se ha usado. Cuenta una vez, y nunca por delante del menú.</summary>
         public void TakeInstallerLanguage(Settings settings, string note)
@@ -83,35 +99,50 @@ namespace CordaWin
                 {
                     Pinned = g.Pinned, Files = g.Files, MovedFrom = g.MovedFrom, FilesAreCopies = g.FilesAreCopies,
                     Kind = g.Kind, Title = g.Title, Text = g.Text,
-                    FilePath = g.FilePath, FileIsCached = g.FileIsCached, HungAt = g.HungAt
+                    FilePath = g.FilePath, FileIsCached = g.FileIsCached, HungAt = g.HungAt,
+                    Spare = g.Spare, OnlyHere = g.OnlyHere, Fingerprint = g.Fingerprint, RecognizedText = g.RecognizedText
                 });
             }
             Save(KeptFile, records);
         }
 
+        /// <summary>Las imágenes se leen a la vez en todos los núcleos: con cientos colgadas, una detrás de otra tardaría.</summary>
         public List<Garment> LoadKept()
         {
-            List<Garment> garments = new List<Garment>();
-            foreach (KeptRecord r in Load<List<KeptRecord>>(KeptFile) ?? new List<KeptRecord>())
+            List<KeptRecord> records = Load<List<KeptRecord>>(KeptFile) ?? new List<KeptRecord>();
+            // Las que se quedan enteras en memoria son las últimas en llegar.
+            HashSet<KeptRecord> recent = new HashSet<KeptRecord>(records.Where(r => r.Kind == GarmentKind.Picture)
+                .OrderByDescending(r => r.HungAt).Take(Clothesline.WholePictures));
+            Garment[] garments = new Garment[records.Count];
+            Parallel.For(0, records.Count, i => garments[i] = Restore(records[i], recent.Contains(records[i])));
+            return garments.Where(g => g != null).ToList();
+        }
+
+        private Garment Restore(KeptRecord r, bool whole)
+        {
+            Garment g = new Garment
             {
-                Garment g = new Garment
-                {
-                    Kind = r.Kind, Title = r.Title ?? "", Text = r.Text ?? "", Pinned = r.Pinned,
-                    FilePath = _current(r.FilePath), FileIsCached = r.FileIsCached, HungAt = r.HungAt,
-                    Files = Array.ConvertAll(r.Files ?? Array.Empty<string>(), path => _current(path)), MovedFrom = r.MovedFrom, FilesAreCopies = r.FilesAreCopies
-                };
-                // Un archivo que falta no se descarta: puede estar en un disco sin conectar.
-                if (g.Kind == GarmentKind.File && g.Files.Length == 0) continue;
-                if (g.Kind == GarmentKind.Picture)
-                {
-                    try { g.Picture = g.HasFile ? Pictures.Decode(File.ReadAllBytes(g.FilePath)) : null; }
-                    catch { }
-                    if (g.Picture == null) continue;
-                    g.Fingerprint = Pictures.Fingerprint(g.Picture);
-                }
-                garments.Add(g);
-            }
-            return garments;
+                Kind = r.Kind, Title = r.Title ?? "", Text = r.Text ?? "", Pinned = r.Pinned,
+                FilePath = _current(r.FilePath), FileIsCached = r.FileIsCached, HungAt = r.HungAt,
+                Spare = _current(r.Spare), OnlyHere = r.OnlyHere, RecognizedText = r.RecognizedText,
+                Files = Array.ConvertAll(r.Files ?? Array.Empty<string>(), path => _current(path)), MovedFrom = r.MovedFrom, FilesAreCopies = r.FilesAreCopies
+            };
+            // Un archivo que falta no se descarta: puede estar en un disco sin conectar.
+            if (g.Kind == GarmentKind.File) return g.Files.Length > 0 ? g : null;
+            if (g.Kind != GarmentKind.Picture) return g;
+            BitmapSource picture = Decode(g.FilePath) ?? Decode(g.Spare);
+            if (picture == null) return null;
+            g.Picture = picture;
+            g.Fingerprint = string.IsNullOrEmpty(r.Fingerprint) ? Pictures.Fingerprint(picture) : r.Fingerprint;
+            g.Thumbnail = GarmentArt.Thumbnail(g);
+            if (!whole) g.Lighten();
+            return g;
+        }
+
+        private static BitmapSource Decode(string path)
+        {
+            try { return File.Exists(path) ? Pictures.Decode(File.ReadAllBytes(path)) : null; }
+            catch { return null; }
         }
 
         /// <summary>Borra de la caché las copias de sesiones anteriores que ya no cuelgan.</summary>
@@ -119,7 +150,7 @@ namespace CordaWin
         {
             try
             {
-                foreach (string file in Directory.GetFiles(CacheFolder, "captura_*.png"))
+                foreach (string file in Directory.GetFiles(CacheFolder, "captura_*"))
                 {
                     if (keep.Contains(file) || File.GetLastWriteTimeUtc(file) > DateTime.UtcNow.AddDays(-1)) continue;
                     try { File.Delete(file); }

@@ -9,6 +9,7 @@ namespace CordaWin
     {
         public const int WmHotkey = 0x0312;
         public const int WmClipboardUpdate = 0x031D;
+        public const int WmMouseHWheel = 0x020E;
         public const uint ModAlt = 0x0001;
         public const uint ModControl = 0x0002;
         public const uint ModNoRepeat = 0x4000;
@@ -56,6 +57,8 @@ namespace CordaWin
 
         /// <summary>Algún botón del ratón está pulsado, en cualquier programa.</summary>
         public static bool IsMouseButtonDown() => GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0;
+
+        public static bool IsControlDown() => GetAsyncKeyState(0x11) < 0;
 
         /// <summary>Hay un juego, un vídeo o una presentación a pantalla completa.</summary>
         public static bool IsFullScreenBusy()

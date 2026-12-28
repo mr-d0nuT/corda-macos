@@ -38,12 +38,12 @@ namespace CordaWin
             storage.TakeInstallerLanguage(settings, Path.Combine(AppContext.BaseDirectory, "idioma.txt"));
             Use(settings.Language);
             Clothesline line = new Clothesline();
-            Intake intake = new Intake(line, settings, storage.CacheFolder);
+            FileKeeper keeper = new FileKeeper(movedFolder, storage.CopiesFolder);
+            Intake intake = new Intake(line, settings, storage.CacheFolder, keeper);
             SystemMessages messages = new SystemMessages();
             ClipboardInbox clipboard = new ClipboardInbox(messages, () => settings.HangPictures);
             ScreenshotInbox screenshots = new ScreenshotInbox(ScreenshotInbox.DefaultFolders());
-            FileKeeper keeper = new FileKeeper(movedFolder, storage.CopiesFolder);
-            MainWindow window = new MainWindow(line, clipboard, messages, keeper);
+            MainWindow window = new MainWindow(line, clipboard, messages, keeper, storage.CacheFolder);
             StartupShortcut startup = StartupShortcut.ForThisUser();
             TrayIcon tray = new TrayIcon(settings, startup);
             UpdateWatcher updates = new UpdateWatcher(new Updater(storage.UpdatesFolder), settings, startup);
@@ -54,12 +54,12 @@ namespace CordaWin
             {
                 inUse.UnionWith(garment.Files);
                 if (garment.Kind != GarmentKind.Picture) continue;
-                garment.Thumbnail = GarmentArt.Thumbnail(garment);
                 inUse.Add(garment.FilePath);
-                window.ReadText(garment);
+                if (garment.Spare != null) inUse.Add(garment.Spare);
             }
             line.Restore(kept);
-            line.Changed += () => storage.SaveKept(line.Kept);
+            line.Changed += () => storage.SaveKept(line.InOrder(""));
+            window.ReadTexts(kept);
             _ = Task.Run(() =>
             {
                 storage.CleanCache(inUse);
@@ -81,6 +81,11 @@ namespace CordaWin
             tray.SettingsChanged += () => storage.SaveSettings(settings);
             tray.UpdateRequested += () => updates.Check(true);
             tray.QuitRequested += app.Shutdown;
+            TouchpadEdges edges = new TouchpadEdges();
+            edges.LineRequested += window.Toggle;
+            edges.SearchRequested += () => window.OpenLine(true, true);
+            edges.Apply(settings.Edges);
+            tray.EdgesChanged += () => edges.Apply(settings.Edges);
             updates.SettingsChanged += () => storage.SaveSettings(settings);
             updates.InstallerStarted += app.Shutdown;
 
@@ -89,7 +94,7 @@ namespace CordaWin
 
             // Se asoma un momento al arrancar, para que se vea dónde está.
             app.Dispatcher.BeginInvoke(new Action(() => window.OpenLine(false, false, 2.5)), DispatcherPriority.ApplicationIdle);
-            return new Resources(messages, screenshots, tray);
+            return new Resources(messages, screenshots, edges, tray);
         }
 
         private sealed class Resources : IDisposable

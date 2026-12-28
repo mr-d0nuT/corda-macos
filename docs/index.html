@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Corda para Windows</title>
-  <meta name="description" content="Tiende en el borde de la pantalla tus capturas, tus archivos y todo lo que copias. Para Windows 10 y 11, en castellano y catalán." />
+  <meta name="description" content="Tiende en el borde de la pantalla tus capturas, tus archivos y todo lo que copias. Para Windows 10 y 11, en castellano, catalán e inglés." />
   <style>
     :root {
       --sky: #dfe8ee; --paper: #faf5ea; --ink: #2f2a23; --soft: #6b6355;
@@ -38,7 +38,7 @@
     .sheet .tag { position: absolute; top: 117px; left: 50%; transform: translateX(-50%); padding: 1px 8px; border-radius: 4px; background: var(--paper); box-shadow: 0 3px 7px rgba(50, 40, 20, .24); font-size: 12px; font-weight: 600; white-space: nowrap; }
     .sheet .pin.l, .garment.sheet::before { left: 41px; }
     .garment.sheet::after { content: none; }
-    .sheet .cross { right: 0; top: 4px; }
+    .sheet .cross { right: -4px; top: 14px; }
     .gone .tag { opacity: 0; transition: opacity .3s .2s; }
     .language { position: absolute; right: 16px; bottom: 0; z-index: 4; display: flex; gap: 4px; }
     .language button { padding: 4px 10px; border: 0; border-radius: 6px; background: none; color: var(--denim-dark); font: 600 .88rem "Segoe UI", sans-serif; cursor: pointer; }
@@ -50,7 +50,7 @@
     .pin { position: absolute; top: -22px; width: 19px; height: 40px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-9 -22 19 40' stroke-linecap='round' stroke-linejoin='round'><linearGradient id='g0' x1='0' y1='0' x2='0.75' y2='0.55'><stop offset='0' stop-color='%23fce4b8'/><stop offset='1' stop-color='%23ecc78e'/></linearGradient><path d='M-5.6,-17.7L-5.6,-17.7 -6.9,-16.8 -6.2,-8.8 -5.7,-6 -6,-2.9 -5.9,0.1 -5.9,2.1 -5.6,4 -5.5,5.5 -4.1,14.8 -2.9,15.5 2.9,15.5 3.3,14.8 2.7,5.5 2.6,4 2.5,2.1 2.5,0.1 2.4,-2.9 2.7,-6 2.2,-8.8 1.3,-16.8 0.6,-17.7 -5.6,-17.7z' fill='%23000000' fill-opacity='0.09'/><path d='M0.6,-17.7L0.6,-17.7 1.3,-16.8 2.2,-8.8 2.7,-6 2.4,-2.9 2.5,0.1 2.5,2.1 2.6,4 2.7,5.5 3.3,14.8 2.9,15.5 3.7,15.3 4.6,14.4 5,4.7 4.7,3.3 4.3,1.5 4.8,-0.7 4.5,-3.6 4.3,-6.5 4,-9.4 2.7,-17.2 1.6,-18 0.6,-17.7z' fill='%23000000' fill-opacity='0.09'/><path d='M-4.9,-16.9L-4.9,-16.9 -6.2,-16 -5.5,-8 -5,-5.2 -5.3,-2.1 -5.2,0.9 -5.2,2.9 -4.9,4.8 -4.8,6.3 -3.4,15.6 -2.2,16.3 3.6,16.3 4,15.6 3.4,6.3 3.3,4.8 3.2,2.9 3.2,0.9 3.1,-2.1 3.4,-5.2 2.9,-8 2,-16 1.3,-16.9 -4.9,-16.9z' fill='%23000000' fill-opacity='0.09'/><path d='M1.3,-16.9L1.3,-16.9 2,-16 2.9,-8 3.4,-5.2 3.1,-2.1 3.2,0.9 3.2,2.9 3.3,4.8 3.4,6.3 4,15.6 3.6,16.3 4.4,16.1 5.3,15.2 5.7,5.5 5.4,4.1 5,2.3 5.5,0.1 5.2,-2.8 5,-5.7 4.7,-8.6 3.4,-16.4 2.3,-17.2 1.3,-16.9z' fill='%23000000' fill-opacity='0.09'/><path d='M-4.2,-16.1L-4.2,-16.1 -5.5,-15.2 -4.8,-7.2 -4.3,-4.4 -4.6,-1.3 -4.5,1.7 -4.5,3.7 -4.2,5.6 -4.1,7.1 -2.7,16.4 -1.5,17.1 4.3,17.1 4.7,16.4 4.1,7.1 4,5.6 3.9,3.7 3.9,1.7 3.8,-1.3 4.1,-4.4 3.6,-7.2 2.7,-15.2 2,-16.1 -4.2,-16.1z' fill='%23000000' fill-opacity='0.09'/><path d='M2,-16.1L2,-16.1 2.7,-15.2 3.6,-7.2 4.1,-4.4 3.8,-1.3 3.9,1.7 3.9,3.7 4,5.6 4.1,7.1 4.7,16.4 4.3,17.1 5.1,16.9 6,16 6.4,6.3 6.1,4.9 5.7,3.1 6.2,0.9 5.9,-2 5.7,-4.9 5.4,-7.8 4.1,-15.6 3,-16.4 2,-16.1z' fill='%23000000' fill-opacity='0.09'/><path d='M-5,-8L4.4,-8' fill='none' stroke='%234e5058' stroke-width='5.4'/><path d='M-4.7,-8L4.4,-8' fill='none' stroke='%23bcc0c8' stroke-width='4.2'/><path d='M6.3,-8L6.3,-7.5 6.2,-6.9 6,-6.5 5.7,-6.1 5.5,-5.8 5.1,-5.5 4.8,-5.4L4.4,-5.3L4,-5.4 3.7,-5.5 3.3,-5.8 3.1,-6.1 2.8,-6.5 2.6,-6.9 2.5,-7.5L2.5,-8L2.5,-8.5 2.6,-9.1 2.8,-9.5 3.1,-9.9 3.3,-10.2 3.7,-10.5 4,-10.6L4.4,-10.7L4.8,-10.6 5.1,-10.5 5.5,-10.2 5.7,-9.9 6,-9.5 6.2,-9.1 6.3,-8.5L6.3,-8z' fill='%23bcc0c8' stroke='%234e5058' stroke-width='0.7'/><path d='M5.2,-8L5.1,-7.5 5,-7.1 4.7,-6.8 4.6,-6.7L4.4,-6.7L4.2,-6.7 4.1,-6.8 3.8,-7.1 3.7,-7.5L3.6,-8L3.7,-8.5 3.8,-8.9 4.1,-9.2 4.2,-9.3L4.4,-9.3L4.6,-9.3 4.7,-9.2 5,-8.9 5.1,-8.5L5.2,-8z' fill='%233a322a' stroke='%234e5058' stroke-width='0.4'/><path d='M-0.4,-18.9L-0.4,-18.9 0.3,-18 1.2,-10 1.7,-7.2 1.4,-4.1 1.5,-1.1 1.5,0.9 1.6,2.8 1.7,4.3 2.3,13.6 1.9,14.3 2.7,14.1 3.6,13.2 4,3.5 3.7,2.1 3.3,0.3 3.8,-1.9 3.5,-4.8 3.3,-7.7 3,-10.6 1.7,-18.4 0.6,-19.2 -0.4,-18.9z' fill='%23ae7c46' stroke='%236c4822' stroke-opacity='0.55' stroke-width='0.55'/><path d='M-6.6,-18.9L-6.6,-18.9 -0.4,-18.9 0.6,-19.2 -5.6,-19.2 -6.6,-18.9z' fill='%23fce4b8' stroke='%236c4822' stroke-opacity='0.55' stroke-width='0.55'/><path d='M-6.6,-18.9L-6.6,-18.9 -7.9,-18 -7.2,-10 -6.7,-7.2 -7,-4.1 -6.9,-1.1 -6.9,0.9 -6.6,2.8 -6.5,4.3 -5.1,13.6 -3.9,14.3 1.9,14.3 2.3,13.6 1.7,4.3 1.6,2.8 1.5,0.9 1.5,-1.1 1.4,-4.1 1.7,-7.2 1.2,-10 0.3,-18 -0.4,-18.9 -6.6,-18.9z' fill='url(%23g0)' stroke='%236c4822' stroke-opacity='0.55' stroke-width='0.55'/><path d='M-4.7,-18L-3.6,-10' fill='none' stroke='%23ae7c46' stroke-opacity='0.31' stroke-width='0.5'/><path d='M-1.9,-18L-1.5,-10' fill='none' stroke='%23ae7c46' stroke-opacity='0.31' stroke-width='0.5'/><path d='M-3.4,-1.1L-2.3,13.6' fill='none' stroke='%23ae7c46' stroke-opacity='0.31' stroke-width='0.5'/><path d='M-1.1,-4.1L-0.2,13.6' fill='none' stroke='%23ae7c46' stroke-opacity='0.31' stroke-width='0.5'/><path d='M-7,-18L-6.3,-10' fill='none' stroke='%23fffcf2' stroke-opacity='0.67' stroke-width='0.7'/><path d='M-6,-1.1L-4.3,13.6' fill='none' stroke='%23fffcf2' stroke-opacity='0.67' stroke-width='0.7'/><path d='' fill='none' stroke='%234e5058' stroke-width='2.3'/><path d='' fill='none' stroke='%23bcc0c8' stroke-width='1.4'/><path d='M-6.7,-7.6L1.5,-7.6' fill='none' stroke='%23f6f8fb' stroke-width='0.5'/></svg>"); z-index: 2; }
     .pin.l, .garment::before { left: 9px; } .pin.r, .garment::after { right: 9px; }
     .kept .pin { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-9 -22 19 40' stroke-linecap='round' stroke-linejoin='round'><linearGradient id='g0' x1='0' y1='0' x2='0.75' y2='0.55'><stop offset='0' stop-color='%23f68e74'/><stop offset='1' stop-color='%23dc5840'/></linearGradient><path d='M-5.6,-17.7L-5.6,-17.7 -6.9,-16.8 -6.2,-8.8 -5.7,-6 -6,-2.9 -5.9,0.1 -5.9,2.1 -5.6,4 -5.5,5.5 -4.1,14.8 -2.9,15.5 2.9,15.5 3.3,14.8 2.7,5.5 2.6,4 2.5,2.1 2.5,0.1 2.4,-2.9 2.7,-6 2.2,-8.8 1.3,-16.8 0.6,-17.7 -5.6,-17.7z' fill='%23000000' fill-opacity='0.09'/><path d='M0.6,-17.7L0.6,-17.7 1.3,-16.8 2.2,-8.8 2.7,-6 2.4,-2.9 2.5,0.1 2.5,2.1 2.6,4 2.7,5.5 3.3,14.8 2.9,15.5 3.7,15.3 4.6,14.4 5,4.7 4.7,3.3 4.3,1.5 4.8,-0.7 4.5,-3.6 4.3,-6.5 4,-9.4 2.7,-17.2 1.6,-18 0.6,-17.7z' fill='%23000000' fill-opacity='0.09'/><path d='M-4.9,-16.9L-4.9,-16.9 -6.2,-16 -5.5,-8 -5,-5.2 -5.3,-2.1 -5.2,0.9 -5.2,2.9 -4.9,4.8 -4.8,6.3 -3.4,15.6 -2.2,16.3 3.6,16.3 4,15.6 3.4,6.3 3.3,4.8 3.2,2.9 3.2,0.9 3.1,-2.1 3.4,-5.2 2.9,-8 2,-16 1.3,-16.9 -4.9,-16.9z' fill='%23000000' fill-opacity='0.09'/><path d='M1.3,-16.9L1.3,-16.9 2,-16 2.9,-8 3.4,-5.2 3.1,-2.1 3.2,0.9 3.2,2.9 3.3,4.8 3.4,6.3 4,15.6 3.6,16.3 4.4,16.1 5.3,15.2 5.7,5.5 5.4,4.1 5,2.3 5.5,0.1 5.2,-2.8 5,-5.7 4.7,-8.6 3.4,-16.4 2.3,-17.2 1.3,-16.9z' fill='%23000000' fill-opacity='0.09'/><path d='M-4.2,-16.1L-4.2,-16.1 -5.5,-15.2 -4.8,-7.2 -4.3,-4.4 -4.6,-1.3 -4.5,1.7 -4.5,3.7 -4.2,5.6 -4.1,7.1 -2.7,16.4 -1.5,17.1 4.3,17.1 4.7,16.4 4.1,7.1 4,5.6 3.9,3.7 3.9,1.7 3.8,-1.3 4.1,-4.4 3.6,-7.2 2.7,-15.2 2,-16.1 -4.2,-16.1z' fill='%23000000' fill-opacity='0.09'/><path d='M2,-16.1L2,-16.1 2.7,-15.2 3.6,-7.2 4.1,-4.4 3.8,-1.3 3.9,1.7 3.9,3.7 4,5.6 4.1,7.1 4.7,16.4 4.3,17.1 5.1,16.9 6,16 6.4,6.3 6.1,4.9 5.7,3.1 6.2,0.9 5.9,-2 5.7,-4.9 5.4,-7.8 4.1,-15.6 3,-16.4 2,-16.1z' fill='%23000000' fill-opacity='0.09'/><path d='M-5,-8L4.4,-8' fill='none' stroke='%234e5058' stroke-width='5.4'/><path d='M-4.7,-8L4.4,-8' fill='none' stroke='%23bcc0c8' stroke-width='4.2'/><path d='M6.3,-8L6.3,-7.5 6.2,-6.9 6,-6.5 5.7,-6.1 5.5,-5.8 5.1,-5.5 4.8,-5.4L4.4,-5.3L4,-5.4 3.7,-5.5 3.3,-5.8 3.1,-6.1 2.8,-6.5 2.6,-6.9 2.5,-7.5L2.5,-8L2.5,-8.5 2.6,-9.1 2.8,-9.5 3.1,-9.9 3.3,-10.2 3.7,-10.5 4,-10.6L4.4,-10.7L4.8,-10.6 5.1,-10.5 5.5,-10.2 5.7,-9.9 6,-9.5 6.2,-9.1 6.3,-8.5L6.3,-8z' fill='%23bcc0c8' stroke='%234e5058' stroke-width='0.7'/><path d='M5.2,-8L5.1,-7.5 5,-7.1 4.7,-6.8 4.6,-6.7L4.4,-6.7L4.2,-6.7 4.1,-6.8 3.8,-7.1 3.7,-7.5L3.6,-8L3.7,-8.5 3.8,-8.9 4.1,-9.2 4.2,-9.3L4.4,-9.3L4.6,-9.3 4.7,-9.2 5,-8.9 5.1,-8.5L5.2,-8z' fill='%233a322a' stroke='%234e5058' stroke-width='0.4'/><path d='M-0.4,-18.9L-0.4,-18.9 0.3,-18 1.2,-10 1.7,-7.2 1.4,-4.1 1.5,-1.1 1.5,0.9 1.6,2.8 1.7,4.3 2.3,13.6 1.9,14.3 2.7,14.1 3.6,13.2 4,3.5 3.7,2.1 3.3,0.3 3.8,-1.9 3.5,-4.8 3.3,-7.7 3,-10.6 1.7,-18.4 0.6,-19.2 -0.4,-18.9z' fill='%23922c1e' stroke='%23601a10' stroke-opacity='0.55' stroke-width='0.55'/><path d='M-6.6,-18.9L-6.6,-18.9 -0.4,-18.9 0.6,-19.2 -5.6,-19.2 -6.6,-18.9z' fill='%23f68e74' stroke='%23601a10' stroke-opacity='0.55' stroke-width='0.55'/><path d='M-6.6,-18.9L-6.6,-18.9 -7.9,-18 -7.2,-10 -6.7,-7.2 -7,-4.1 -6.9,-1.1 -6.9,0.9 -6.6,2.8 -6.5,4.3 -5.1,13.6 -3.9,14.3 1.9,14.3 2.3,13.6 1.7,4.3 1.6,2.8 1.5,0.9 1.5,-1.1 1.4,-4.1 1.7,-7.2 1.2,-10 0.3,-18 -0.4,-18.9 -6.6,-18.9z' fill='url(%23g0)' stroke='%23601a10' stroke-opacity='0.55' stroke-width='0.55'/><path d='M-4.7,-18L-3.6,-10' fill='none' stroke='%23922c1e' stroke-opacity='0.31' stroke-width='0.5'/><path d='M-1.9,-18L-1.5,-10' fill='none' stroke='%23922c1e' stroke-opacity='0.31' stroke-width='0.5'/><path d='M-3.4,-1.1L-2.3,13.6' fill='none' stroke='%23922c1e' stroke-opacity='0.31' stroke-width='0.5'/><path d='M-1.1,-4.1L-0.2,13.6' fill='none' stroke='%23922c1e' stroke-opacity='0.31' stroke-width='0.5'/><path d='M-7,-18L-6.3,-10' fill='none' stroke='%23fffcf2' stroke-opacity='0.67' stroke-width='0.7'/><path d='M-6,-1.1L-4.3,13.6' fill='none' stroke='%23fffcf2' stroke-opacity='0.67' stroke-width='0.7'/><path d='' fill='none' stroke='%234e5058' stroke-width='2.3'/><path d='' fill='none' stroke='%23bcc0c8' stroke-width='1.4'/><path d='M-6.7,-7.6L1.5,-7.6' fill='none' stroke='%23f6f8fb' stroke-width='0.5'/></svg>"); }
-    .cross { position: absolute; right: 12px; top: 20px; z-index: 3; width: 24px; height: 24px; padding: 0; border: 1px solid #fff; border-radius: 50%; background: #342e28; color: #fff; font: 13px/1 "Segoe UI", sans-serif; cursor: pointer; }
+    .cross { position: absolute; right: -12px; top: 20px; z-index: 3; width: 24px; height: 24px; padding: 0; border: 1px solid #fff; border-radius: 50%; background: #342e28; color: #fff; font: 13px/1 "Segoe UI", sans-serif; cursor: pointer; }
     .cross:hover { background: var(--red); }
     .cross:focus-visible, .button:focus-visible, #again:focus-visible { outline: 3px solid #deb26c; outline-offset: 2px; }
 
@@ -104,62 +104,66 @@
       </svg>
       <div class="garments" id="garments">
         <div class="garment kept"><span class="pin l"></span><span class="pin r"></span>
-          <div class="cloth" data-ca="<b>Wifi de l’oficina</b>Xarxa: Planta 2<br>Fixada: demà encara hi serà"><b>Wifi de la oficina</b>Red: Planta 2<br />Fijada: sigue aquí mañana</div>
-          <button class="cross" aria-label="Descolgar la nota" data-ca-label="Despenja la nota">✕</button></div>
+          <div class="cloth" data-ca="<b>Wifi de l’oficina</b>Xarxa: Planta 2<br>Fixada: demà encara hi serà" data-en="<b>Office Wi-Fi</b>Network: Floor 2<br>Pinned: it stays put"><b>Wifi de la oficina</b>Red: Planta 2<br />Fijada: sigue aquí mañana</div>
+          <button class="cross" aria-label="Descolgar la nota" data-ca-label="Despenja la nota" data-en-label="Take down the note">✕</button></div>
         <div class="garment"><span class="pin l"></span><span class="pin r"></span>
           <div class="cloth picture"><i></i></div>
-          <button class="cross" aria-label="Descolgar la captura" data-ca-label="Despenja la captura">✕</button></div>
+          <button class="cross" aria-label="Descolgar la captura" data-ca-label="Despenja la captura" data-en-label="Take down the screenshot">✕</button></div>
         <div class="garment"><span class="pin l"></span><span class="pin r"></span>
           <div class="cloth denim"><b>example.com</b>recetas/pan-de-pueblo</div>
-          <button class="cross" aria-label="Descolgar el enlace" data-ca-label="Despenja l’enllaç">✕</button></div>
+          <button class="cross" aria-label="Descolgar el enlace" data-ca-label="Despenja l’enllaç" data-en-label="Take down the link">✕</button></div>
         <div class="garment sheet"><span class="pin l"></span>
-          <div class="cloth"></div><span class="tag" data-ca="Pressupost.pdf">Presupuesto.pdf</span>
-          <button class="cross" aria-label="Descolgar el archivo" data-ca-label="Despenja el fitxer">✕</button></div>
+          <div class="cloth"></div><span class="tag" data-ca="Pressupost.pdf" data-en="Budget.pdf">Presupuesto.pdf</span>
+          <button class="cross" aria-label="Descolgar el archivo" data-ca-label="Despenja el fitxer" data-en-label="Take down the file">✕</button></div>
       </div>
       <div class="language">
         <button lang="es" data-language="es" aria-pressed="true">Castellano</button>
         <button lang="ca" data-language="ca" aria-pressed="false">Català</button>
+        <button lang="en" data-language="en" aria-pressed="false">English</button>
       </div>
     </div>
     <div class="wrap intro">
-      <h1 data-ca="El teu porta-retalls,<br>estès al sol">Tu portapapeles,<br />tendido al sol</h1>
-      <p data-ca="Les captures que fas, el que copies i els fitxers que hi arrossegues queden penjats a la vora de la pantalla. Acosta-hi el ratolí i la corda baixa. Aparta’l i es recull.">Las capturas que haces, lo que copias y los archivos que arrastras se quedan colgados en el borde de la pantalla. Acerca el ratón y la cuerda baja. Apártalo y se recoge.</p>
-      <a class="button" id="download" href="#" data-ca="Baixa-la per al Windows">Descargar para Windows</a>
-      <small><span data-ca="Windows 10 i 11 de 64 bits. En castellà i en català. Gratuïta i de codi obert.<br>Prova la creu d’una peça.">Windows 10 y 11 de 64 bits. En castellano y en catalán. Gratis y de código abierto.<br />Prueba la cruz de una prenda.</span> <button id="again" data-ca="Torna a estendre">Volver a tender</button></small>
+      <h1 data-ca="El teu porta-retalls,<br>estès al sol" data-en="Your clipboard,<br>hung out to dry">Tu portapapeles,<br />tendido al sol</h1>
+      <p data-ca="Les captures que fas, el que copies i els fitxers que hi arrossegues queden penjats a la vora de la pantalla. Acosta-hi el ratolí i la corda baixa. Aparta’l i es recull." data-en="The screenshots you take, the things you copy and the files you drag stay hanging at the edge of your screen. Move the mouse up and the line drops down. Move it away and it tucks itself back.">Las capturas que haces, lo que copias y los archivos que arrastras se quedan colgados en el borde de la pantalla. Acerca el ratón y la cuerda baja. Apártalo y se recoge.</p>
+      <a class="button" id="download" href="#" data-ca="Baixa-la per al Windows" data-en="Download for Windows">Descargar para Windows</a>
+      <small><span data-ca="Windows 10 i 11 de 64 bits. En castellà, català i anglès. Gratuïta i de codi obert.<br>Prova la creu d’una peça." data-en="64-bit Windows 10 and 11. In Spanish, Catalan and English. Free and open source.<br>Try the cross on an item.">Windows 10 y 11 de 64 bits. En castellano, catalán e inglés. Gratis y de código abierto.<br />Prueba la cruz de una prenda.</span> <button id="again" data-ca="Torna a estendre" data-en="Hang them again">Volver a tender</button></small>
     </div>
   </header>
 
   <main class="wrap">
     <section>
-      <h2 data-ca="El que fa per tu">Lo que hace por ti</h2>
+      <h2 data-ca="El que fa per tu" data-en="What it does for you">Lo que hace por ti</h2>
       <div class="points">
-        <div><h3 data-ca="Troba el que diu una captura">Encuentra lo que dice una captura</h3><p data-ca="Llegeix el text de cada imatge amb l’OCR del Windows. Cerca una paraula i apareix.">Lee el texto de cada imagen con el OCR de Windows. Busca una palabra y aparece.</p></div>
-        <div><h3 data-ca="Una captura, una peça">Una captura, una prenda</h3><p data-ca="El Windows avisa fins a tres vegades de cada retall. Corda compara els píxels i només en penja un.">Windows avisa hasta tres veces de cada recorte. Corda compara los píxeles y cuelga solo uno.</p></div>
-        <div><h3 data-ca="Fixa el que fas servir cada dia">Fija lo que usas a diario</h3><p data-ca="Queda a l’esquerra del nus, amb pinces vermelles, i continua allà en reiniciar.">Queda a la izquierda del nudo, con pinzas rojas, y sigue ahí al reiniciar.</p></div>
-        <div><h3 data-ca="Despenja sense por">Descuelga sin miedo</h3><p data-ca="La peça es deixa anar, cau i desapareix. Amb Ctrl + Z torna al seu lloc.">La prenda se suelta, cae y desaparece. Con Ctrl + Z vuelve a su sitio.</p></div>
-        <div><h3 data-ca="Penja fitxers">Cuelga archivos</h3><p data-ca="Arrossega’ls des d’una carpeta o una altra aplicació. En veuràs la primera pàgina, i tries entre un accés directe, una còpia o moure l’original.">Arrástralos desde una carpeta u otra aplicación. Verás su primera página, y eliges entre un acceso directo, una copia o mover el original.</p></div>
-        <div><h3 data-ca="Endreça la corda">Ordena la cuerda</h3><p data-ca="Arrossega una peça per la corda i les altres li fan lloc.">Arrastra una prenda por la cuerda y las demás le hacen sitio.</p></div>
-        <div><h3 data-ca="Emporta-t’ho on vulguis">Llévatelo a donde quieras</h3><p data-ca="Arrossega cap avall per deixar-ne una còpia en un correu, un xat o una carpeta.">Arrastra hacia abajo para dejar una copia en un correo, un chat o una carpeta.</p></div>
-        <div><h3 data-ca="Arrenca amb el Windows, si vols">Arranca con Windows, si quieres</h3><p data-ca="Ho tries en instal·lar i ho canvies quan vulguis al menú de la icona, al costat del rellotge.">Lo eliges al instalar y lo cambias cuando quieras en el menú del icono, junto al reloj.</p></div>
-        <div><h3 data-ca="S’actualitza sola">Se actualiza sola</h3><p data-ca="T’avisa quan hi ha una versió nova. Si l’acceptes, la baixa, comprova que és la publicada i la instal·la.">Te avisa cuando hay una versión nueva. Si la aceptas, la descarga, comprueba que es la publicada y la instala.</p></div>
-        <div><h3 data-ca="Tot es queda al teu equip">Todo se queda en tu equipo</h3><p data-ca="Només es connecta a GitHub, per mirar si hi ha una versió nova, i ho pots desactivar. Ignora les contrasenyes que els gestors marquen com a privades.">Solo se conecta a GitHub, para mirar si hay una versión nueva, y puedes desactivarlo. Ignora las contraseñas que los gestores marcan como privadas.</p></div>
+        <div><h3 data-ca="Troba el que diu una captura" data-en="Finds what a screenshot says">Encuentra lo que dice una captura</h3><p data-ca="Llegeix el text de cada imatge amb l’OCR del Windows. Cerca una paraula i apareix." data-en="It reads the text in every picture with Windows OCR. Search for a word and there it is.">Lee el texto de cada imagen con el OCR de Windows. Busca una palabra y aparece.</p></div>
+        <div><h3 data-ca="Una captura, una peça" data-en="One screenshot, one item">Una captura, una prenda</h3><p data-ca="El Windows avisa fins a tres vegades de cada retall. Corda compara els píxels i només en penja un." data-en="Windows announces each snip up to three times. Corda compares the pixels and hangs just one.">Windows avisa hasta tres veces de cada recorte. Corda compara los píxeles y cuelga solo uno.</p></div>
+        <div><h3 data-ca="Fixa el que fas servir cada dia" data-en="Pin what you use every day">Fija lo que usas a diario</h3><p data-ca="Un clic a la xinxeta i queda a l’esquerra del nus, amb pinces vermelles. No té creu i no se’n va en buidar la corda." data-en="One click on the pin and it hangs left of the knot, on red clothespins. It has no cross and stays when you clear the line.">Un clic en la chincheta y queda a la izquierda del nudo, con pinzas rojas. No tiene cruz y no se va al vaciar la cuerda.</p></div>
+        <div><h3 data-ca="Tot el que penges s’hi queda" data-en="Everything you hang stays">Todo lo que cuelgas se queda</h3><p data-ca="No hi ha un màxim i continua allà en reiniciar. Si no hi cap, llisca dos dits i la corda es desplaça." data-en="There is no limit, and it is still there after a restart. If it doesn’t fit, slide two fingers and the line moves.">No hay un máximo y sigue ahí al reiniciar. Si no cabe, desliza dos dedos y la cuerda se desplaza.</p></div>
+        <div><h3 data-ca="Captures sense desordre" data-en="Screenshots without the clutter">Capturas sin desorden</h3><p data-ca="Si vols, les captures es desen només a la corda. En despenjar-les van a la paperera." data-en="If you like, screenshots are kept only on the line. Take one down and it goes to the Recycle Bin.">Si quieres, las capturas se guardan solo en la cuerda. Al descolgarlas van a la papelera.</p></div>
+        <div><h3 data-ca="Volum i llum a les vores" data-en="Volume and brightness at the edges">Volumen y luz en los bordes</h3><p data-ca="Llisca un dit per la vora del tauler tàctil i regula el volum, la llum de la pantalla o la cançó. Ve desactivat." data-en="Slide a finger along the edge of the touchpad to change the volume, the screen brightness or the track. Off by default.">Desliza un dedo por el borde del panel táctil y regula el volumen, la luz de la pantalla o la canción. Viene desactivado.</p></div>
+        <div><h3 data-ca="Despenja sense por" data-en="Take things down without worry">Descuelga sin miedo</h3><p data-ca="La peça es deixa anar, cau i desapareix. Amb Ctrl + Z torna al seu lloc." data-en="The item comes loose, falls and disappears. Ctrl + Z puts it back.">La prenda se suelta, cae y desaparece. Con Ctrl + Z vuelve a su sitio.</p></div>
+        <div><h3 data-ca="Penja fitxers" data-en="Hang files">Cuelga archivos</h3><p data-ca="Arrossega’ls des d’una carpeta o una altra aplicació. En veuràs la primera pàgina, i tries entre un accés directe, una còpia o moure l’original." data-en="Drag them from a folder or another app. You’ll see their first page, and choose between a shortcut, a copy or moving the original.">Arrástralos desde una carpeta u otra aplicación. Verás su primera página, y eliges entre un acceso directo, una copia o mover el original.</p></div>
+        <div><h3 data-ca="Endreça la corda" data-en="Tidy the line">Ordena la cuerda</h3><p data-ca="Arrossega una peça per la corda i les altres li fan lloc." data-en="Drag an item along the line and the others make room.">Arrastra una prenda por la cuerda y las demás le hacen sitio.</p></div>
+        <div><h3 data-ca="Emporta-t’ho on vulguis" data-en="Take it anywhere">Llévatelo a donde quieras</h3><p data-ca="Arrossega cap avall per deixar-ne una còpia en un correu, un xat o una carpeta." data-en="Drag down to drop a copy into an email, a chat or a folder.">Arrastra hacia abajo para dejar una copia en un correo, un chat o una carpeta.</p></div>
+        <div><h3 data-ca="Arrenca amb el Windows, si vols" data-en="Starts with Windows, if you want">Arranca con Windows, si quieres</h3><p data-ca="Ho tries en instal·lar i ho canvies quan vulguis al menú de la icona, al costat del rellotge." data-en="Choose when you install it, and change it any time from the icon’s menu, next to the clock.">Lo eliges al instalar y lo cambias cuando quieras en el menú del icono, junto al reloj.</p></div>
+        <div><h3 data-ca="S’actualitza sola" data-en="Updates itself">Se actualiza sola</h3><p data-ca="T’avisa quan hi ha una versió nova. Si l’acceptes, la baixa, comprova que és la publicada i la instal·la." data-en="It tells you when there is a new version. If you accept, it downloads it, checks it is the published one and installs it.">Te avisa cuando hay una versión nueva. Si la aceptas, la descarga, comprueba que es la publicada y la instala.</p></div>
+        <div><h3 data-ca="Tot es queda al teu equip" data-en="Everything stays on your computer">Todo se queda en tu equipo</h3><p data-ca="Només es connecta a GitHub, per mirar si hi ha una versió nova, i ho pots desactivar. Ignora les contrasenyes que els gestors marquen com a privades." data-en="It only connects to GitHub, to check for a new version, and you can turn that off. It ignores passwords that password managers mark as private.">Solo se conecta a GitHub, para mirar si hay una versión nueva, y puedes desactivarlo. Ignora las contraseñas que los gestores marcan como privadas.</p></div>
       </div>
     </section>
 
     <section>
-      <h2 data-ca="Dreceres">Atajos</h2>
+      <h2 data-ca="Dreceres" data-en="Shortcuts">Atajos</h2>
       <table>
-        <tr><td><kbd>Ctrl + Alt + T</kbd></td><td data-ca="Mostra o amaga la corda">Muestra u oculta la cuerda</td></tr>
-        <tr><td><kbd>Ctrl + Alt + F</kbd></td><td data-ca="Cerca en notes, enllaços i captures">Busca en notas, enlaces y capturas</td></tr>
-        <tr><td><kbd>Ctrl + 1 … 9</kbd></td><td data-ca="Copia una de les nou primeres a la dreta del nus">Copia una de las nueve primeras a la derecha del nudo</td></tr>
-        <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>Enter</kbd></td><td data-ca="Recorre la corda i copia">Recorre la cuerda y copia</td></tr>
-        <tr><td><kbd>Supr</kbd></td><td data-ca="Despenja la seleccionada">Descuelga la seleccionada</td></tr>
-        <tr><td><kbd>Ctrl + Z</kbd></td><td data-ca="Desfà">Deshace</td></tr>
+        <tr><td><kbd>Ctrl + Alt + T</kbd></td><td data-ca="Mostra o amaga la corda" data-en="Shows or hides the line">Muestra u oculta la cuerda</td></tr>
+        <tr><td><kbd>Ctrl + Alt + F</kbd></td><td data-ca="Cerca en notes, enllaços i captures" data-en="Searches notes, links and screenshots">Busca en notas, enlaces y capturas</td></tr>
+        <tr><td><kbd>Ctrl + 1 … 9</kbd></td><td data-ca="Copia una de les nou primeres a la dreta del nus" data-en="Copies one of the first nine to the right of the knot">Copia una de las nueve primeras a la derecha del nudo</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>Enter</kbd></td><td data-ca="Recorre la corda i copia" data-en="Moves along the line and copies">Recorre la cuerda y copia</td></tr>
+        <tr><td><kbd>Supr</kbd></td><td data-ca="Despenja la seleccionada" data-en="Takes down the selected item">Descuelga la seleccionada</td></tr>
+        <tr><td><kbd>Ctrl + Z</kbd></td><td data-ca="Desfà" data-en="Undoes">Deshace</td></tr>
       </table>
     </section>
   </main>
 
-  <footer class="wrap"><span data-ca="Llicència MIT">Licencia MIT</span> · <a id="repo" href="#" data-ca="Codi a GitHub">Código en GitHub</a> · <a id="releases" href="#" data-ca="Totes les versions">Todas las versiones</a></footer>
+  <footer class="wrap"><span data-ca="Llicència MIT" data-en="MIT License">Licencia MIT</span> · <a id="repo" href="#" data-ca="Codi a GitHub" data-en="Code on GitHub">Código en GitHub</a> · <a id="releases" href="#" data-ca="Totes les versions" data-en="All versions">Todas las versiones</a></footer>
 
   <script>
     (function () {
@@ -177,10 +181,10 @@
         document.getElementById("repo").href = base;
       }
 
-      // Cada texto lleva su versión en catalán en data-ca; la primera vez se guarda la original.
+      // Cada texto lleva su versión en catalán en data-ca y en inglés en data-en; la primera vez se guarda la original.
       function speak(language) {
         document.documentElement.lang = language;
-        document.title = language === "ca" ? "Corda per al Windows" : "Corda para Windows";
+        document.title = { es: "Corda para Windows", ca: "Corda per al Windows", en: "Corda for Windows" }[language];
         document.querySelectorAll("[data-ca]").forEach(function (e) {
           if (!e.dataset.es) e.dataset.es = e.innerHTML;
           e.innerHTML = e.dataset[language];
@@ -200,7 +204,8 @@
           try { localStorage.setItem("idioma", b.dataset.language); } catch (e) { }
         });
       });
-      if ((remembered() || navigator.language.slice(0, 2)) === "ca") speak("ca");
+      var wanted = remembered() || navigator.language.slice(0, 2);
+      if (wanted !== "es") speak(wanted === "ca" ? "ca" : "en");
 
       var garments = document.querySelectorAll(".garment");
       garments.forEach(function (garment) {

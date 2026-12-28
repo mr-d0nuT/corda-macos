@@ -1,0 +1,214 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Windows.Threading;
+using static CordaWin.Texts;
+
+namespace CordaWin
+{
+    /// <summary>Lo que se enseña un momento mientras se regula algo. Sin nivel solo sale el texto.</summary>
+    internal readonly record struct LevelNotice(string Symbol, string Text, double? Level = null);
+
+    /// <summary>Convierte los gestos de los bordes en cambios. Lo que toca de Windows entra por fuera, y así se prueba.</summary>
+    internal sealed class EdgeControls
+    {
+        /// <summary>En ajuste fino, cuatro veces más despacio.</summary>
+        private const double FineStep = 0.25;
+
+        // Iconos de Windows
+        internal const string Silent = "\uE74F", Quiet = "\uE993", Loud = "\uE767", Dim = "\uEC8A", Bright = "\uE706";
+        private const string Forward = "\uE893", Back = "\uE892", Play = "\uE768";
+
+        private readonly ILevels _levels;
+        private readonly PointerHold _pointer;
+        private EdgeSettings _settings = new EdgeSettings();
+        private EdgeControl _active;
+        private double _value;
+
+        public event Action<EdgeAction> ActionRequested;
+        /// <summary>Verdadero para la siguiente.</summary>
+        public event Action<bool> TrackRequested;
+        public event Action<LevelNotice> Noticed;
+        /// <summary>Verdadero mientras dura el gesto.</summary>
+        public event Action<bool> Sliding;
+        public Func<bool> WantsFine = () => false;
+
+        public EdgeControls(ILevels levels, PointerHold pointer)
+        {
+            _levels = levels;
+            _pointer = pointer;
+        }
+
+        public void Apply(EdgeSettings settings)
+        {
+            _settings = settings;
+            if (!settings.Enabled) Release();
+        }
+
+        public void Handle(EdgeEvent e)
+        {
+            switch (e.Kind)
+            {
+                case EdgeEventKind.Armed: _pointer.Remember(); break;
+                case EdgeEventKind.Began: Begin(_settings.Control(e.Edge)); break;
+                case EdgeEventKind.Moved: Move(e.Part); break;
+                case EdgeEventKind.Ended: Release(); break;
+                case EdgeEventKind.Swiped:
+                    TrackRequested?.Invoke(e.Forward);
+                    Noticed?.Invoke(e.Forward ? new LevelNotice(Forward, T("Siguiente")) : new LevelNotice(Back, T("Anterior")));
+                    break;
+                case EdgeEventKind.DoubleTapped: Act(_settings.Action(e.Spot)); break;
+            }
+        }
+
+        private void Begin(EdgeControl control)
+        {
+            if (!(_levels.Level(control) is double level))
+            {
+                Noticed?.Invoke(control == EdgeControl.Brightness
+                    ? new LevelNotice(Dim, T("Esta pantalla no se deja regular"))
+                    : new LevelNotice(Silent, T("Esta salida no deja cambiar el volumen")));
+                return;
+            }
+            _active = control;
+            _value = level;
+            Sliding?.Invoke(true);
+            if (_settings.HoldsPointer) _pointer.Hold();
+            Notice(control, level);
+        }
+
+        private void Move(double part)
+        {
+            if (_active == EdgeControl.None) return;
+            if (_settings.HoldsPointer) _pointer.Hold();
+            double value = Math.Min(1, Math.Max(0, _value + part * (_settings.Fine || WantsFine() ? FineStep : 1)));
+            if (value == _value) return;
+            bool up = value > _value;
+            _value = value;
+            _levels.Set(_active, value);
+            if (_active == EdgeControl.Volume && up && _levels.Muted == true) _levels.Muted = false;
+            Notice(_active, value);
+        }
+
+        private void Release()
+        {
+            if (_active == EdgeControl.None) return;
+            _active = EdgeControl.None;
+            _pointer.Release();
+            Sliding?.Invoke(false);
+        }
+
+        private void Act(EdgeAction action)
+        {
+            switch (action)
+            {
+                case EdgeAction.None: return;
+                case EdgeAction.Mute:
+                    if (!(_levels.Muted is bool muted))
+                    {
+                        Noticed?.Invoke(new LevelNotice(Silent, T("Esta salida no deja cambiar el volumen")));
+                        return;
+                    }
+                    _levels.Muted = !muted;
+                    Notice(EdgeControl.Volume, _levels.Level(EdgeControl.Volume) ?? 0);
+                    return;
+                case EdgeAction.PlayPause: Noticed?.Invoke(new LevelNotice(Play, T("Reproducir o pausar"))); break;
+                case EdgeAction.NextTrack: Noticed?.Invoke(new LevelNotice(Forward, T("Siguiente"))); break;
+                case EdgeAction.PreviousTrack: Noticed?.Invoke(new LevelNotice(Back, T("Anterior"))); break;
+            }
+            ActionRequested?.Invoke(action);
+        }
+
+        private void Notice(EdgeControl control, double level)
+        {
+            string percent = Math.Round(level * 100) + " %";
+            if (control == EdgeControl.Brightness)
+            {
+                Noticed?.Invoke(new LevelNotice(level < 0.5 ? Dim : Bright, percent, level));
+                return;
+            }
+            bool muted = _levels.Muted == true;
+            Noticed?.Invoke(new LevelNotice(muted || level == 0 ? Silent : level < 0.5 ? Quiet : Loud, muted ? T("Silencio") : percent, level));
+        }
+    }
+
+    /// <summary>Deja el puntero donde estaba mientras el dedo recorre un borde.</summary>
+    internal class PointerHold
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Area { public int Left, Top, Right, Bottom; }
+
+        private Native.ScreenPoint _place;
+        private Area _before;
+        private bool _holding;
+
+        /// <summary>Al apoyar el dedo, porque hasta saber si es un gesto el puntero ya se ha movido un poco.</summary>
+        public virtual void Remember() => Native.GetCursorPos(out _place);
+
+        public virtual void Hold()
+        {
+            if (!_holding) GetClipCursor(out _before);
+            _holding = true;
+            // Se repite en cada paso: Windows lo suelta al cambiar de ventana.
+            Area here = new Area { Left = _place.X, Top = _place.Y, Right = _place.X + 1, Bottom = _place.Y + 1 };
+            ClipCursor(ref here);
+        }
+
+        public virtual void Release()
+        {
+            if (!_holding) return;
+            _holding = false;
+            ClipCursor(ref _before);
+        }
+
+        [DllImport("user32.dll")] private static extern bool ClipCursor(ref Area area);
+        [DllImport("user32.dll")] private static extern bool GetClipCursor(out Area area);
+    }
+
+    /// <summary>Une el panel táctil, lo que regula y el aviso en pantalla.</summary>
+    internal sealed class TouchpadEdges : IDisposable
+    {
+        private readonly EdgeControls _controls;
+        private readonly Touchpad _touchpad;
+        private readonly LevelPanel _panel = new LevelPanel();
+        private readonly DispatcherTimer _watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+
+        public event Action LineRequested;
+        public event Action SearchRequested;
+
+        public TouchpadEdges()
+        {
+            _controls = new EdgeControls(new SystemLevels(), new PointerHold()) { WantsFine = () => Native.IsControlDown() };
+            _touchpad = new Touchpad(_controls.Handle);
+            _controls.Noticed += _panel.Show;
+            _controls.TrackRequested += next => { if (next) SystemCommand.Next(); else SystemCommand.Previous(); };
+            _controls.ActionRequested += Run;
+            // Mientras se desliza se comprueba que el dedo sigue ahí; si no, el puntero se quedaría quieto.
+            _watch.Tick += (s, e) => _touchpad.Expire();
+            _controls.Sliding += on => _watch.IsEnabled = on;
+        }
+
+        public void Apply(EdgeSettings settings)
+        {
+            _controls.Apply(settings);
+            _touchpad.Apply(settings);
+        }
+
+        public void Dispose() => Apply(new EdgeSettings());
+
+        private void Run(EdgeAction action)
+        {
+            switch (action)
+            {
+                case EdgeAction.PlayPause: SystemCommand.TogglePlayback(); break;
+                case EdgeAction.NextTrack: SystemCommand.Next(); break;
+                case EdgeAction.PreviousTrack: SystemCommand.Previous(); break;
+                case EdgeAction.ShowLine: LineRequested?.Invoke(); break;
+                case EdgeAction.SearchLine: SearchRequested?.Invoke(); break;
+                case EdgeAction.TaskView: SystemCommand.TaskView(); break;
+                case EdgeAction.ScreenSaver: SystemCommand.ScreenSaver(); break;
+                case EdgeAction.SleepScreen: SystemCommand.SleepScreen(); break;
+                case EdgeAction.Lock: SystemCommand.Lock(); break;
+            }
+        }
+    }
+}

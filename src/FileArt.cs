@@ -60,13 +60,6 @@ namespace CordaWin
             return sheet.Width > sheet.Height ? sheet.Width / 2 - inset : 0;
         }
 
-        /// <summary>La cruz, en la esquina, sin tapar la pinza.</summary>
-        public static Point Cross(Garment garment)
-        {
-            Rect sheet = Sheet(garment);
-            return new Point(sheet.Right - 5, sheet.Width > sheet.Height ? 25 : 8);
-        }
-
         public static void Draw(DrawingContext dc, Garment garment, GarmentLook look, double dpi)
         {
             Rect sheet = Sheet(garment);

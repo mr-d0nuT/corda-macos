@@ -6,7 +6,8 @@ namespace CordaWin
     /// <summary>Qué cuelga y en qué orden. No sabe nada de ventanas ni de animaciones.</summary>
     internal sealed class Clothesline
     {
-        public const int LooseLimit = 12;
+        /// <summary>Cuántas imágenes se quedan enteras en memoria.</summary>
+        public const int WholePictures = 12;
         private const int UndoLimit = 30;
 
         private readonly List<Garment> _garments = new List<Garment>();   // de izquierda a derecha en cada lado del nudo
@@ -27,8 +28,6 @@ namespace CordaWin
         }
         public List<Garment> Loose => _garments.FindAll(g => !g.Pinned);
         public List<Garment> Pinned => _garments.FindAll(g => g.Pinned);
-        /// <summary>Lo que hay que recordar al reiniciar.</summary>
-        public List<Garment> Kept => _garments.FindAll(g => g.Stays);
 
         /// <summary>De izquierda a derecha: primero lo fijado y después lo demás.</summary>
         public List<Garment> InOrder(string query)
@@ -43,25 +42,21 @@ namespace CordaWin
             return string.IsNullOrEmpty(fingerprint) ? null : _garments.Find(g => g.Fingerprint == fingerprint);
         }
 
-        /// <summary>La que debe caer para que quepa esta: la suelta más antigua. Si hay sitio, null.</summary>
-        public Garment MakesRoomFor(Garment garment)
+        /// <summary>Las imágenes que llegaron hace tiempo dejan de ocupar memoria.</summary>
+        private void Lighten()
         {
-            if (garment.Stays) return null;
-            List<Garment> passing = _garments.FindAll(g => !g.Stays);
-            if (passing.Count < LooseLimit) return null;
-            Garment oldest = passing[0];
-            foreach (Garment g in passing) if (g.Turn <= oldest.Turn) oldest = g;
-            return oldest;
+            List<Garment> pictures = _garments.FindAll(g => g.IsWhole);
+            pictures.Sort((a, b) => b.Turn.CompareTo(a.Turn));
+            for (int i = WholePictures; i < pictures.Count; i++) pictures[i].Lighten();
         }
 
         /// <summary>Cuelga una prenda entre dos vecinas o, si no se indican, la primera de las sueltas.</summary>
         public void Hang(Garment garment, Garment left = null, Garment right = null)
         {
-            Garment leaving = MakesRoomFor(garment);
-            if (leaving != null) _garments.Remove(leaving);
             garment.Turn = ++_turn;
             _garments.Insert(0, garment);
             if (left != null || right != null) Position(garment, left, right);
+            Lighten();
             Changed?.Invoke();
         }
 
@@ -116,6 +111,10 @@ namespace CordaWin
         public void Restore(IEnumerable<Garment> garments)
         {
             _garments.AddRange(garments);
+            List<Garment> arrival = new List<Garment>(_garments);
+            arrival.Sort((a, b) => a.HungAt.CompareTo(b.HungAt));
+            foreach (Garment g in arrival) g.Turn = ++_turn;
+            Lighten();
             Changed?.Invoke();
         }
 

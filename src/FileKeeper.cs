@@ -68,6 +68,61 @@ namespace CordaWin
             return Path.Combine(folder, name);
         }
 
+        // ---------------------------------------------------------------- capturas solo en la cuerda
+
+        /// <summary>Se lleva una captura a la carpeta de Corda. Si no puede, lanza una excepción y la deja donde estaba.</summary>
+        public string Take(string path)
+        {
+            string target = NewCopyPath(NameOf(path));
+            try
+            {
+                File.Move(path, target);
+                return target;
+            }
+            catch
+            {
+                try { Directory.Delete(Path.GetDirectoryName(target)); }
+                catch { }
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Manda a la papelera una captura que solo estaba en la cuerda. Antes deja una copia en la
+        /// caché, que se limpia sola, para poder deshacerlo.
+        /// </summary>
+        public static bool ThrowAway(Garment garment, string cacheFolder)
+        {
+            string file = garment.FilePath;
+            if (!garment.OnlyHere || !File.Exists(file)) return true;
+            try
+            {
+                string spare = Intake.NewCachePath(cacheFolder, Path.GetExtension(file));
+                File.Copy(file, spare);
+                File.SetLastWriteTimeUtc(spare, DateTime.UtcNow);   // la limpieza cuenta desde hoy, no desde que se hizo
+                garment.FilePath = file;
+                garment.Spare = spare;
+            }
+            catch
+            {
+                return false;   // sin poder deshacerlo, mejor no tocarla
+            }
+            return Recycle(file);
+        }
+
+        public static bool Recycle(string path)
+        {
+            try
+            {
+                FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         /// <summary>
         /// Manda a la papelera las copias que ya no cuelgan. No las borra: puede que se
         /// abrieran desde la cuerda y se cambiaran.
