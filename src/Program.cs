@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -74,8 +75,13 @@ namespace CuerdaWin
         [DllImport("user32.dll")]
         public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 
+        [DllImport("user32.dll")]
+        public static extern uint GetClipboardSequenceNumber();
+
         [DllImport("shell32.dll")]
         public static extern int SHQueryUserNotificationState(out int pquns);
+
+        public const string SelfCopyFormatName = "Cuerda.SelfCopy";
 
         private static readonly List<uint> PrivateFormats = new List<uint>();
 
@@ -84,7 +90,8 @@ namespace CuerdaWin
             string[] names = new string[]
             {
                 "ExcludeClipboardContentFromMonitorProcessing",
-                "Clipboard Viewer Ignore"
+                "Clipboard Viewer Ignore",
+                SelfCopyFormatName
             };
             for (int i = 0; i < names.Length; i++)
             {
@@ -210,6 +217,8 @@ namespace CuerdaWin
         public string Text;
         public string OcrText;
         public string ImagePath;
+        public string Fingerprint;
+        public bool IsTempCacheFile;
         public BitmapSource Image;
         public bool Pinned;
         public double Angle;
@@ -224,6 +233,8 @@ namespace CuerdaWin
             Title = "";
             Text = "";
             OcrText = "";
+            Fingerprint = "";
+            IsTempCacheFile = false;
             BreezePhase = Rng.NextDouble() * Math.PI * 2.0;
         }
 
@@ -948,15 +959,21 @@ namespace CuerdaWin
         private WinForms.NotifyIcon _tray;
         private HwndSource _hwndSource;
         private DispatcherTimer _edgeTimer;
+        private DispatcherTimer _clipboardDebounceTimer;
 
         private bool _isRevealed = false;
         private bool _searchVisible = false;
         private bool _hangImages = true;
         private bool _hangText = true;
         private bool _hangLinks = true;
+        private bool _isQuitting = false;
+        private uint _lastClipboardSeq = 0;
+        private int _clipboardRetryCount = 0;
         private DateTime _suppressClipboardUntil = DateTime.MinValue;
         private DateTime? _topHoverSince = null;
         private WinForms.Screen _activeScreen = WinForms.Screen.PrimaryScreen;
+        private readonly Dictionary<string, DateTime> _recentImageFingerprints = new Dictionary<string, DateTime>();
+        private readonly Dictionary<string, DateTime> _recentWatchedFiles = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 
         public MainClotheslineWindow()
         {
@@ -1029,8 +1046,18 @@ namespace CuerdaWin
             Closing += OnWindowClosing;
 
             SetupTray();
+            SetupClipboardTimer();
             SetupScreenshotWatchers();
             SetupEdgeTimer();
+        }
+
+        private void SetupClipboardTimer()
+        {
+            _clipboardDebounceTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(160)
+            };
+            _clipboardDebounceTimer.Tick += OnClipboardDebounceTick;
         }
 
         private void OnSourceInitialized(object sender, EventArgs e)
@@ -1043,6 +1070,7 @@ namespace CuerdaWin
             _hwndSource?.AddHook(WndProc);
 
             NativeWin32.InitPrivacyFormats();
+            _lastClipboardSeq = NativeWin32.GetClipboardSequenceNumber();
             NativeWin32.AddClipboardFormatListener(hwnd);
             NativeWin32.RegisterHotKey(hwnd, HotkeyToggle, NativeWin32.MOD_CONTROL | NativeWin32.MOD_ALT | NativeWin32.MOD_NOREPEAT, NativeWin32.VK_T);
             NativeWin32.RegisterHotKey(hwnd, HotkeySearch, NativeWin32.MOD_CONTROL | NativeWin32.MOD_ALT | NativeWin32.MOD_NOREPEAT, NativeWin32.VK_F);
@@ -1066,7 +1094,7 @@ namespace CuerdaWin
             }
             else if (msg == NativeWin32.WM_CLIPBOARDUPDATE)
             {
-                OnClipboardUpdated();
+                ScheduleClipboardCheck();
             }
             return IntPtr.Zero;
         }
@@ -1139,33 +1167,188 @@ namespace CuerdaWin
             }
         }
 
-        private void OnClipboardUpdated()
+        private void ScheduleClipboardCheck()
         {
-            if (DateTime.UtcNow < _suppressClipboardUntil) return;
-            if (NativeWin32.IsClipboardPrivate()) return;
+            if (DateTime.UtcNow < _suppressClipboardUntil || NativeWin32.IsClipboardPrivate())
+            {
+                _lastClipboardSeq = NativeWin32.GetClipboardSequenceNumber();
+                _clipboardDebounceTimer?.Stop();
+                return;
+            }
+            _clipboardRetryCount = 0;
+            if (_clipboardDebounceTimer != null)
+            {
+                _clipboardDebounceTimer.Stop();
+                _clipboardDebounceTimer.Start();
+            }
+        }
+
+        private void OnClipboardDebounceTick(object sender, EventArgs e)
+        {
+            _clipboardDebounceTimer.Stop();
+
+            uint seq = NativeWin32.GetClipboardSequenceNumber();
+            if (seq == _lastClipboardSeq) return;
+
+            if (DateTime.UtcNow < _suppressClipboardUntil || NativeWin32.IsClipboardPrivate())
+            {
+                _lastClipboardSeq = seq;
+                return;
+            }
+
+            if (OnClipboardUpdated())
+            {
+                _lastClipboardSeq = seq;
+                _clipboardRetryCount = 0;
+            }
+            else if (_clipboardRetryCount < 3)
+            {
+                _clipboardRetryCount++;
+                _clipboardDebounceTimer.Start();
+            }
+            else
+            {
+                _lastClipboardSeq = seq;
+                _clipboardRetryCount = 0;
+            }
+        }
+
+        private static string ComputeImageFingerprint(BitmapSource bmp)
+        {
+            if (bmp == null || bmp.PixelWidth <= 0 || bmp.PixelHeight <= 0)
+                return "";
 
             try
             {
-                if (_hangImages && WinForms.Clipboard.ContainsImage())
+                int w = bmp.PixelWidth;
+                int h = bmp.PixelHeight;
+                BitmapSource src = (bmp.Format == PixelFormats.Bgr32)
+                    ? bmp
+                    : new FormatConvertedBitmap(bmp, PixelFormats.Bgr32, null, 0);
+
+                int stride = w * 4;
+                byte[] rowBuf = new byte[stride];
+                int sampleRows = Math.Min(h, 48);
+
+                using (SHA256 sha = SHA256.Create())
+                {
+                    byte[] dims = new byte[8];
+                    BitConverter.GetBytes(w).CopyTo(dims, 0);
+                    BitConverter.GetBytes(h).CopyTo(dims, 4);
+                    sha.TransformBlock(dims, 0, 8, null, 0);
+
+                    for (int r = 0; r < sampleRows; r++)
+                    {
+                        int y = (sampleRows == 1) ? 0 : (int)((long)r * (h - 1) / (sampleRows - 1));
+                        src.CopyPixels(new Int32Rect(0, y, w, 1), rowBuf, stride, 0);
+                        for (int x = 3; x < stride; x += 4)
+                        {
+                            rowBuf[x] = 0;
+                        }
+                        sha.TransformBlock(rowBuf, 0, stride, null, 0);
+                    }
+
+                    sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+                    return w.ToString() + "x" + h.ToString() + ":" + BitConverter.ToString(sha.Hash).Replace("-", "");
+                }
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
+        private bool ShouldSkipDuplicateImage(string fingerprint, string permanentFilePath, bool isPermanentScreenshotFile)
+        {
+            if (string.IsNullOrEmpty(fingerprint))
+                return false;
+
+            DateTime now = DateTime.UtcNow;
+
+            List<string> expired = null;
+            foreach (KeyValuePair<string, DateTime> kv in _recentImageFingerprints)
+            {
+                if ((now - kv.Value).TotalSeconds > 30.0)
+                {
+                    if (expired == null) expired = new List<string>();
+                    expired.Add(kv.Key);
+                }
+            }
+            if (expired != null)
+            {
+                for (int i = 0; i < expired.Count; i++)
+                    _recentImageFingerprints.Remove(expired[i]);
+            }
+
+            bool recentlySeen = _recentImageFingerprints.TryGetValue(fingerprint, out DateTime seenAt) &&
+                                (now - seenAt).TotalSeconds < 12.0;
+            bool sameAsLatestOnLine = _items.Count > 0 &&
+                                      _items[0].Kind == ItemKind.Image &&
+                                      _items[0].Fingerprint == fingerprint;
+
+            if (recentlySeen || sameAsLatestOnLine)
+            {
+                _recentImageFingerprints[fingerprint] = now;
+                if (isPermanentScreenshotFile &&
+                    !string.IsNullOrEmpty(permanentFilePath) &&
+                    _items.Count > 0 &&
+                    _items[0].Kind == ItemKind.Image &&
+                    _items[0].Fingerprint == fingerprint &&
+                    _items[0].IsTempCacheFile)
+                {
+                    _items[0].ImagePath = permanentFilePath;
+                    _items[0].Title = Path.GetFileName(permanentFilePath);
+                    _items[0].IsTempCacheFile = false;
+                }
+                return true;
+            }
+
+            _recentImageFingerprints[fingerprint] = now;
+            return false;
+        }
+
+        private bool OnClipboardUpdated()
+        {
+            if (DateTime.UtcNow < _suppressClipboardUntil) return true;
+            if (NativeWin32.IsClipboardPrivate()) return true;
+
+            try
+            {
+                if (_hangImages &&
+                    WinForms.Clipboard.ContainsImage() &&
+                    !WinForms.Clipboard.ContainsData(WinForms.DataFormats.CommaSeparatedValue))
                 {
                     using (Drawing.Image img = WinForms.Clipboard.GetImage())
                     {
                         if (img != null)
                         {
-                            string outPath = Path.Combine(_cacheDir, $"captura_{DateTime.Now.Ticks}.png");
-                            img.Save(outPath, Drawing.Imaging.ImageFormat.Png);
-                            BitmapSource bmp = LoadFrozenBitmap(outPath);
+                            byte[] pngBytes;
+                            using (MemoryStream ms = new MemoryStream())
+                            {
+                                img.Save(ms, Drawing.Imaging.ImageFormat.Png);
+                                pngBytes = ms.ToArray();
+                            }
+
+                            BitmapSource bmp = LoadFrozenBitmapFromBytes(pngBytes);
                             if (bmp != null)
                             {
+                                string fp = ComputeImageFingerprint(bmp);
+                                if (ShouldSkipDuplicateImage(fp, null, false))
+                                    return true;
+
+                                string outPath = Path.Combine(_cacheDir, $"captura_{DateTime.Now.Ticks}.png");
+                                File.WriteAllBytes(outPath, pngBytes);
                                 AddItem(new LineItem
                                 {
                                     Kind = ItemKind.Image,
                                     Title = Path.GetFileName(outPath),
                                     ImagePath = outPath,
+                                    Fingerprint = fp,
+                                    IsTempCacheFile = true,
                                     Image = bmp,
                                     AngularVel = 42.0
                                 });
-                                return;
+                                return true;
                             }
                         }
                     }
@@ -1174,8 +1357,8 @@ namespace CuerdaWin
                 if (WinForms.Clipboard.ContainsText())
                 {
                     string raw = (WinForms.Clipboard.GetText() ?? "").Trim();
-                    if (raw.Length == 0) return;
-                    if (_items.Count > 0 && _items[0].Text == raw) return;
+                    if (raw.Length == 0) return true;
+                    if (_items.Count > 0 && _items[0].Text == raw) return true;
 
                     if (UrlRegex.IsMatch(raw))
                     {
@@ -1205,8 +1388,16 @@ namespace CuerdaWin
                         });
                     }
                 }
+                return true;
             }
-            catch { }
+            catch (ExternalException)
+            {
+                return false;
+            }
+            catch
+            {
+                return true;
+            }
         }
 
         private void SetupScreenshotWatchers()
@@ -1225,9 +1416,17 @@ namespace CuerdaWin
             }
 
             HashSet<string> added = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string d in dirs)
+            foreach (string rawDir in dirs)
             {
-                if (!Directory.Exists(d) || !added.Add(d)) continue;
+                if (string.IsNullOrWhiteSpace(rawDir) || !Directory.Exists(rawDir)) continue;
+                string d;
+                try
+                {
+                    d = Path.GetFullPath(rawDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                }
+                catch { continue; }
+
+                if (!added.Add(d)) continue;
                 try
                 {
                     FileSystemWatcher fsw = new FileSystemWatcher(d)
@@ -1249,18 +1448,40 @@ namespace CuerdaWin
             if (ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".bmp") return;
 
             string filePath = e.FullPath;
+            string fileNameKey = Path.GetFileName(filePath) ?? filePath;
+
+            lock (_recentWatchedFiles)
+            {
+                DateTime now = DateTime.UtcNow;
+                if (_recentWatchedFiles.TryGetValue(fileNameKey, out DateTime prev) &&
+                    (now - prev).TotalSeconds < 10.0)
+                {
+                    return;
+                }
+                _recentWatchedFiles[fileNameKey] = now;
+            }
+
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                Thread.Sleep(320);
+                byte[] bytes = ReadCompleteFileWithRetry(filePath);
+                if (bytes == null || bytes.Length == 0) return;
+
+                BitmapSource bmp = LoadFrozenBitmapFromBytes(bytes);
+                if (bmp == null) return;
+                string fp = ComputeImageFingerprint(bmp);
+
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    BitmapSource bmp = LoadFrozenBitmap(filePath);
-                    if (bmp == null) return;
+                    if (ShouldSkipDuplicateImage(fp, filePath, true))
+                        return;
+
                     AddItem(new LineItem
                     {
                         Kind = ItemKind.Image,
                         Title = Path.GetFileName(filePath),
                         ImagePath = filePath,
+                        Fingerprint = fp,
+                        IsTempCacheFile = false,
                         Image = bmp,
                         AngularVel = 46.0
                     });
@@ -1268,18 +1489,62 @@ namespace CuerdaWin
             });
         }
 
+        private static byte[] ReadCompleteFileWithRetry(string path)
+        {
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                Thread.Sleep(attempt == 0 ? 220 : 160);
+                try
+                {
+                    if (!File.Exists(path)) continue;
+                    using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    {
+                        if (fs.Length <= 0) continue;
+                        using (MemoryStream ms = new MemoryStream())
+                        {
+                            fs.CopyTo(ms);
+                            return ms.ToArray();
+                        }
+                    }
+                }
+                catch
+                {
+                    // El archivo aún se está terminando de escribir en disco.
+                }
+            }
+            return null;
+        }
+
+        private static BitmapSource LoadFrozenBitmapFromBytes(byte[] bytes)
+        {
+            try
+            {
+                if (bytes == null || bytes.Length == 0) return null;
+                using (MemoryStream ms = new MemoryStream(bytes))
+                {
+                    BitmapImage bi = new BitmapImage();
+                    bi.BeginInit();
+                    bi.CacheOption = BitmapCacheOption.OnLoad;
+                    bi.StreamSource = ms;
+                    bi.EndInit();
+                    bi.Freeze();
+                    return bi;
+                }
+            }
+            catch { return null; }
+        }
+
         private static BitmapSource LoadFrozenBitmap(string path)
         {
             try
             {
                 if (!File.Exists(path)) return null;
-                BitmapImage bi = new BitmapImage();
-                bi.BeginInit();
-                bi.CacheOption = BitmapCacheOption.OnLoad;
-                bi.UriSource = new Uri(path, UriKind.Absolute);
-                bi.EndInit();
-                bi.Freeze();
-                return bi;
+                using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (MemoryStream ms = new MemoryStream())
+                {
+                    fs.CopyTo(ms);
+                    return LoadFrozenBitmapFromBytes(ms.ToArray());
+                }
             }
             catch { return null; }
         }
@@ -1311,7 +1576,8 @@ namespace CuerdaWin
 
         private async Task IndexItemOcrAsync(LineItem item)
         {
-            string detected = await Task.Run(() => LocalOcrService.ExtractTextAsync(item.ImagePath));
+            string pathSnapshot = item.ImagePath;
+            string detected = await Task.Run(() => LocalOcrService.ExtractTextAsync(pathSnapshot));
             if (!string.IsNullOrWhiteSpace(detected))
             {
                 item.OcrText = detected;
@@ -1329,24 +1595,26 @@ namespace CuerdaWin
 
         private void CopyItem(LineItem item)
         {
-            _suppressClipboardUntil = DateTime.UtcNow.AddMilliseconds(650);
+            _suppressClipboardUntil = DateTime.UtcNow.AddMilliseconds(1500);
             try
             {
+                WinForms.DataObject data = new WinForms.DataObject();
+                data.SetData(NativeWin32.SelfCopyFormatName, true);
                 if (item.Kind == ItemKind.Image && !string.IsNullOrEmpty(item.ImagePath) && File.Exists(item.ImagePath))
                 {
-                    WinForms.DataObject data = new WinForms.DataObject();
                     using (Drawing.Image img = Drawing.Image.FromFile(item.ImagePath))
                     {
                         data.SetImage(new Drawing.Bitmap(img));
                     }
                     StringCollection sc = new StringCollection { item.ImagePath };
                     data.SetFileDropList(sc);
-                    WinForms.Clipboard.SetDataObject(data, true);
                 }
                 else
                 {
-                    WinForms.Clipboard.SetText(item.Text ?? "");
+                    data.SetText(item.Text ?? "");
                 }
+                WinForms.Clipboard.SetDataObject(data, true);
+                _lastClipboardSeq = NativeWin32.GetClipboardSequenceNumber();
                 _canvas.FlashToast("✓ Copiado al portapapeles");
             }
             catch { }
@@ -1355,10 +1623,14 @@ namespace CuerdaWin
         private void CopyItemOcrText(LineItem item)
         {
             if (string.IsNullOrWhiteSpace(item.OcrText)) return;
-            _suppressClipboardUntil = DateTime.UtcNow.AddMilliseconds(650);
+            _suppressClipboardUntil = DateTime.UtcNow.AddMilliseconds(1500);
             try
             {
-                WinForms.Clipboard.SetText(item.OcrText);
+                WinForms.DataObject data = new WinForms.DataObject();
+                data.SetData(NativeWin32.SelfCopyFormatName, true);
+                data.SetText(item.OcrText);
+                WinForms.Clipboard.SetDataObject(data, true);
+                _lastClipboardSeq = NativeWin32.GetClipboardSequenceNumber();
                 _canvas.FlashToast("✓ Texto OCR copiado");
             }
             catch { }
@@ -1663,6 +1935,12 @@ namespace CuerdaWin
 
         private void QuitApplication()
         {
+            if (_isQuitting) return;
+            _isQuitting = true;
+
+            try { _clipboardDebounceTimer?.Stop(); } catch { }
+            try { _edgeTimer?.Stop(); } catch { }
+
             try
             {
                 IntPtr hwnd = new WindowInteropHelper(this).Handle;
@@ -1686,7 +1964,7 @@ namespace CuerdaWin
 
         private void OnWindowClosing(object sender, System.ComponentModel.CancelEventArgs e)
         {
-            if (_tray != null) _tray.Visible = false;
+            QuitApplication();
         }
     }
 

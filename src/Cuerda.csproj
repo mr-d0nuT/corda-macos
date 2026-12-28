@@ -10,7 +10,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>Cuerda</AssemblyName>
     <RootNamespace>CuerdaWin</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Authors>Open Source</Authors>
     <Description>Cuelga tus capturas de pantalla, notas y enlaces en la parte superior de Windows, con OCR offline integrado.</Description>
     <ApplicationIcon Condition="Exists('cuerda.ico')">cuerda.ico</ApplicationIcon>

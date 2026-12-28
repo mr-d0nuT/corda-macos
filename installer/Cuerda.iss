@@ -1,11 +1,13 @@
 [Setup]
 AppId={{8E3C6C3A-4F92-4D90-9F5B-5B1E6E7D4A21}
 AppName=Cuerda
-AppVersion=1.0.0
+AppVersion=1.0.1
 AppPublisher=Open Source (Inspirado en Tendedero)
 DefaultDirName={localappdata}\Programs\Cuerda
 DefaultGroupName=Cuerda
 PrivilegesRequired=lowest
+CloseApplications=force
+RestartApplications=no
 OutputDir=..\dist
 OutputBaseFilename=CuerdaSetup
 Compression=lzma2/ultra64

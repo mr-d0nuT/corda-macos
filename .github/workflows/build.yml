@@ -76,14 +76,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
         run: |
-          $tag = "v1.0.0"
+          [xml]$csproj = Get-Content "src/Cuerda.csproj"
+          $ver = "$($csproj.Project.PropertyGroup.Version)".Trim()
+          if ([string]::IsNullOrWhiteSpace($ver)) { $ver = "1.0.1" }
+          $tag = "v$ver"
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag "dist/CuerdaSetup.exe" --clobber
           } else {
             gh release create $tag "dist/CuerdaSetup.exe" `
-              --title "Cuerda v1.0.0 — Instalador para Windows" `
-              --notes "Instalador único para Windows 10/11 (**no requiere Python ni instalar .NET**). Incluye búsqueda OCR 100 % offline en capturas de pantalla. Descarga y ejecuta **CuerdaSetup.exe**."
+              --title "Cuerda $tag — Instalador para Windows" `
+              --notes "Instalador único para Windows 10/11 (**no requiere Python ni instalar .NET**). Incluye búsqueda OCR 100 % offline en capturas de pantalla y deduplicación de capturas. Descarga y ejecuta **CuerdaSetup.exe**."
           }
 
       - name: Guardar copia en Actions (solo CuerdaSetup.exe)
