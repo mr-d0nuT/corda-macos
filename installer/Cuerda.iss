@@ -87,10 +87,11 @@ begin
   end;
 end;
 
-{ Al actualizar a mano, la casilla refleja lo elegido en el menú de Cuerda, no lo que se marcó al instalar. }
+{ Al actualizar a mano, la casilla refleja lo elegido en el menú de Cuerda, no lo que se marcó al instalar.
+  Sin nadie delante manda lo que se pide al lanzar el instalador. }
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  if (CurPageID <> wpSelectTasks) or StartupShown then Exit;
+  if (CurPageID <> wpSelectTasks) or StartupShown or WizardSilent then Exit;
   StartupShown := True;
   if not FileExists(ExpandConstant('{app}\Cuerda.exe')) then Exit;
   if FileExists(ExpandConstant('{userstartup}\Cuerda.lnk')) then
