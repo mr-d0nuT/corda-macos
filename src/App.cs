@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
+using static CuerdaWin.Texts;
 
 namespace CuerdaWin
 {
@@ -30,6 +31,8 @@ namespace CuerdaWin
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
             Storage storage = new Storage(folder);
             Settings settings = storage.LoadSettings();
+            storage.TakeInstallerLanguage(settings, Path.Combine(AppContext.BaseDirectory, "idioma.txt"));
+            Use(settings.Language);
             Clothesline line = new Clothesline();
             Intake intake = new Intake(line, settings, storage.CacheFolder);
             SystemMessages messages = new SystemMessages();
@@ -37,7 +40,9 @@ namespace CuerdaWin
             ScreenshotInbox screenshots = new ScreenshotInbox(ScreenshotInbox.DefaultFolders());
             FileKeeper keeper = new FileKeeper(FileKeeper.DefaultMovedFolder(), storage.CopiesFolder);
             MainWindow window = new MainWindow(line, clipboard, messages, keeper);
-            TrayIcon tray = new TrayIcon(settings, StartupShortcut.ForThisUser());
+            StartupShortcut startup = StartupShortcut.ForThisUser();
+            TrayIcon tray = new TrayIcon(settings, startup);
+            UpdateWatcher updates = new UpdateWatcher(new Updater(storage.UpdatesFolder), settings, startup);
 
             List<Garment> kept = storage.LoadKept();
             HashSet<string> inUse = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -70,10 +75,13 @@ namespace CuerdaWin
             tray.SearchRequested += () => window.OpenLine(true, true);
             tray.ClearRequested += () => window.TakeDown(line.Loose);
             tray.SettingsChanged += () => storage.SaveSettings(settings);
+            tray.UpdateRequested += () => updates.Check(true);
             tray.QuitRequested += app.Shutdown;
+            updates.SettingsChanged += () => storage.SaveSettings(settings);
+            updates.InstallerStarted += app.Shutdown;
 
             List<string> taken = MainWindow.RegisterHotkeys(messages);
-            if (taken.Count > 0) tray.Warn("Otra aplicación ya usa " + string.Join(" y ", taken) + ". Puedes abrir la cuerda desde este icono.");
+            if (taken.Count > 0) tray.Warn(T("Otra aplicación ya usa {0}. Puedes abrir la cuerda desde este icono.", string.Join(T(" y "), taken)));
 
             // Se asoma un momento al arrancar, para que se vea dónde está.
             app.Dispatcher.BeginInvoke(new Action(() => window.OpenLine(false, false, 2.5)), DispatcherPriority.ApplicationIdle);

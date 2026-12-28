@@ -17,7 +17,9 @@ namespace CuerdaWin
         private const double GarmentGap = 20.0;
         private const double KnotGap = 26.0;
         private const double SideMargin = 28.0;
-        private const double SlotWidth = 166.0;
+        private const double GuestLift = 20.0;
+        private const double FirstClip = 0.11;      // segundos desde que se suelta hasta que cierra cada pinza
+        private const double SecondClip = 0.21;
 
         /// <summary>Un valor con inercia: muelle amortiguado hacia un objetivo.</summary>
         private struct Spring
@@ -46,7 +48,11 @@ namespace CuerdaWin
             public double Target;
             public bool Placed;
             public bool Fallen;     // ya no cuelga: solo guarda el hueco
-            public (GarmentLook, bool, bool, double, string, string, object)? Painted;
+            public Spring Lift;                                     // cuánto cuelga por debajo de la cuerda
+            public Spring LeftClip = new Spring { Value = 1.0 };    // 0 pinza abierta, 1 cerrada
+            public Spring RightClip = new Spring { Value = 1.0 };
+            public double Held = 10.0;                              // segundos desde que se soltó
+            public (GarmentLook, bool, bool, double, string, object, object)? Painted;
 
             public Hanger()
             {
@@ -54,7 +60,7 @@ namespace CuerdaWin
                 Root.Children.Add(LeftPin);
                 Root.Children.Add(RightPin);
                 Root.Children.Add(Extras);
-                RenderOptions.SetBitmapScalingMode(Root, BitmapScalingMode.HighQuality);
+                RenderOptions.SetBitmapScalingMode(Cloth, BitmapScalingMode.HighQuality);
             }
         }
 
@@ -75,13 +81,15 @@ namespace CuerdaWin
         private List<Garment> _shown = new List<Garment>();
         private Hanger _carried;        // la que se está llevando a otro sitio de la cuerda
         private double _grip;           // del ratón al centro de la prenda que se lleva
-        private int _slot = -1;         // hueco abierto para lo que se va a soltar, o -1
+        private Hanger _guest;          // lo que llega de fuera y todavía no está colgado
+        private Spring _dip;            // cuánto cede la cuerda con el peso, y dónde
+        private double _dipAt;
         private bool _catchesDrops;
         private Garment _copied;
         private DateTime _copiedUntil;
         private string _messageText = "";
         private DateTime _messageUntil;
-        private (double, bool, bool, double)? _ropePainted;
+        private (double, bool, bool, double, double, double, string)? _ropePainted;
         private (string, double, bool, double)? _messagePainted;
 
         public event Action<Garment> CopyRequested;
@@ -91,13 +99,17 @@ namespace CuerdaWin
         public event Action<Garment> MenuRequested;
         /// <summary>La prenda se ha dejado entre estas dos; en los extremos, null.</summary>
         public event Action<Garment, Garment, Garment> PlaceRequested;
-        /// <summary>Se ha soltado algo de fuera entre estas dos prendas, a esta altura de la cuerda.</summary>
-        public event Action<IDataObject, Garment, Garment, double> DropRequested;
+        /// <summary>Se ha soltado algo de fuera entre estas dos prendas. Lo atiende SettleGuest o DismissGuest.</summary>
+        public event Action<IDataObject, Garment, Garment> DropRequested;
+        /// <summary>Cómo se ve lo que se está arrastrando.</summary>
+        public Func<IDataObject, Garment> GuestFor;
 
         public Garment Selected { get; set; }
         public bool ShowNumbers { get; set; }
         public bool HasGaps => _hangers.Exists(h => h.Fallen);
         public bool Carrying => _carried != null;
+        public Garment Guest => _guest?.Garment;
+        public double GuestCenter => _guest?.Target ?? ActualWidth / 2;
 
         /// <summary>
         /// Lo transparente de la ventana no recibe nada de lo que se arrastra. Mientras haya
@@ -127,7 +139,7 @@ namespace CuerdaWin
             IsVisibleChanged += (s, e) =>
             {
                 CompositionTarget.Rendering -= OnFrame;
-                if (!IsVisible) { Leave(); return; }
+                if (!IsVisible) { Leave(); RemoveGuest(); return; }
                 _lastFrame = _clock.Elapsed.TotalSeconds;
                 CompositionTarget.Rendering += OnFrame;
             };
@@ -137,7 +149,16 @@ namespace CuerdaWin
         protected override Visual GetVisualChild(int index) => _layers[index];
         protected override HitTestResult HitTestCore(PointHitTestParameters p) => new PointHitTestResult(this, p.HitPoint);
 
-        private RopeShape Rope => new RopeShape(ActualWidth);
+        private double Dip(double x) => _dip.Value * Math.Exp(-(x - _dipAt) * (x - _dipAt) / (230.0 * 230.0));
+        private double RopeHeight(double x) => new RopeShape(ActualWidth).HeightAt(x) + Dip(x);
+        private double RopeSlope(double x) => new RopeShape(ActualWidth).SlopeAt(x) + Math.Atan((Dip(x + 1) - Dip(x - 1)) / 2) * 180 / Math.PI;
+
+        /// <summary>Un tirón: hacia abajo al colgar, hacia arriba al soltarse un peso.</summary>
+        private void Knock(double x, double speed)
+        {
+            _dipAt = x;
+            _dip.Speed += speed;
+        }
         private double Dpi => VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
         // ---------------------------------------------------------------- qué cuelga
@@ -146,7 +167,7 @@ namespace CuerdaWin
         public void Show(List<Garment> garments)
         {
             _shown = garments;
-            if (_carried != null && !garments.Contains(_carried.Garment))
+            if (_carried != null && _carried != _guest && !garments.Contains(_carried.Garment))
             {
                 _carried = null;
                 ReleaseMouseCapture();
@@ -166,10 +187,10 @@ namespace CuerdaWin
                 next.Add(hanger);
             }
 
-            // Cada hueco sigue a la derecha de la misma vecina que tenía.
+            // Cada hueco, y lo que está por colgar, sigue a la derecha de la misma vecina que tenía.
             for (int i = 0; i < _hangers.Count; i++)
             {
-                if (!_hangers[i].Fallen || next.Contains(_hangers[i])) continue;
+                if (!_hangers[i].Fallen && _hangers[i] != _guest || next.Contains(_hangers[i])) continue;
                 int after = -1;
                 for (int j = i - 1; j >= 0 && after < 0; j--) after = next.IndexOf(_hangers[j]);
                 next.Insert(after + 1, _hangers[i]);
@@ -177,7 +198,7 @@ namespace CuerdaWin
 
             _hangers.Clear();
             _hangers.AddRange(next);
-            _slot = Math.Min(_slot, _hangers.Count);
+
             if (_hovered != null && !garments.Contains(_hovered)) _hovered = null;
             if (Selected != null && !garments.Contains(Selected)) Selected = null;
             Stack();
@@ -197,13 +218,22 @@ namespace CuerdaWin
             if (hanger == null || window == null || !IsVisible || !SystemParameters.ClientAreaAnimation) return;
 
             hanger.Fallen = true;
-            Point rope = TransformToAncestor(window).Transform(new Point(hanger.X.Value, Rope.HeightAt(hanger.X.Value)));
+            bool guest = hanger == _guest;
+            if (guest) _guest = null;
+            double x = hanger.X.Value;
+            Point rope = TransformToAncestor(window).Transform(new Point(x, RopeHeight(x) + hanger.Lift.Value));
             rope.Offset(window.Left, window.Top);
-            FallingGarment.LetGo(garment, rope, Posture(hanger), Dpi, () =>
+            FallingGarment.LetGo(garment, rope, Posture(hanger), Dpi, !guest, () =>
             {
-                if (hanger.Fallen) hanger.Root.Opacity = 0;
+                if (!hanger.Fallen) return;
+                hanger.Root.Opacity = 0;
+                if (!guest) return;
+                // Nunca llegó a colgar: no hace falta guardarle el sitio.
+                _hangers.Remove(hanger);
+                Stack();
+                Arrange(false);
             });
-            hanger.Cloth.Opacity = 1;
+            if (!guest) Knock(x, -70);
         }
 
         public void CloseGaps()
@@ -250,11 +280,11 @@ namespace CuerdaWin
             {
                 double width = GarmentArt.Cloth(_hangers[i].Garment).Width;
                 if (i > 0) cursor += IsPinned(i - 1) && !IsPinned(i) ? KnotGap + GarmentGap : GarmentGap;
-                if (i == _slot) cursor += SlotWidth + GarmentGap;
+
                 centers[i] = cursor + width / 2;
                 cursor += width;
             }
-            if (_slot == _hangers.Count) cursor += GarmentGap + SlotWidth;
+
 
             double first = centers[0];
             double span = centers[centers.Length - 1] - first;
@@ -277,7 +307,7 @@ namespace CuerdaWin
         private bool IsPinned(int index)
         {
             Hanger hanger = _hangers[index];
-            if (hanger != _carried) return hanger.Garment.Pinned;
+            if (hanger != _carried && hanger != _guest) return hanger.Garment.Pinned;
             Neighbours(index - 1, index + 1, out Garment left, out Garment right);
             return Clothesline.PinnedBetween(left, hanger.Garment, right);
         }
@@ -294,8 +324,9 @@ namespace CuerdaWin
         private void Stack()
         {
             _garments.Children.Clear();
-            foreach (Hanger h in _hangers) if (h.Garment != _hovered) _garments.Children.Add(h.Root);
-            foreach (Hanger h in _hangers) if (h.Garment == _hovered) _garments.Children.Add(h.Root);
+            bool OnTop(Hanger h) => h.Garment == _hovered || h == _guest || h == _carried;
+            foreach (Hanger h in _hangers) if (!OnTop(h)) _garments.Children.Add(h.Root);
+            foreach (Hanger h in _hangers) if (OnTop(h)) _garments.Children.Add(h.Root);
         }
 
         // ---------------------------------------------------------------- movimiento
@@ -314,6 +345,7 @@ namespace CuerdaWin
 
         private void Move(double dt, double now)
         {
+            _dip.Pull(0, 210, 7.5, dt);
             foreach (Hanger h in _hangers)
             {
                 if (h != _carried) h.X.Pull(h.Target, 110, 17, dt);
@@ -324,6 +356,30 @@ namespace CuerdaWin
                 h.Sway.Value = Math.Max(-20, Math.Min(20, h.Sway.Value));
                 h.Unroll.Pull(1.0, 190, 17, dt);
                 h.Zoom += ((h.Garment == _hovered ? 1.0 : 0.0) - h.Zoom) * Math.Min(1.0, dt * 13);
+                Fasten(h, dt);
+            }
+        }
+
+        /// <summary>Al soltarla sube hasta la cuerda, y cada pinza que se cierra da un tirón.</summary>
+        private void Fasten(Hanger h, double dt)
+        {
+            bool waiting = h == _guest;
+            h.Lift.Pull(waiting ? GuestLift : 0, 300, 24, dt);
+            double before = h.Held;
+            h.Held = waiting ? 0 : before + dt;
+            bool single = GarmentArt.PinOffset(h.Garment) == 0;
+            h.LeftClip.Pull(h.Held < FirstClip ? 0 : 1, 1100, 38, dt);
+            h.RightClip.Pull(h.Held < SecondClip ? 0 : 1, 1100, 38, dt);
+            if (waiting) return;
+            if (before < FirstClip && h.Held >= FirstClip)
+            {
+                Knock(h.X.Value, single ? 150 : 90);
+                h.Sway.Speed += single ? 60 : 26;
+            }
+            if (!single && before < SecondClip && h.Held >= SecondClip)
+            {
+                Knock(h.X.Value, 90);
+                h.Sway.Speed -= 40;
             }
         }
 
@@ -332,17 +388,19 @@ namespace CuerdaWin
         {
             Matrix m = Matrix.Identity;
             m.Scale(1, Math.Max(0.02, hanger.Unroll.Value));
-            m.Skew(hanger.Sway.Value, 0);
+            // La tela ondea; el papel gira entero alrededor de su pinza.
+            if (hanger.Garment.Kind == GarmentKind.File) m.Rotate(-0.7 * hanger.Sway.Value);
+            else m.Skew(hanger.Sway.Value, 0);
             double zoom = 1 + 0.04 * hanger.Zoom;
             m.Scale(zoom, zoom);
-            m.Rotate(Rope.SlopeAt(hanger.X.Value));
+            m.Rotate(RopeSlope(hanger.X.Value));
             return m;
         }
 
         private Matrix Placement(Hanger hanger)
         {
             Matrix m = Posture(hanger);
-            m.Translate(hanger.X.Value, Rope.HeightAt(hanger.X.Value));
+            m.Translate(hanger.X.Value, RopeHeight(hanger.X.Value));
             return m;
         }
 
@@ -356,24 +414,27 @@ namespace CuerdaWin
             {
                 if (h.Fallen) continue;
                 Garment g = h.Garment;
-                int number = g.Pinned ? 0 : ++loose;
+                int number = g.Pinned || h == _guest ? 0 : ++loose;
                 GarmentLook look = new GarmentLook(
                     g == _hovered, g == _hovered && _crossHovered, g == Selected,
                     g == _copied && DateTime.UtcNow < _copiedUntil,
-                    ShowNumbers && number <= 9 ? number : 0);
+                    ShowNumbers && number <= 9 ? number : 0, h == _guest || h == _carried);
 
-                (GarmentLook, bool, bool, double, string, string, object) state =
-                    (look, g.Pinned, Theme.IsLight, dpi, g.Text, g.Detail, g.Thumbnail);
+                (GarmentLook, bool, bool, double, string, object, object) state =
+                    (look, g.Pinned, Theme.IsLight, dpi, g.Text + Texts.Language, g.Look, g.Thumbnail);
                 if (h.Painted != state)
                 {
                     h.Painted = state;
                     using (DrawingContext dc = h.Cloth.RenderOpen()) GarmentArt.DrawCloth(dc, g, look, dpi);
                     using (DrawingContext dc = h.Extras.RenderOpen()) GarmentArt.DrawExtras(dc, g, look, dpi);
                     using (DrawingContext dc = h.LeftPin.RenderOpen()) GarmentArt.DrawPin(dc, g.Pinned);
-                    using (DrawingContext dc = h.RightPin.RenderOpen()) GarmentArt.DrawPin(dc, g.Pinned);
-                    double offset = GarmentArt.PinOffset(g);
-                    h.LeftPin.Transform = new TranslateTransform(-offset, 0);
-                    h.RightPin.Transform = new TranslateTransform(offset, 0);
+                    using (DrawingContext dc = h.RightPin.RenderOpen()) if (GarmentArt.PinOffset(g) > 0) GarmentArt.DrawPin(dc, g.Pinned);
+                    PosePins(h);
+                }
+                if (h.Held < 2)
+                {
+                    PosePins(h);
+                    h.Cloth.Transform = h.Extras.Transform = new TranslateTransform(0, h.Lift.Value);
                 }
                 h.Root.Opacity = Math.Min(1.0, h.Unroll.Value * 2.5);
                 h.Root.Transform = new MatrixTransform(Placement(h));
@@ -383,23 +444,40 @@ namespace CuerdaWin
             DrawMessage(dpi);
         }
 
+        private static void PosePins(Hanger h)
+        {
+            double offset = GarmentArt.PinOffset(h.Garment);
+            h.LeftPin.Transform = PinPose(-offset, offset == 0 ? 1 : -1, h.LeftClip.Value);
+            h.RightPin.Transform = PinPose(offset, 1, h.RightClip.Value);
+        }
+
+        /// <summary>Abierta espera un poco por encima de la cuerda, ladeada; al cerrarse, baja y muerde.</summary>
+        private static MatrixTransform PinPose(double x, int side, double closed)
+        {
+            Matrix m = Matrix.Identity;
+            m.Rotate(side * 24.0 * (1 - closed));
+            m.Translate(x + side * 4.0 * (1 - closed), -10.0 * (1 - closed));
+            return new MatrixTransform(m);
+        }
+
         // ---------------------------------------------------------------- cuerda
 
         private void DrawRope(double dpi)
         {
-            (double, bool, bool, double) state = (ActualWidth, _hangers.Count == 0, Theme.IsLight, dpi);
+            double dip = Math.Round(_dip.Value, 1);
+            (double, bool, bool, double, double, double, string) state =
+                (ActualWidth, _hangers.Count == 0, Theme.IsLight, dpi, dip, dip == 0 ? 0 : _dipAt, Texts.Language);
             if (_ropePainted == state) return;
             _ropePainted = state;
 
-            RopeShape rope = Rope;
             StreamGeometry path = new StreamGeometry();
             using (StreamGeometryContext c = path.Open())
             {
-                c.BeginFigure(new Point(-6, rope.HeightAt(-6)), false, false);
+                c.BeginFigure(new Point(-6, RopeHeight(-6)), false, false);
                 for (int i = 0; i <= 80; i++)
                 {
                     double x = (ActualWidth + 6) * i / 80.0;
-                    c.LineTo(new Point(x, rope.HeightAt(x)), true, true);
+                    c.LineTo(new Point(x, RopeHeight(x)), true, true);
                 }
             }
             path.Freeze();
@@ -421,8 +499,8 @@ namespace CuerdaWin
 
                 if (_hangers.Count == 0)
                 {
-                    GarmentArt.DrawLabel(dc, "Aún no hay nada tendido. Haz una captura con Win + Mayús + S, copia algo o arrastra un archivo.",
-                        new Point(ActualWidth / 2, rope.HeightAt(ActualWidth / 2) + 34), 12.5, dpi);
+                    GarmentArt.DrawLabel(dc, Texts.T("Aún no hay nada tendido. Haz una captura con Win + Mayús + S, copia algo o arrastra un archivo."),
+                        new Point(ActualWidth / 2, RopeHeight(ActualWidth / 2) + 34), 12.5, dpi);
                 }
             }
         }
@@ -455,7 +533,7 @@ namespace CuerdaWin
             if (!visible) return;
             Hanger a = _hangers[next - 1], b = _hangers[next];
             double x = (a.X.Value + GarmentArt.Cloth(a.Garment).Right + b.X.Value + GarmentArt.Cloth(b.Garment).Left) / 2;
-            _knot.Transform = new TranslateTransform(x, Rope.HeightAt(x));
+            _knot.Transform = new TranslateTransform(x, RopeHeight(x));
         }
 
         private void DrawMessage(double dpi)
@@ -480,7 +558,7 @@ namespace CuerdaWin
             for (int i = _garments.Children.Count - 1; i >= 0; i--)
             {
                 Hanger h = _hangers.Find(x => x.Root == _garments.Children[i]);
-                if (h == null || h.Fallen) continue;
+                if (h == null || h.Fallen || h == _guest) continue;
                 Matrix m = Placement(h);
                 if (!m.HasInverse) continue;
                 m.Invert();
@@ -505,6 +583,8 @@ namespace CuerdaWin
         protected override void OnMouseMove(MouseEventArgs e)
         {
             Point p = e.GetPosition(this);
+            // El ratón solo llega aquí si ya no se arrastra nada de fuera.
+            if (_carried != null && !IsMouseCaptured) EndDragOver();
             if (_pressed != null || _carried != null)
             {
                 if (e.LeftButton == MouseButtonState.Pressed) CarryTo(p);
@@ -594,7 +674,11 @@ namespace CuerdaWin
                 return;
             }
 
-            double x = p.X + _grip;
+            Slide(p.X + _grip);
+        }
+
+        private void Slide(double x)
+        {
             // La tela se queda atrás al correr.
             _carried.Sway.Speed -= Math.Max(-25, Math.Min(25, (x - _carried.X.Value) * 1.5));
             _carried.X = new Spring { Value = x };
@@ -608,7 +692,7 @@ namespace CuerdaWin
         /// <summary>Deja la prenda donde estaba.</summary>
         public void StopCarrying()
         {
-            if (_carried == null) return;
+            if (_carried == null || _carried == _guest) return;
             _carried = null;
             ReleaseMouseCapture();
             Show(_shown);
@@ -631,41 +715,90 @@ namespace CuerdaWin
             e.Handled = true;
             e.Effects = EffectOf(e);
             if (e.Effects == DragDropEffects.None) return;
-            ShowMessage("Suéltalo para colgarlo aquí");
-            OpenSlot(e.GetPosition(this).X);
+            if (_carried == null && (_guest != null || !Welcome(GuestFor?.Invoke(e.Data), e.GetPosition(this).X)))
+            {
+                e.Effects = DragDropEffects.None;
+                return;
+            }
+            ShowMessage(Texts.T("Suéltalo para colgarlo"));
+            Slide(e.GetPosition(this).X);
+        }
+
+        /// <summary>Lo que se arrastra aparece colgando del ratón, con las pinzas abiertas esperando.</summary>
+        internal bool Welcome(Garment garment, double x)
+        {
+            // Mientras se decide qué hacer con lo anterior, no se admite nada más.
+            if (garment == null || _guest != null) return false;
+            _carried = _hangers.Find(h => h.Garment == garment && !h.Fallen);
+            if (_carried == null)
+            {
+                _guest = _carried = new Hanger
+                {
+                    Garment = garment, Placed = true, Held = 0,
+                    X = new Spring { Value = x },
+                    Lift = new Spring { Value = GuestLift + 26 },
+                    Unroll = new Spring { Value = 0.6 },
+                    LeftClip = new Spring(), RightClip = new Spring()
+                };
+                _hangers.Insert(_hangers.FindAll(h => h.Target < x).Count, _guest);
+                Arrange(false);
+            }
+            Stack();
+            return true;
         }
 
         protected override void OnDragLeave(DragEventArgs e)
         {
             e.Handled = true;
-            CloseSlot();
+            EndDragOver();
+        }
+
+        /// <summary>Lo arrastrado se ha ido sin soltarse.</summary>
+        private void EndDragOver()
+        {
+            if (_carried == null) return;
+            bool own = _carried != _guest;
+            _carried = null;
+            _messageUntil = DateTime.MinValue;
+            if (own) Show(_shown);
+            else RemoveGuest();
         }
 
         protected override void OnDrop(DragEventArgs e)
         {
-            e.Handled = true;
-            e.Effects = EffectOf(e);
-            if (e.Effects == DragDropEffects.None) return;
-            double x = e.GetPosition(this).X;
-            OpenSlot(x);
+            OnDragOver(e);
+            if (e.Effects == DragDropEffects.None || _carried == null) return;
             _messageUntil = DateTime.MinValue;
-            Neighbours(_slot - 1, _slot, out Garment left, out Garment right);
-            // El hueco sigue abierto hasta que se decida: lo cierra quien atiende el aviso.
-            DropRequested?.Invoke(e.Data, left, right, x);
+            int index = _hangers.IndexOf(_carried);
+            Neighbours(index - 1, index + 1, out Garment left, out Garment right);
+            _carried = null;
+            DropRequested?.Invoke(e.Data, left, right);
         }
 
-        private void OpenSlot(double x)
+        /// <summary>Se queda: lo que esperaba pasa a ser esta prenda, y las pinzas se cierran.</summary>
+        public void SettleGuest(Garment garment)
         {
-            int at = _hangers.FindAll(h => h.Target < x).Count;
-            if (at == _slot) return;
-            _slot = at;
-            Arrange(false);
+            if (_guest == null) return;
+            _guest.Garment = garment;
+            _guest.Painted = null;
+            _guest = null;
         }
 
-        public void CloseSlot()
+        /// <summary>Al final no se cuelga: cae y desaparece, como al pulsar la cruz.</summary>
+        public void DismissGuest()
         {
-            if (_slot < 0) return;
-            _slot = -1;
+            if (_guest == null) return;
+            LetGo(_guest.Garment);
+            RemoveGuest();
+        }
+
+        private void RemoveGuest()
+        {
+            if (_guest == null) return;
+            if (_carried == _guest) _carried = null;
+            _hangers.Remove(_guest);
+            _guest = null;
+            Stack();
             Arrange(false);
         }
 

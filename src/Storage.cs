@@ -12,6 +12,10 @@ namespace CuerdaWin
         public bool HangNotes { get; set; } = true;
         public bool HangLinks { get; set; } = true;
         public bool HangFiles { get; set; } = true;
+        /// <summary>"es", "ca" o null para seguir el idioma de Windows.</summary>
+        public string Language { get; set; }
+        public bool CheckUpdates { get; set; } = true;
+        public DateTime LastUpdateCheck { get; set; }
     }
 
     /// <summary>
@@ -44,10 +48,27 @@ namespace CuerdaWin
 
         public string CacheFolder => Path.Combine(_folder, "Cache");
         public string CopiesFolder => Path.Combine(_folder, "Archivos");
+        public string UpdatesFolder => Path.Combine(_folder, "Actualizacion");
         private string SettingsFile => Path.Combine(_folder, "ajustes.json");
         private string KeptFile => Path.Combine(_folder, "fijadas.json");
 
         public Settings LoadSettings() => Load<Settings>(SettingsFile) ?? new Settings();
+
+        /// <summary>El instalador apunta en qué idioma se ha usado. Cuenta una vez, y nunca por delante del menú.</summary>
+        public void TakeInstallerLanguage(Settings settings, string note)
+        {
+            try
+            {
+                if (!File.Exists(note)) return;
+                if (settings.Language == null)
+                {
+                    settings.Language = Texts.FromInstaller(File.ReadAllText(note));
+                    SaveSettings(settings);
+                }
+                File.Delete(note);
+            }
+            catch { }
+        }
         public void SaveSettings(Settings settings) => Save(SettingsFile, settings);
 
         public void SaveKept(IEnumerable<Garment> kept)

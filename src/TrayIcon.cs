@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using static CuerdaWin.Texts;
 
 namespace CuerdaWin
 {
@@ -10,10 +12,13 @@ namespace CuerdaWin
     {
         private readonly NotifyIcon _icon;
         private readonly Settings _settings;
+        /// <summary>Cada opción con su texto en castellano y su atajo, para poder cambiar de idioma.</summary>
+        private readonly List<(ToolStripItem Item, string Text, string Shortcut)> _labels = new List<(ToolStripItem, string, string)>();
 
         public event Action ToggleRequested;
         public event Action SearchRequested;
         public event Action ClearRequested;
+        public event Action UpdateRequested;
         public event Action QuitRequested;
         public event Action SettingsChanged;
 
@@ -21,37 +26,53 @@ namespace CuerdaWin
         {
             _settings = settings;
             ContextMenuStrip menu = new ContextMenuStrip();
-            menu.Items.Add("Mostrar u ocultar la cuerda\tCtrl+Alt+T", null, (s, e) => ToggleRequested?.Invoke());
-            menu.Items.Add("Buscar\tCtrl+Alt+F", null, (s, e) => SearchRequested?.Invoke());
+            menu.Items.Add(Item("Mostrar u ocultar la cuerda", () => ToggleRequested?.Invoke(), "Ctrl+Alt+T"));
+            menu.Items.Add(Item("Buscar", () => SearchRequested?.Invoke(), "Ctrl+Alt+F"));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Option("Colgar imágenes y capturas", settings.HangPictures, on => settings.HangPictures = on));
             menu.Items.Add(Option("Colgar textos", settings.HangNotes, on => settings.HangNotes = on));
             menu.Items.Add(Option("Colgar enlaces", settings.HangLinks, on => settings.HangLinks = on));
             menu.Items.Add(Option("Colgar archivos copiados", settings.HangFiles, on => settings.HangFiles = on));
             menu.Items.Add(new ToolStripSeparator());
-            ToolStripMenuItem withWindows = new ToolStripMenuItem("Arrancar con Windows");
-            withWindows.Click += (s, e) =>
+
+            ToolStripMenuItem withWindows = null;
+            withWindows = Item("Arrancar con Windows", () =>
             {
                 try { startup.Set(!withWindows.Checked); }
-                catch { Warn("Windows no ha dejado cambiar el arranque."); }
-            };
+                catch { Warn(T("Windows no ha dejado cambiar el arranque.")); }
+            });
             // Se mira cada vez: también se cambia desde el instalador o el Administrador de tareas.
             menu.Opening += (s, e) => withWindows.Checked = startup.Enabled;
             menu.Items.Add(withWindows);
+            menu.Items.Add(LanguageMenu());
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Descolgar todo lo que no esté fijado", null, (s, e) => ClearRequested?.Invoke());
-            menu.Items.Add("Salir", null, (s, e) => QuitRequested?.Invoke());
+            menu.Items.Add(Item("Buscar actualizaciones", () => UpdateRequested?.Invoke()));
+            menu.Items.Add(Option("Avisar de las versiones nuevas", settings.CheckUpdates, on => settings.CheckUpdates = on));
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(Item("Descolgar todo lo que no esté fijado", () => ClearRequested?.Invoke()));
+            menu.Items.Add(Item("Salir", () => QuitRequested?.Invoke()));
 
             _icon = new NotifyIcon { Text = "Cuerda", ContextMenuStrip = menu, Visible = true };
             _icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ToggleRequested?.Invoke(); };
+            Translate();
             Redraw();
         }
 
         public void Warn(string text) => _icon.ShowBalloonTip(5000, "Cuerda", text, ToolTipIcon.Info);
 
+        private ToolStripMenuItem Item(string text, Action action, string shortcut = "")
+        {
+            ToolStripMenuItem item = new ToolStripMenuItem();
+            if (action != null) item.Click += (s, e) => action();
+            _labels.Add((item, text, shortcut));
+            return item;
+        }
+
         private ToolStripMenuItem Option(string text, bool value, Action<bool> apply)
         {
-            ToolStripMenuItem item = new ToolStripMenuItem(text) { CheckOnClick = true, Checked = value };
+            ToolStripMenuItem item = Item(text, null);
+            item.CheckOnClick = true;
+            item.Checked = value;
             item.CheckedChanged += (s, e) =>
             {
                 apply(item.Checked);
@@ -59,6 +80,36 @@ namespace CuerdaWin
                 SettingsChanged?.Invoke();
             };
             return item;
+        }
+
+        private ToolStripMenuItem LanguageMenu()
+        {
+            ToolStripMenuItem menu = Item("Idioma", null);
+            List<(ToolStripMenuItem Item, string Language)> choices = new List<(ToolStripMenuItem, string)>
+            {
+                (Item("El de Windows", null), null),
+                (new ToolStripMenuItem("Castellano"), Spanish),
+                (new ToolStripMenuItem("Català"), Catalan)
+            };
+            foreach ((ToolStripMenuItem item, string language) in choices)
+            {
+                item.Click += (s, e) =>
+                {
+                    _settings.Language = language;
+                    Use(language);
+                    Translate();
+                    SettingsChanged?.Invoke();
+                };
+                menu.DropDownItems.Add(item);
+            }
+            menu.DropDownOpening += (s, e) => choices.ForEach(c => c.Item.Checked = c.Language == _settings.Language);
+            return menu;
+        }
+
+        private void Translate()
+        {
+            foreach ((ToolStripItem item, string text, string shortcut) in _labels)
+                item.Text = T(text) + (shortcut.Length > 0 ? "\t" + shortcut : "");
         }
 
         /// <summary>Una camiseta tendida; en gris si no se cuelga nada.</summary>

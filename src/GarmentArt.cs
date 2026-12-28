@@ -6,7 +6,7 @@ using System.Windows.Media.Imaging;
 
 namespace CuerdaWin
 {
-    internal record struct GarmentLook(bool Hovered, bool CrossHovered, bool Selected, bool Copied, int Number);
+    internal record struct GarmentLook(bool Hovered, bool CrossHovered, bool Selected, bool Copied, int Number, bool Lifted);
 
     /// <summary>
     /// Dibuja las prendas. El origen es el punto de la cuerda del que cuelgan: la tela
@@ -32,13 +32,9 @@ namespace CuerdaWin
         private static readonly Color DenimThread = Color.FromRgb(222, 178, 108);
         private static readonly Color DenimInk = Color.FromRgb(244, 246, 250);
         private static readonly Color DenimFaint = Color.FromRgb(190, 204, 226);
-        private static readonly Color Sage = Color.FromRgb(214, 225, 206);
-        private static readonly Color SageThread = Color.FromRgb(120, 146, 108);
-        private static readonly Color SageInk = Color.FromRgb(36, 48, 34);
-        private static readonly Color SageFaint = Color.FromRgb(78, 96, 72);
 
-        private static readonly Typeface Regular = Face(FontWeights.Normal);
-        private static readonly Typeface Strong = Face(FontWeights.SemiBold);
+        internal static readonly Typeface Regular = Face(FontWeights.Normal);
+        internal static readonly Typeface Strong = Face(FontWeights.SemiBold);
         private static readonly Typeface Mono = new Typeface("Cascadia Mono, Consolas");
 
         private static Typeface Face(FontWeight weight)
@@ -48,9 +44,10 @@ namespace CuerdaWin
 
         // ---------------------------------------------------------------- medidas
 
-        /// <summary>La tela completa, dobladillo incluido.</summary>
+        /// <summary>La tela completa, dobladillo incluido, o todo lo que ocupa un archivo.</summary>
         public static Rect Cloth(Garment garment)
         {
+            if (garment.Kind == GarmentKind.File) return FileArt.Bounds;
             double width = MaxPictureWidth;
             double height = MaxPictureHeight;
             BitmapSource picture = garment.Picture;
@@ -69,11 +66,12 @@ namespace CuerdaWin
             return new Rect(cloth.X + Hem, Hem, cloth.Width - Hem * 2, cloth.Bottom - Hem * 2);
         }
 
-        /// <summary>Distancia de cada pinza al centro de la prenda.</summary>
-        public static double PinOffset(Garment garment) => Cloth(garment).Width / 2 - PinInset;
+        /// <summary>Distancia de cada pinza al centro de la prenda. Los archivos llevan una sola, en medio.</summary>
+        public static double PinOffset(Garment garment) => garment.Kind == GarmentKind.File ? 0 : Cloth(garment).Width / 2 - PinInset;
 
         public static Point Cross(Garment garment)
         {
+            if (garment.Kind == GarmentKind.File) return new Point(FileArt.Sheet(garment).Right - 5, 8);
             Rect inside = Inside(Cloth(garment));
             return new Point(inside.Right - 11, inside.Top + 21);
         }
@@ -102,13 +100,19 @@ namespace CuerdaWin
 
         public static void DrawCloth(DrawingContext dc, Garment garment, GarmentLook look, double dpi)
         {
+            if (garment.Kind == GarmentKind.File)
+            {
+                FileArt.Draw(dc, garment, look, dpi);
+                return;
+            }
             Rect cloth = Cloth(garment);
             Rect inside = Inside(cloth);
-            Color fabric = garment.Kind == GarmentKind.Link ? Denim : garment.Kind == GarmentKind.File ? Sage : Linen;
-            Color thread = garment.Kind == GarmentKind.Link ? DenimThread : garment.Kind == GarmentKind.File ? SageThread : LinenThread;
+            bool denim = garment.Kind == GarmentKind.Link;
+            Color fabric = denim ? Denim : Linen;
+            Color thread = denim ? DenimThread : LinenThread;
 
             Geometry shape = ClothShape(cloth);
-            DrawShadow(dc, shape, cloth, look.Hovered ? 1.35 : 1.0);
+            DrawShadow(dc, shape, cloth, look.Lifted ? 1.8 : look.Hovered ? 1.35 : 1.0);
             dc.DrawGeometry(Theme.Brush(fabric), new Pen(Theme.Brush(60, 40, 28, 8), 0.7), shape);
 
             if (garment.Kind == GarmentKind.Picture)
@@ -122,10 +126,7 @@ namespace CuerdaWin
             {
                 DrawNote(dc, garment, inside, dpi);
             }
-            else if (garment.Kind == GarmentKind.File)
-            {
-                DrawFile(dc, garment, inside, dpi);
-            }
+
             else
             {
                 DrawLink(dc, garment, inside, dpi);
@@ -149,7 +150,7 @@ namespace CuerdaWin
         {
             if (look.Hovered) DrawCross(dc, Cross(garment), look.CrossHovered);
             double bottom = Cloth(garment).Bottom;
-            if (look.Copied) DrawLabel(dc, "✓  Copiado", new Point(0, bottom + 4), 11, dpi);
+            if (look.Copied) DrawLabel(dc, Texts.T("✓  Copiado"), new Point(0, bottom + 4), 11, dpi);
             else if (look.Number > 0) DrawLabel(dc, "Ctrl + " + look.Number, new Point(0, bottom + 4), 11, dpi);
         }
 
@@ -261,25 +262,6 @@ namespace CuerdaWin
             DrawTime(dc, garment, r, DenimFaint, dpi);
         }
 
-        private static void DrawFile(DrawingContext dc, Garment garment, Rect r, double dpi)
-        {
-            Rect icon = new Rect(r.X + 4, r.Top + 9, 42, 42);
-            if (garment.Thumbnail != null)
-            {
-                double scale = Math.Min(icon.Width / garment.Thumbnail.PixelWidth, icon.Height / garment.Thumbnail.PixelHeight);
-                Size size = new Size(garment.Thumbnail.PixelWidth * scale, garment.Thumbnail.PixelHeight * scale);
-                dc.DrawImage(garment.Thumbnail, new Rect(new Point(
-                    icon.X + (icon.Width - size.Width) / 2, icon.Y + (icon.Height - size.Height) / 2), size));
-            }
-            string origin = garment.MovedFrom != null ? "Original" : garment.FilesAreCopies ? "Copia" : "Acceso directo";
-            dc.DrawText(Text(origin, Regular, 9.5, SageFaint, dpi, r.Width - 56, 14), new Point(icon.Right + 7, r.Top + 24));
-            // Un nombre sin espacios también puede partirse, detrás de estos signos.
-            string name = garment.Title.Replace("_", "_\u200B").Replace("-", "-\u200B").Replace(".", ".\u200B");
-            dc.DrawText(Text(name, Strong, 11, SageInk, dpi, r.Width - 8, 30), new Point(r.X + 4, r.Top + 55));
-            dc.DrawText(Text(garment.Detail, Regular, 8.2, SageFaint, dpi, r.Width - 44, 12), new Point(r.X + 4, r.Bottom - 12));
-            DrawTime(dc, garment, r, SageFaint, dpi);
-        }
-
         private static void DrawTime(DrawingContext dc, Garment garment, Rect r, Color color, double dpi)
         {
             FormattedText time = Text(garment.HungAt.ToString("t", CultureInfo.CurrentCulture), Regular, 8.2, color, dpi, 60, 12);
@@ -354,7 +336,7 @@ namespace CuerdaWin
         /// Sombra suave hecha de capas. Un DropShadowEffect se recalcularía en cada
         /// fotograma del balanceo; esto solo se dibuja cuando la prenda cambia.
         /// </summary>
-        private static void DrawShadow(DrawingContext dc, Geometry shape, Rect bounds, double strength)
+        internal static void DrawShadow(DrawingContext dc, Geometry shape, Rect bounds, double strength)
         {
             Brush layer = Theme.Brush((byte)(9 * strength), 0, 0, 0);
             for (double grow = 9; grow > -4; grow -= 1.6)
@@ -369,7 +351,7 @@ namespace CuerdaWin
             }
         }
 
-        private static FormattedText Text(string text, Typeface face, double size, Color color, double dpi, double width, double height)
+        internal static FormattedText Text(string text, Typeface face, double size, Color color, double dpi, double width, double height)
         {
             return new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, size, Theme.Brush(color), dpi)
             {

@@ -16,13 +16,14 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
+using static CuerdaWin.Texts;
 
 namespace CuerdaWin
 {
     /// <summary>La franja del borde superior de la pantalla: une la cuerda, el teclado y el ratón.</summary>
     internal sealed class MainWindow : Window
     {
-        private const double LineHeight = 196.0;
+        private const double LineHeight = 216.0;
         private const double SearchHeight = 48.0;
         private const int ToggleKey = 1;
         private const int SearchKey = 2;
@@ -84,6 +85,7 @@ namespace CuerdaWin
             _canvas.MenuRequested += ShowMenu;
             _canvas.PlaceRequested += Place;
             _canvas.DropRequested += OnDropped;
+            _canvas.GuestFor = data => _draggedOut ?? Preview(data);
 
             messages.HotkeyPressed += id =>
             {
@@ -134,17 +136,30 @@ namespace CuerdaWin
         {
             bool pinned = garment.Pinned;
             if (!_line.Place(garment, left, right)) Refresh();   // vuelve a su sitio
-            else if (pinned != garment.Pinned) _canvas.ShowMessage(garment.Pinned ? "Fijada" : "Ya no está fijada");
+            else if (pinned != garment.Pinned) _canvas.ShowMessage(garment.Pinned ? T("Fijada") : T("Ya no está fijada"));
         }
 
-        /// <summary>Icono y tamaño de los archivos, que pueden haber cambiado desde la última vez.</summary>
+        /// <summary>Vista previa y tamaño de los archivos, que pueden haber cambiado desde la última vez.</summary>
         private static async void LoadLook(Garment garment)
         {
             string[] files = garment.Files;
-            (string detail, BitmapSource icon) = await Task.Run(() => (FileLook.Describe(files), FileLook.Icon(files[0])));
-            if (garment.Files != files) return;
-            garment.Detail = detail;
-            if (icon != null) garment.Thumbnail = icon;
+            FileLook look = await Task.Run(() => FileLook.Read(files));
+            if (garment.Files == files) garment.Look = look;
+        }
+
+        private static Garment Preview(IDataObject data)
+        {
+            try
+            {
+                Garment garment = DroppedData.Preview(data);
+                if (garment.Kind == GarmentKind.File && Path.IsPathRooted(garment.Files[0])) LoadLook(garment);
+                return garment;
+            }
+            catch
+            {
+                // Hay programas que no dicen qué es hasta que se suelta.
+                return new Garment { Kind = GarmentKind.File, Title = T("Archivo"), Files = new[] { "" }, Undecided = true };
+            }
         }
 
         // ---------------------------------------------------------------- archivos
@@ -170,7 +185,7 @@ namespace CuerdaWin
             return result.Task;
         }
 
-        private void OnDropped(IDataObject data, Garment left, Garment right, double x)
+        private void OnDropped(IDataObject data, Garment left, Garment right)
         {
             Garment own = _draggedOut;
             DroppedData dropped = null;
@@ -180,8 +195,8 @@ namespace CuerdaWin
             }
             catch
             {
-                _canvas.CloseSlot();
-                _canvas.ShowMessage("No se ha podido leer lo que has soltado.");
+                _canvas.DismissGuest();
+                _canvas.ShowMessage(T("No se ha podido leer lo que has soltado."));
                 return;
             }
             // Después, para que el programa de origen no espere a que se responda a la pregunta.
@@ -189,31 +204,34 @@ namespace CuerdaWin
             {
                 if (own == null)
                 {
-                    HangDropped(dropped, left, right, x);
+                    HangDropped(dropped, left, right);
                     return;
                 }
-                _canvas.CloseSlot();
                 Place(own, left, right);
             }));
         }
 
-        private async void HangDropped(DroppedData dropped, Garment left, Garment right, double x)
+        private async void HangDropped(DroppedData dropped, Garment left, Garment right)
         {
             string[] paths = dropped.Files.ToArray();
             if (paths.Length == 0)
             {
-                _canvas.CloseSlot();
-                if (dropped.Text.Length > 0) Hang(Intake.ForText(dropped.Text), left, right);
+                if (dropped.Text.Length > 0) Settle(Intake.ForText(dropped.Text), left, right);
+                else _canvas.DismissGuest();
                 return;
             }
 
             Garment garment = Garment.ForFiles(paths);
+            if (_canvas.Guest != null) garment.Look = _canvas.Guest.Look;
             FileChoice choice = dropped.AlreadyCopied ? FileChoice.Copy
-                : paths.All(_keeper.CanMoveOrCopy) ? Ask(garment, x)
+                : paths.All(_keeper.CanMoveOrCopy) ? Ask(garment)
                 : FileChoice.Shortcut;
-            _canvas.CloseSlot();
             _stayUntil = DateTime.UtcNow.AddSeconds(2.5);
-            if (choice == FileChoice.None) return;
+            if (choice == FileChoice.None)
+            {
+                _canvas.DismissGuest();
+                return;
+            }
             try
             {
                 if (choice == FileChoice.Move)
@@ -229,21 +247,34 @@ namespace CuerdaWin
             }
             catch (OperationCanceledException)
             {
+                _canvas.DismissGuest();
                 return;
             }
             catch
             {
-                Tell(choice == FileChoice.Move ? "No se ha podido mover. No se ha borrado nada." : "No se ha podido copiar.");
+                _canvas.DismissGuest();
+                Tell(choice == FileChoice.Move ? T("No se ha podido mover. No se ha borrado nada.") : T("No se ha podido copiar."));
                 return;
             }
+            _stayUntil = DateTime.UtcNow.AddSeconds(2.5);
+            Settle(garment, left, right);
+        }
+
+        /// <summary>Lo que se había soltado queda colgado.</summary>
+        private void Settle(Garment garment, Garment left, Garment right)
+        {
+            _canvas.SettleGuest(garment);
             Hang(garment, left, right);
         }
 
-        private FileChoice Ask(Garment garment, double x)
+        private FileChoice Ask(Garment garment)
         {
-            HangChoice question = new HangChoice(garment.Title, garment.Files.All(_keeper.CanMove)) { Owner = this };
-            question.Left = Left + Math.Max(0, Math.Min(Width - question.Width, x - question.Width / 2));
-            question.Top = Top + LineHeight - 50;
+            HangChoice question = new HangChoice(garment, garment.Files.All(_keeper.CanMove)) { Owner = this };
+            double x = _canvas.GuestCenter;
+            double offset = Math.Max(0, Math.Min(Width - question.Width, x - question.Width / 2));
+            question.PointAt(x - offset);
+            question.Left = Left + offset;
+            question.Top = Top + LineHeight - 22;
             _menuOpen = _asking = true;
             try { question.ShowDialog(); }
             finally { _menuOpen = _asking = false; }
@@ -261,15 +292,15 @@ namespace CuerdaWin
         {
             // Con ToList se devuelven todos, aunque falle alguno.
             bool all = await OnFiles(() => garments.Select(_keeper.Return).ToList().TrueForAll(ok => ok));
-            if (all) _canvas.ShowMessage("Descolgado, y el original en su carpeta  ·  Ctrl + Z lo devuelve");
-            else Tell("El original no ha podido volver a su carpeta. Está en Documentos\\Cuerda.");
+            if (all) _canvas.ShowMessage(T("Descolgado, y el original en su carpeta  ·  Ctrl + Z lo devuelve"));
+            else Tell(T("El original no ha podido volver a su carpeta. Está en Documentos\\Cuerda."));
         }
 
         private async void Undo()
         {
             List<Garment> before = _line.InOrder("");
             if (!_line.Undo()) return;
-            _canvas.ShowMessage("Deshecho");
+            _canvas.ShowMessage(T("Deshecho"));
             List<Garment> returned = _line.InOrder("").FindAll(g => g.MovedFrom != null && !before.Contains(g));
             if (returned.Count == 0) return;
             await OnFiles(() => { returned.ForEach(_keeper.Retake); return true; });
@@ -299,7 +330,9 @@ namespace CuerdaWin
         {
             foreach (Garment garment in garments) DropFromCanvas(garment);
             if (!_line.TakeDown(garments)) return;
-            _canvas.ShowMessage((garments.Count == 1 ? "Descolgado" : garments.Count + " prendas descolgadas") + "  ·  Ctrl + Z lo devuelve");
+            _canvas.ShowMessage(garments.Count == 1
+                ? T("Descolgado  ·  Ctrl + Z lo devuelve")
+                : T("{0} prendas descolgadas  ·  Ctrl + Z lo devuelve", garments.Count));
             List<Garment> moved = garments.Where(g => g.MovedFrom != null).ToList();
             if (moved.Count > 0) ReturnFiles(moved);
         }
@@ -307,7 +340,7 @@ namespace CuerdaWin
         private bool IsMissing(Garment garment)
         {
             if (garment.Kind != GarmentKind.File || garment.HasFile) return false;
-            _canvas.ShowMessage("El archivo ya no está en su sitio.");
+            _canvas.ShowMessage(T("El archivo ya no está en su sitio."));
             return true;
         }
 
@@ -316,7 +349,7 @@ namespace CuerdaWin
             if (IsMissing(garment)) return;
             string path = Array.Find(garment.Files, FileKeeper.Exists);
             try { Process.Start("explorer.exe", "/select,\"" + path + "\""); }
-            catch { _canvas.ShowMessage("No se ha podido abrir la carpeta."); }
+            catch { _canvas.ShowMessage(T("No se ha podido abrir la carpeta.")); }
         }
 
         private void Copy(Garment garment)
@@ -329,7 +362,7 @@ namespace CuerdaWin
             }
             catch
             {
-                _canvas.ShowMessage("Otro programa está usando el portapapeles. Prueba otra vez.");
+                _canvas.ShowMessage(T("Otro programa está usando el portapapeles. Prueba otra vez."));
             }
         }
 
@@ -342,7 +375,7 @@ namespace CuerdaWin
             }
             catch
             {
-                _canvas.ShowMessage("Otro programa está usando el portapapeles. Prueba otra vez.");
+                _canvas.ShowMessage(T("Otro programa está usando el portapapeles. Prueba otra vez."));
             }
         }
 
@@ -366,11 +399,11 @@ namespace CuerdaWin
             string target = garment.Kind == GarmentKind.Link ? garment.Text : garment.Kind == GarmentKind.File ? garment.Files[0] : garment.FilePath;
             if (garment.Kind == GarmentKind.Picture && !garment.HasFile)
             {
-                _canvas.ShowMessage("El archivo ya no está. La imagen aún se puede copiar o guardar.");
+                _canvas.ShowMessage(T("El archivo ya no está. La imagen aún se puede copiar o guardar."));
                 return;
             }
             try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
-            catch { _canvas.ShowMessage("No hay ningún programa para abrirlo."); }
+            catch { _canvas.ShowMessage(T("No hay ningún programa para abrirlo.")); }
         }
 
         private void Save(Garment garment)
@@ -380,7 +413,7 @@ namespace CuerdaWin
             SaveFileDialog dialog = new SaveFileDialog
             {
                 FileName = picture ? Path.GetFileNameWithoutExtension(garment.Title) + extension : "nota.txt",
-                Filter = (picture ? "Imagen" : "Texto") + " (*" + extension + ")|*" + extension
+                Filter = (picture ? T("Imagen") : T("Texto")) + " (*" + extension + ")|*" + extension
             };
             try
             {
@@ -388,11 +421,11 @@ namespace CuerdaWin
                 if (!picture) File.WriteAllText(dialog.FileName, garment.Text);
                 else if (garment.HasFile) File.Copy(garment.FilePath, dialog.FileName, true);
                 else File.WriteAllBytes(dialog.FileName, Pictures.EncodePng(garment.Picture));
-                _canvas.ShowMessage("Guardado");
+                _canvas.ShowMessage(T("Guardado"));
             }
             catch (Exception error)
             {
-                MessageBox.Show("No se ha podido guardar.\n\n" + error.Message, "Cuerda", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(T("No se ha podido guardar.") + "\n\n" + error.Message, "Cuerda", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -421,16 +454,16 @@ namespace CuerdaWin
                 menu.Items.Add(item);
             }
 
-            Add("Copiar", () => Copy(garment));
-            if (garment.RecognizedText.Trim().Length > 0) Add("Copiar el texto de la imagen", () => CopyRecognizedText(garment));
-            Add(garment.Kind == GarmentKind.Note ? "Editar" : "Abrir", () => Open(garment));
-            if (garment.Kind == GarmentKind.File) Add("Mostrar en su carpeta", () => ShowInFolder(garment));
-            else Add("Guardar como…", () => Save(garment));
+            Add(T("Copiar"), () => Copy(garment));
+            if (garment.RecognizedText.Trim().Length > 0) Add(T("Copiar el texto de la imagen"), () => CopyRecognizedText(garment));
+            Add(garment.Kind == GarmentKind.Note ? T("Editar") : T("Abrir"), () => Open(garment));
+            if (garment.Kind == GarmentKind.File) Add(T("Mostrar en su carpeta"), () => ShowInFolder(garment));
+            else Add(T("Guardar como…"), () => Save(garment));
             menu.Items.Add(new Separator());
-            Add(garment.Pinned ? "Dejar de fijar" : "Fijar", () => _line.TogglePin(garment));
-            if (garment.Kind != GarmentKind.File) Add("Dejar flotando en pantalla", () => { new FloatingWindow(garment).Show(); CloseLine(); });
+            Add(garment.Pinned ? T("Dejar de fijar") : T("Fijar"), () => _line.TogglePin(garment));
+            if (garment.Kind != GarmentKind.File) Add(T("Dejar flotando en pantalla"), () => { new FloatingWindow(garment).Show(); CloseLine(); });
             menu.Items.Add(new Separator());
-            Add(garment.MovedFrom == null ? "Descolgar" : "Descolgar y devolver a su carpeta", () => TakeDown(new[] { garment }));
+            Add(garment.MovedFrom == null ? T("Descolgar") : T("Descolgar y devolver a su carpeta"), () => TakeDown(new[] { garment }));
 
             menu.Opened += (s, e) => _menuOpen = true;
             menu.Closed += (s, e) => _menuOpen = false;
@@ -447,7 +480,7 @@ namespace CuerdaWin
             _searchIcon.Margin = new Thickness(0, 0, 10, 0);
             DockPanel.SetDock(_searchIcon, Dock.Left);
 
-            _searchHint.Text = "Busca en notas, enlaces y en el texto de las capturas";
+
             _searchHint.FontFamily = Theme.Font;
             _searchHint.FontSize = 13;
             _searchHint.Margin = new Thickness(3, 0, 0, 0);
@@ -475,7 +508,7 @@ namespace CuerdaWin
             _search.Child = row;
             _search.Width = 430;
             _search.Height = 36;
-            _search.Margin = new Thickness(0, 4, 0, 8);
+            _search.Margin = new Thickness(0, -16, 0, 28);
             _search.Padding = new Thickness(13, 0, 13, 0);
             _search.CornerRadius = new CornerRadius(8);
             _search.BorderThickness = new Thickness(1);
@@ -486,6 +519,7 @@ namespace CuerdaWin
         private void ApplyTheme()
         {
             Theme.Refresh();
+            _searchHint.Text = T("Busca en notas, enlaces y en el texto de las capturas");
             _search.Background = Theme.Brush(Theme.Surface);
             _search.BorderBrush = Theme.Brush(Theme.Outline);
             _searchBox.Foreground = _searchBox.CaretBrush = Theme.Brush(Theme.Ink);
@@ -583,7 +617,7 @@ namespace CuerdaWin
         {
             if (!_open || !Native.GetCursorPos(out Native.ScreenPoint p)) return false;
             Drawing.Rectangle area = _screen.Bounds;
-            area.Height = (int)((Height + 30) * PixelScale().Y);
+            area.Height = (int)((Height + 10) * PixelScale().Y);
             return area.Contains(p.X, p.Y);
         }
 

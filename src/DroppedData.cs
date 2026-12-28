@@ -32,6 +32,35 @@ namespace CuerdaWin
             return data.GetDataPresent(DataFormats.FileDrop) || data.GetDataPresent(Descriptors) || data.GetDataPresent(DataFormats.UnicodeText);
         }
 
+        /// <summary>
+        /// Qué se está arrastrando, para enseñarlo antes de soltarlo. Solo pide los nombres:
+        /// el contenido de un adjunto puede tardar.
+        /// </summary>
+        public static Garment Preview(IDataObject data)
+        {
+            Garment garment;
+            if (data.GetData(DataFormats.FileDrop) is string[] paths && paths.Length > 0)
+            {
+                garment = Garment.ForFiles(paths);
+            }
+            else
+            {
+                string text = data.GetData(DataFormats.UnicodeText) as string ?? "";
+                List<(string Name, long Size, int Index)> files = Describe(data);
+                garment = files.Count == 0 || IsLink(files, text)
+                    ? Intake.ForText(text.Trim())
+                    : Garment.ForFiles(files.Select(f => f.Name).ToArray());
+            }
+            garment.Undecided = true;
+            return garment;
+        }
+
+        /// <summary>Un enlace arrastrado desde el navegador llega como un archivo .url: interesa la dirección.</summary>
+        private static bool IsLink(List<(string Name, long Size, int Index)> files, string text)
+        {
+            return text.Length > 0 && files.Count == 1 && files[0].Name.EndsWith(".url", StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>Hay que llamarlo mientras se suelta: después, el programa de origen ya no responde.</summary>
         public static DroppedData Read(IDataObject data, FileKeeper keeper)
         {
@@ -46,9 +75,7 @@ namespace CuerdaWin
 
             string text = data.GetData(DataFormats.UnicodeText) as string ?? "";
             List<(string Name, long Size, int Index)> files = Describe(data);
-            // Un enlace arrastrado desde el navegador llega como un archivo .url: interesa la dirección.
-            bool link = text.Length > 0 && files.Count == 1 && files[0].Name.EndsWith(".url", StringComparison.OrdinalIgnoreCase);
-            if (files.Count == 0 || link)
+            if (files.Count == 0 || IsLink(files, text))
             {
                 dropped.Text = text.Trim();
                 return dropped;

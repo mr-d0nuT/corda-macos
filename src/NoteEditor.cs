@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using static CuerdaWin.Texts;
 
 namespace CuerdaWin
 {
@@ -14,7 +15,7 @@ namespace CuerdaWin
 
         public NoteEditor(string text)
         {
-            Title = "Editar nota";
+            Title = T("Editar nota");
             Width = 480;
             Height = 340;
             MinWidth = 300;
@@ -23,10 +24,10 @@ namespace CuerdaWin
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = Theme.Brush(Theme.Surface);
 
-            Button cancel = Theme.NewButton("Cancelar", 96, 32, false);
+            Button cancel = Theme.NewButton(T("Cancelar"), 96, 32, false);
             cancel.IsCancel = true;
             cancel.Margin = new Thickness(0, 0, 8, 0);
-            Button save = Theme.NewButton("Guardar", 96, 32, true);
+            Button save = Theme.NewButton(T("Guardar"), 96, 32, true);
             save.Click += (s, e) => DialogResult = true;
 
             StackPanel buttons = new StackPanel

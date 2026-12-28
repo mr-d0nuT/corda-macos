@@ -24,13 +24,14 @@ namespace CuerdaWin
 
         /// <param name="ropePoint">Punto de la cuerda del que colgaba, en coordenadas de pantalla.</param>
         /// <param name="hanging">Postura que tenía, respecto a ese punto.</param>
+        /// <param name="pinned">Falso si aún no la sujetaba ninguna pinza.</param>
         /// <param name="onScreen">Se llama cuando esta copia ya se ve y se puede ocultar la original.</param>
-        public static void LetGo(Garment garment, Point ropePoint, Matrix hanging, double dpi, Action onScreen)
+        public static void LetGo(Garment garment, Point ropePoint, Matrix hanging, double dpi, bool pinned, Action onScreen)
         {
-            new FallingGarment(garment, ropePoint, hanging, dpi, onScreen).Show();
+            new FallingGarment(garment, ropePoint, hanging, dpi, pinned, onScreen).Show();
         }
 
-        private FallingGarment(Garment garment, Point ropePoint, Matrix hanging, double dpi, Action onScreen)
+        private FallingGarment(Garment garment, Point ropePoint, Matrix hanging, double dpi, bool pinned, Action onScreen)
         {
             _hanging = hanging;
             _pinOffset = GarmentArt.PinOffset(garment);
@@ -48,8 +49,8 @@ namespace CuerdaWin
             Height = Above + FallMotion.Depth + 220;
 
             using (DrawingContext dc = _cloth.RenderOpen()) GarmentArt.DrawCloth(dc, garment, default, dpi);
-            using (DrawingContext dc = _leftPin.RenderOpen()) GarmentArt.DrawPin(dc, garment.Pinned);
-            using (DrawingContext dc = _rightPin.RenderOpen()) GarmentArt.DrawPin(dc, garment.Pinned);
+            using (DrawingContext dc = _leftPin.RenderOpen()) if (pinned) GarmentArt.DrawPin(dc, garment.Pinned);
+            using (DrawingContext dc = _rightPin.RenderOpen()) if (pinned && _pinOffset > 0) GarmentArt.DrawPin(dc, garment.Pinned);
             Content = new VisualHost(_cloth, _leftPin, _rightPin)
             {
                 RenderTransform = new TranslateTransform(Around, Above),

@@ -91,6 +91,24 @@ namespace CuerdaWin
       <ControlTemplate TargetType='Separator'><Border Height='1' Margin='10,4' Background='{OUTLINE}'/></ControlTemplate>
     </Setter.Value></Setter>
   </Style>
+  <Style x:Key='Tile' TargetType='Button'>
+    <Setter Property='Cursor' Value='Hand'/>
+    <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
+    <Setter Property='Template'><Setter.Value>
+      <ControlTemplate TargetType='Button'>
+        <Border x:Name='Body' CornerRadius='9' Background='{FIELD}' BorderBrush='{OUTLINE}' BorderThickness='1'>
+          <ContentPresenter/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Body' Property='BorderBrush' Value='{ACCENT}'/></Trigger>
+          <Trigger Property='IsMouseOver' Value='True'>
+            <Setter TargetName='Body' Property='BorderBrush' Value='{ACCENT}'/>
+            <Setter TargetName='Body' Property='Background' Value='{TINT}'/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+    </Setter.Value></Setter>
+  </Style>
   <Style x:Key='Button' TargetType='Button'>
     <Setter Property='FontFamily' Value='Segoe UI Variable Text, Segoe UI'/>
     <Setter Property='FontSize' Value='12.5'/>
@@ -118,7 +136,8 @@ namespace CuerdaWin
         {
             return (ResourceDictionary)XamlReader.Parse(Styles
                 .Replace("{INK}", Hex(Ink)).Replace("{SURFACE}", Hex(Surface))
-                .Replace("{OUTLINE}", Hex(Outline)).Replace("{ACCENT}", Hex(Accent)));
+                .Replace("{OUTLINE}", Hex(Outline)).Replace("{ACCENT}", Hex(Accent))
+                .Replace("{FIELD}", Hex(Field)).Replace("{TINT}", Hex(Color.FromArgb(38, Accent.R, Accent.G, Accent.B))));
         }
 
         private static string Hex(Color color) => color.ToString(CultureInfo.InvariantCulture);
@@ -130,6 +149,12 @@ namespace CuerdaWin
             menu.Resources[typeof(MenuItem)] = styles["MenuItem"];
             menu.Resources[MenuItem.SeparatorStyleKey] = styles["Separator"];
             return menu;
+        }
+
+        /// <summary>Un botón grande con dibujo, que se marca al pasar por encima.</summary>
+        public static Button NewTile(object content, double width)
+        {
+            return new Button { Content = content, Width = width, Style = (Style)LoadStyles()["Tile"] };
         }
 
         public static Button NewButton(string text, double width, double height, bool primary)

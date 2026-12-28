@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cuerda para Windows</title>
-  <meta name="description" content="Tiende en el borde de la pantalla tus capturas, tus archivos y todo lo que copias. Para Windows 10 y 11, sin conexión." />
+  <meta name="description" content="Tiende en el borde de la pantalla tus capturas, tus archivos y todo lo que copias. Para Windows 10 y 11, en castellano y catalán." />
   <style>
     :root {
       --sky: #dfe8ee; --paper: #faf5ea; --ink: #2f2a23; --soft: #6b6355;
@@ -31,7 +31,18 @@
     .denim::after { border-color: #deb26c; }
     .picture { padding: 11px; }
     .picture i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(135deg, #e98b5b, #f4c659); }
-    .picture.sea i { background: linear-gradient(135deg, #3d7f9c, #8fc7b5); }
+
+    .sheet { width: 100px; }
+    .sheet .cloth { inset: 0 8px auto; height: 112px; padding: 30px 10px; border-radius: 1px; background: repeating-linear-gradient(#b9b4a8 0 2px, transparent 2px 8px) content-box, #fffefb; clip-path: polygon(0 0, calc(100% - 17px) 0, 100% 17px, 100% 100%, 0 100%); transform-origin: 50% 0; }
+    .sheet .cloth::after { inset: 0 0 auto auto; width: 17px; height: 17px; border: 0; background: linear-gradient(45deg, #f6f3ec, #d6d1c6); }
+    .sheet .tag { position: absolute; top: 117px; left: 50%; transform: translateX(-50%); padding: 1px 8px; border-radius: 4px; background: var(--paper); box-shadow: 0 3px 7px rgba(50, 40, 20, .24); font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .sheet .pin.l { left: 45px; }
+    .sheet .cross { right: 0; top: 4px; }
+    .gone .tag { opacity: 0; transition: opacity .3s .2s; }
+    .language { position: absolute; right: 16px; bottom: 0; z-index: 4; display: flex; gap: 4px; }
+    .language button { padding: 4px 10px; border: 0; border-radius: 6px; background: none; color: var(--denim-dark); font: 600 .88rem "Segoe UI", sans-serif; cursor: pointer; }
+    .language button[aria-pressed="true"] { background: rgba(255, 255, 255, .65); }
+    .language button:focus-visible { outline: 3px solid #deb26c; }
     .pin { position: absolute; top: -13px; width: 10px; height: 29px; border-radius: 2px; background: linear-gradient(90deg, #e9c894, #b88a52 48%, #6b4a22 50%, #e9c894 54%, #b88a52); z-index: 2; }
     .pin::after { content: ""; position: absolute; left: -1px; right: -1px; top: 10px; height: 3px; border-radius: 2px; background: #97999f; }
     .pin.l { left: 12px; } .pin.r { right: 12px; }
@@ -53,7 +64,7 @@
       100% { transform: translate(-34px, 540px) rotate(80deg); opacity: 0; }
     }
 
-    .intro { text-align: center; padding: 10px 0 56px; }
+    .intro { text-align: center; padding: 10px 24px 56px; }
     h1 { font-size: clamp(2.3rem, 6vw, 3.7rem); line-height: 1.08; letter-spacing: -.03em; margin-bottom: 16px; }
     .intro p { max-width: 35em; margin: 0 auto 26px; color: var(--soft); font-size: 1.1rem; }
     .button { display: inline-block; padding: 13px 26px; border-radius: 8px; background: var(--denim); color: #fff; font-weight: 600; text-decoration: none; }
@@ -90,57 +101,62 @@
       </svg>
       <div class="garments" id="garments">
         <div class="garment kept"><span class="pin l"></span><span class="pin r"></span>
-          <div class="cloth"><b>Wifi de la oficina</b>Red: Planta 2<br />Fijada: sigue aquí mañana</div>
-          <button class="cross" aria-label="Descolgar la nota">✕</button></div>
+          <div class="cloth" data-ca="<b>Wifi de l’oficina</b>Xarxa: Planta 2<br>Fixada: demà encara hi serà"><b>Wifi de la oficina</b>Red: Planta 2<br />Fijada: sigue aquí mañana</div>
+          <button class="cross" aria-label="Descolgar la nota" data-ca-label="Despenja la nota">✕</button></div>
         <div class="garment"><span class="pin l"></span><span class="pin r"></span>
           <div class="cloth picture"><i></i></div>
-          <button class="cross" aria-label="Descolgar la captura">✕</button></div>
+          <button class="cross" aria-label="Descolgar la captura" data-ca-label="Despenja la captura">✕</button></div>
         <div class="garment"><span class="pin l"></span><span class="pin r"></span>
           <div class="cloth denim"><b>example.com</b>recetas/pan-de-pueblo</div>
-          <button class="cross" aria-label="Descolgar el enlace">✕</button></div>
-        <div class="garment"><span class="pin l"></span><span class="pin r"></span>
-          <div class="cloth picture sea"><i></i></div>
-          <button class="cross" aria-label="Descolgar la segunda captura">✕</button></div>
+          <button class="cross" aria-label="Descolgar el enlace" data-ca-label="Despenja l’enllaç">✕</button></div>
+        <div class="garment sheet"><span class="pin l"></span>
+          <div class="cloth"></div><span class="tag" data-ca="Pressupost.pdf">Presupuesto.pdf</span>
+          <button class="cross" aria-label="Descolgar el archivo" data-ca-label="Despenja el fitxer">✕</button></div>
+      </div>
+      <div class="language">
+        <button lang="es" data-language="es" aria-pressed="true">Castellano</button>
+        <button lang="ca" data-language="ca" aria-pressed="false">Català</button>
       </div>
     </div>
     <div class="wrap intro">
-      <h1>Tu portapapeles,<br />tendido al sol</h1>
-      <p>Las capturas que haces y lo que copias se quedan colgados en el borde de la pantalla. Acerca el ratón y la cuerda baja. Apártalo y se recoge.</p>
-      <a class="button" id="download" href="#">Descargar para Windows</a>
-      <small>Windows 10 y 11 de 64 bits. Gratis y de código abierto.<br />Prueba la cruz de una prenda. <button id="again">Volver a tender</button></small>
+      <h1 data-ca="El teu porta-retalls,<br>estès al sol">Tu portapapeles,<br />tendido al sol</h1>
+      <p data-ca="Les captures que fas, el que copies i els fitxers que hi arrossegues queden penjats a la vora de la pantalla. Acosta-hi el ratolí i la corda baixa. Aparta’l i es recull.">Las capturas que haces, lo que copias y los archivos que arrastras se quedan colgados en el borde de la pantalla. Acerca el ratón y la cuerda baja. Apártalo y se recoge.</p>
+      <a class="button" id="download" href="#" data-ca="Baixa-la per al Windows">Descargar para Windows</a>
+      <small><span data-ca="Windows 10 i 11 de 64 bits. En castellà i en català. Gratuïta i de codi obert.<br>Prova la creu d’una peça.">Windows 10 y 11 de 64 bits. En castellano y en catalán. Gratis y de código abierto.<br />Prueba la cruz de una prenda.</span> <button id="again" data-ca="Torna a estendre">Volver a tender</button></small>
     </div>
   </header>
 
   <main class="wrap">
     <section>
-      <h2>Lo que hace por ti</h2>
+      <h2 data-ca="El que fa per tu">Lo que hace por ti</h2>
       <div class="points">
-        <div><h3>Encuentra lo que dice una captura</h3><p>Lee el texto de cada imagen con el OCR de Windows. Busca una palabra y aparece.</p></div>
-        <div><h3>Una captura, una prenda</h3><p>Windows avisa hasta tres veces de cada recorte. Cuerda compara los píxeles y cuelga solo uno.</p></div>
-        <div><h3>Fija lo que usas a diario</h3><p>Queda a la izquierda del nudo, con pinzas rojas, y sigue ahí al reiniciar.</p></div>
-        <div><h3>Descuelga sin miedo</h3><p>La prenda se suelta, cae y desaparece. Con Ctrl + Z vuelve a su sitio.</p></div>
-        <div><h3>Cuelga archivos</h3><p>Arrástralos desde una carpeta u otra aplicación. Elige entre un acceso directo, una copia o mover el original.</p></div>
-        <div><h3>Ordena la cuerda</h3><p>Arrastra una prenda por la cuerda y las demás le hacen sitio.</p></div>
-        <div><h3>Llévatelo a donde quieras</h3><p>Arrastra hacia abajo para dejar una copia en un correo, un chat o una carpeta.</p></div>
-        <div><h3>Arranca con Windows, si quieres</h3><p>Lo eliges al instalar y lo cambias cuando quieras en el menú del icono, junto al reloj.</p></div>
-        <div><h3>Todo se queda en tu equipo</h3><p>No se conecta a internet e ignora las contraseñas que los gestores marcan como privadas.</p></div>
+        <div><h3 data-ca="Troba el que diu una captura">Encuentra lo que dice una captura</h3><p data-ca="Llegeix el text de cada imatge amb l’OCR del Windows. Cerca una paraula i apareix.">Lee el texto de cada imagen con el OCR de Windows. Busca una palabra y aparece.</p></div>
+        <div><h3 data-ca="Una captura, una peça">Una captura, una prenda</h3><p data-ca="El Windows avisa fins a tres vegades de cada retall. Cuerda compara els píxels i només en penja un.">Windows avisa hasta tres veces de cada recorte. Cuerda compara los píxeles y cuelga solo uno.</p></div>
+        <div><h3 data-ca="Fixa el que fas servir cada dia">Fija lo que usas a diario</h3><p data-ca="Queda a l’esquerra del nus, amb pinces vermelles, i continua allà en reiniciar.">Queda a la izquierda del nudo, con pinzas rojas, y sigue ahí al reiniciar.</p></div>
+        <div><h3 data-ca="Despenja sense por">Descuelga sin miedo</h3><p data-ca="La peça es deixa anar, cau i desapareix. Amb Ctrl + Z torna al seu lloc.">La prenda se suelta, cae y desaparece. Con Ctrl + Z vuelve a su sitio.</p></div>
+        <div><h3 data-ca="Penja fitxers">Cuelga archivos</h3><p data-ca="Arrossega’ls des d’una carpeta o una altra aplicació. En veuràs la primera pàgina, i tries entre un accés directe, una còpia o moure l’original.">Arrástralos desde una carpeta u otra aplicación. Verás su primera página, y eliges entre un acceso directo, una copia o mover el original.</p></div>
+        <div><h3 data-ca="Endreça la corda">Ordena la cuerda</h3><p data-ca="Arrossega una peça per la corda i les altres li fan lloc.">Arrastra una prenda por la cuerda y las demás le hacen sitio.</p></div>
+        <div><h3 data-ca="Emporta-t’ho on vulguis">Llévatelo a donde quieras</h3><p data-ca="Arrossega cap avall per deixar-ne una còpia en un correu, un xat o una carpeta.">Arrastra hacia abajo para dejar una copia en un correo, un chat o una carpeta.</p></div>
+        <div><h3 data-ca="Arrenca amb el Windows, si vols">Arranca con Windows, si quieres</h3><p data-ca="Ho tries en instal·lar i ho canvies quan vulguis al menú de la icona, al costat del rellotge.">Lo eliges al instalar y lo cambias cuando quieras en el menú del icono, junto al reloj.</p></div>
+        <div><h3 data-ca="S’actualitza sola">Se actualiza sola</h3><p data-ca="T’avisa quan hi ha una versió nova. Si l’acceptes, la baixa, comprova que és la publicada i la instal·la.">Te avisa cuando hay una versión nueva. Si la aceptas, la descarga, comprueba que es la publicada y la instala.</p></div>
+        <div><h3 data-ca="Tot es queda al teu equip">Todo se queda en tu equipo</h3><p data-ca="Només es connecta a GitHub, per mirar si hi ha una versió nova, i ho pots desactivar. Ignora les contrasenyes que els gestors marquen com a privades.">Solo se conecta a GitHub, para mirar si hay una versión nueva, y puedes desactivarlo. Ignora las contraseñas que los gestores marcan como privadas.</p></div>
       </div>
     </section>
 
     <section>
-      <h2>Atajos</h2>
+      <h2 data-ca="Dreceres">Atajos</h2>
       <table>
-        <tr><td><kbd>Ctrl + Alt + T</kbd></td><td>Muestra u oculta la cuerda</td></tr>
-        <tr><td><kbd>Ctrl + Alt + F</kbd></td><td>Busca en notas, enlaces y capturas</td></tr>
-        <tr><td><kbd>Ctrl + 1 … 9</kbd></td><td>Copia una de las nueve primeras a la derecha del nudo</td></tr>
-        <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>Enter</kbd></td><td>Recorre la cuerda y copia</td></tr>
-        <tr><td><kbd>Supr</kbd></td><td>Descuelga la seleccionada</td></tr>
-        <tr><td><kbd>Ctrl + Z</kbd></td><td>Deshace</td></tr>
+        <tr><td><kbd>Ctrl + Alt + T</kbd></td><td data-ca="Mostra o amaga la corda">Muestra u oculta la cuerda</td></tr>
+        <tr><td><kbd>Ctrl + Alt + F</kbd></td><td data-ca="Cerca en notes, enllaços i captures">Busca en notas, enlaces y capturas</td></tr>
+        <tr><td><kbd>Ctrl + 1 … 9</kbd></td><td data-ca="Copia una de les nou primeres a la dreta del nus">Copia una de las nueve primeras a la derecha del nudo</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>Enter</kbd></td><td data-ca="Recorre la corda i copia">Recorre la cuerda y copia</td></tr>
+        <tr><td><kbd>Supr</kbd></td><td data-ca="Despenja la seleccionada">Descuelga la seleccionada</td></tr>
+        <tr><td><kbd>Ctrl + Z</kbd></td><td data-ca="Desfà">Deshace</td></tr>
       </table>
     </section>
   </main>
 
-  <footer class="wrap">Licencia MIT · <a id="repo" href="#">Código en GitHub</a> · <a id="releases" href="#">Todas las versiones</a></footer>
+  <footer class="wrap"><span data-ca="Llicència MIT">Licencia MIT</span> · <a id="repo" href="#" data-ca="Codi a GitHub">Código en GitHub</a> · <a id="releases" href="#" data-ca="Totes les versions">Todas las versiones</a></footer>
 
   <script>
     (function () {
@@ -157,6 +173,31 @@
         document.getElementById("releases").href = base + "/releases";
         document.getElementById("repo").href = base;
       }
+
+      // Cada texto lleva su versión en catalán en data-ca; la primera vez se guarda la original.
+      function speak(language) {
+        document.documentElement.lang = language;
+        document.title = language === "ca" ? "Cuerda per al Windows" : "Cuerda para Windows";
+        document.querySelectorAll("[data-ca]").forEach(function (e) {
+          if (!e.dataset.es) e.dataset.es = e.innerHTML;
+          e.innerHTML = e.dataset[language];
+        });
+        document.querySelectorAll("[data-ca-label]").forEach(function (e) {
+          if (!e.dataset.esLabel) e.dataset.esLabel = e.getAttribute("aria-label");
+          e.setAttribute("aria-label", e.dataset[language + "Label"]);
+        });
+        document.querySelectorAll("[data-language]").forEach(function (b) {
+          b.setAttribute("aria-pressed", b.dataset.language === language);
+        });
+      }
+      function remembered() { try { return localStorage.getItem("idioma"); } catch (e) { return null; } }
+      document.querySelectorAll("[data-language]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          speak(b.dataset.language);
+          try { localStorage.setItem("idioma", b.dataset.language); } catch (e) { }
+        });
+      });
+      if ((remembered() || navigator.language.slice(0, 2)) === "ca") speak("ca");
 
       var garments = document.querySelectorAll(".garment");
       garments.forEach(function (garment) {

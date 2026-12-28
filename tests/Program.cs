@@ -1,10 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Net.Http;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -22,6 +29,7 @@ namespace CuerdaWin.Tests
         [STAThread]
         private static int Main()
         {
+            Texts.Use("es");
             _folder = Path.Combine(Path.GetTempPath(), "CuerdaTests_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_folder);
             try
@@ -43,6 +51,12 @@ namespace CuerdaWin.Tests
                 Run("Los archivos movidos y copiados sobreviven a un reinicio", FilesSurvive);
                 Run("Los adjuntos arrastrados desde otra aplicación se guardan", VirtualFiles);
                 Run("Los archivos copiados con Ctrl + C cuelgan una vez", CopiedFiles);
+                Run("Cada archivo enseña su primera página, su foto o su icono", FilePreviews);
+                Run("Lo arrastrado se ve en la cuerda y se cuelga o cae", GuestOnTheLine);
+                Run("Todos los textos están en catalán", CatalanIsComplete);
+                Run("El idioma del instalador cuenta solo la primera vez", InstallerLanguage);
+                Run("Solo se ofrecen versiones más nuevas y comprobables", FindsUpdates);
+                Run("Una descarga que no es la publicada se rechaza", DownloadIsVerified);
                 Run("La búsqueda ignora mayúsculas y tildes", SearchIgnoresAccents);
                 Run("La prenda descolgada cae y desaparece", GarmentFalls);
             }
@@ -436,6 +450,12 @@ namespace CuerdaWin.Tests
             Equal(0, dropped.Files.Count);
             Equal(GarmentKind.Link, Intake.ForText(dropped.Text).Kind);
 
+            Garment preview = DroppedData.Preview(new DataObject((object)source));
+            Equal(GarmentKind.File, preview.Kind);
+            Equal(3, preview.Files.Length);
+            Equal(true, preview.Undecided);
+            Equal(GarmentKind.Link, DroppedData.Preview(text).Kind);
+
             Equal("archivo", DroppedData.SafeName("..\\"));
             Equal(120, DroppedData.SafeName(new string('a', 300) + ".pdf").Length);
         }
@@ -454,6 +474,204 @@ namespace CuerdaWin.Tests
             s.Settings.HangFiles = false;
             s.Intake.Files(new[] { @"C:\c.txt" });
             Equal(3, s.Line.InOrder("").Count);
+        }
+
+        private static void FilePreviews()
+        {
+            string home = Path.Combine(_folder, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(home);
+            FileLook Look(string path) => FileLook.Read(new[] { path });
+
+            FileLook text = Look(NewFile(home, "notas.txt", "Lista de la compra\r\nPan"));
+            Equal(FileShape.Page, text.Shape);
+            Equal("Lista de la compra\nPan", text.PageText);
+            string old = Path.Combine(home, "antiguo.txt");
+            File.WriteAllBytes(old, Encoding.Latin1.GetBytes("Año y camión"));
+            Equal("Año y camión", Look(old).PageText);
+
+            string word = Path.Combine(home, "carta.docx");
+            using (ZipArchive zip = ZipFile.Open(word, ZipArchiveMode.Create))
+            using (StreamWriter writer = new StreamWriter(zip.CreateEntry("word/document.xml").Open()))
+                writer.Write("<w:document><w:body><w:p><w:r><w:t>Hola &amp; adiós</w:t></w:r></w:p><w:p><w:r><w:t>Fin</w:t></w:r></w:p></w:body></w:document>");
+            Equal("Hola & adiós\nFin", Look(word).PageText);
+
+            string pdf = Path.Combine(home, "hoja.pdf");
+            File.WriteAllText(pdf, SmallPdf(), Encoding.Latin1);
+            FileLook page = Look(pdf);
+            Equal(FileShape.Page, page.Shape);
+            Equal(true, page.Picture != null && page.Picture.PixelHeight > page.Picture.PixelWidth);
+
+            // Un documento dañado se queda con su icono.
+            Equal(FileShape.Sheet, Look(NewFile(home, "roto.pdf", "esto no es un pdf")).Shape);
+            Equal(FileShape.Sheet, Look(NewFile(home, "roto.docx", "ni esto un word")).Shape);
+            Equal(FileShape.Folder, Look(home).Shape);
+            Equal(true, Look(Path.Combine(home, "no existe.txt")).Missing);
+
+            // Una hoja siempre cuelga de una sola pinza y cabe en su sitio.
+            Garment garment = Garment.ForFiles(new[] { pdf });
+            garment.Look = page;
+            Equal(0.0, GarmentArt.PinOffset(garment));
+            Equal(true, GarmentArt.Cloth(garment).Contains(FileArt.Sheet(garment)));
+        }
+
+        private static string SmallPdf()
+        {
+            string[] objects =
+            {
+                "<</Type/Catalog/Pages 2 0 R>>",
+                "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+                "<</Type/Page/Parent 2 0 R/MediaBox[0 0 210 297]/Contents 4 0 R>>",
+                "<</Length 21>>stream\n0 0 1 rg 9 9 99 99 re f\nendstream"
+            };
+            StringBuilder pdf = new StringBuilder("%PDF-1.4\n");
+            string table = "0000000000 65535 f \n";
+            for (int i = 0; i < objects.Length; i++)
+            {
+                table += pdf.Length.ToString("0000000000") + " 00000 n \n";
+                pdf.Append(i + 1).Append(" 0 obj").Append(objects[i].Replace("21", "23")).Append("endobj\n");
+            }
+            int start = pdf.Length;
+            return pdf + "xref\n0 5\n" + table + "trailer<</Size 5/Root 1 0 R>>\nstartxref\n" + start + "\n%%EOF";
+        }
+
+        private static void GuestOnTheLine()
+        {
+            Clothesline line = Filled(3);
+            LineCanvas canvas = new LineCanvas { Width = 1500, Height = 216 };
+            canvas.Measure(new Size(1500, 216));
+            canvas.Arrange(new Rect(0, 0, 1500, 216));
+            canvas.UpdateLayout();
+            canvas.Show(line.InOrder(""));
+
+            Garment preview = Garment.ForFiles(new[] { @"C:\a.txt" });
+            Equal(true, canvas.Welcome(preview, 760));
+            Equal(preview, canvas.Guest);
+            Equal(false, canvas.Welcome(Garment.ForFiles(new[] { @"C:\b.txt" }), 200));    // de uno en uno
+            canvas.Show(line.InOrder(""));                                                  // llega otra prenda mientras tanto
+            Equal(preview, canvas.Guest);
+
+            Garment real = Garment.ForFiles(new[] { @"C:\a.txt" });
+            canvas.SettleGuest(real);
+            line.Hang(real, line.InOrder("")[0], line.InOrder("")[1]);
+            canvas.Show(line.InOrder(""));
+            Equal(null, canvas.Guest);
+            Equal("g2,a.txt,g1,g0", Titles(line));
+
+            Equal(true, canvas.Welcome(preview, 100));
+            canvas.DismissGuest();
+            Equal(null, canvas.Guest);
+            Equal(false, canvas.Carrying);
+            Equal(true, canvas.Welcome(preview, 100));                                      // y se puede volver a arrastrar
+        }
+
+        private static void CatalanIsComplete()
+        {
+            string code = "";
+            foreach (string file in Directory.GetFiles(Path.Combine(Path.GetDirectoryName(ThisFile()), "..", "src"), "*.cs")) code += File.ReadAllText(file);
+            HashSet<string> used = new HashSet<string>();
+            foreach (Match m in Regex.Matches(code, "\\b(?:T|Item|Option)\\(\"((?:[^\"\\\\]|\\\\.)*)\"")) used.Add(m.Groups[1].Value.Replace("\\\\", "\\"));
+            Equal(true, used.Count > 60);
+            Equal("", string.Join(" | ", used.Where(t => !Texts.InCatalan.ContainsKey(t))));
+            Equal("", string.Join(" | ", Texts.InCatalan.Keys.Where(t => !used.Contains(t))));
+            foreach (KeyValuePair<string, string> pair in Texts.InCatalan)
+                foreach (string hole in new[] { "{0}", "{1}" }) Equal(pair.Key.Contains(hole), pair.Value.Contains(hole));
+            try
+            {
+                Texts.Use("ca");
+                Equal("a.txt i 1 més", Garment.ForFiles(new[] { @"C:\a.txt", @"C:\b.txt" }).Title);
+                Texts.Use("fr");
+                Equal("Copiar", Texts.T("Copiar"));
+            }
+            finally
+            {
+                Texts.Use("es");
+            }
+        }
+
+        private static string ThisFile([CallerFilePath] string path = "") => path;
+
+        private static void InstallerLanguage()
+        {
+            Storage storage = new Storage(Path.Combine(_folder, "idioma"));
+            string note = Path.Combine(_folder, "idioma.txt");
+            Settings settings = storage.LoadSettings();
+            Equal(null, settings.Language);
+            File.WriteAllText(note, "catalan");
+            storage.TakeInstallerLanguage(settings, note);
+            Equal("ca", storage.LoadSettings().Language);
+            Equal(false, File.Exists(note));
+            File.WriteAllText(note, "spanish");
+            storage.TakeInstallerLanguage(settings, note);
+            Equal("ca", settings.Language);
+        }
+
+        // ---------------------------------------------------------------- actualizaciones
+
+        /// <summary>Contesta como GitHub, sin salir del equipo.</summary>
+        private sealed class FakeGitHub : HttpMessageHandler
+        {
+            public string Answer;
+            public byte[] File;
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+            {
+                HttpContent content = request.RequestUri.Host == "api.github.com" ? new StringContent(Answer) : new ByteArrayContent(File);
+                return Task.FromResult(new HttpResponseMessage { Content = content });
+            }
+        }
+
+        private const string Published = "https://github.com/mr-d0nuT/cuerda-windows/releases/download/v9.0.0/CuerdaSetup.exe";
+
+        private static string Answer(string tag, byte[] file, string address = Published, bool digest = true)
+        {
+            string hash = Convert.ToHexString(SHA256.HashData(file)).ToLowerInvariant();
+            return "{\"tag_name\":\"" + tag + "\",\"assets\":[{\"name\":\"otro.zip\",\"browser_download_url\":\"x\"},{\"name\":\"CuerdaSetup.exe\",\"size\":"
+                + file.Length + ",\"digest\":" + (digest ? "\"sha256:" + hash + "\"" : "null") + ",\"browser_download_url\":\"" + address + "\"}]}";
+        }
+
+        private static void FindsUpdates()
+        {
+            byte[] file = { 1, 2, 3 };
+            FakeGitHub network = new FakeGitHub();
+            Updater updater = new Updater(Path.Combine(_folder, "act"), new Version(2, 2, 0, 0), network);
+            Release Find(string answer) { network.Answer = answer; return Task.Run(updater.FindAsync).Result; }
+
+            Equal(new Version(2, 10, 0), Find(Answer("v2.10.0", file)).Version);
+            Equal(null, Find(Answer("v2.2.0", file)));
+            Equal(null, Find(Answer("v2.1.9", file)));
+            Equal(null, Find(Answer("nocturna", file)));
+            Equal(null, Find(Answer("v9.0.0", file, digest: false)));
+            Equal(null, Find(Answer("v9.0.0", file, "https://github.com/otra-persona/cuerda-windows/releases/download/v9.0.0/CuerdaSetup.exe")));
+            Equal(null, Find("{\"tag_name\":\"v9.0.0\",\"assets\":[]}"));
+            Equal(true, Updater.Command("x.exe", true).ArgumentList.Contains("/MERGETASKS=startup"));
+            Equal(true, Updater.Command("x.exe", false).ArgumentList.Contains("/MERGETASKS=!startup"));
+        }
+
+        private static void DownloadIsVerified()
+        {
+            string folder = Path.Combine(_folder, "descargas");
+            byte[] file = new byte[300000];
+            new Random(2).NextBytes(file);
+            FakeGitHub network = new FakeGitHub { File = file };
+            Updater updater = new Updater(folder, new Version(2, 2, 0), network);
+            Release release = Updater.Read(Answer("v9.0.0", file));
+            string Download() => Task.Run(() => updater.DownloadAsync(release, null, CancellationToken.None)).Result;
+
+            Equal(true, File.ReadAllBytes(Download()).SequenceEqual(file));
+            updater.Clean();
+            Equal(0, Directory.GetFiles(folder).Length);
+
+            byte[] tampered = (byte[])file.Clone();
+            tampered[150000] ^= 1;
+            foreach (byte[] wrong in new[] { tampered, file.Take(1000).ToArray(), file.Concat(file).ToArray() })
+            {
+                network.File = wrong;
+                bool rejected = false;
+                try { Download(); }
+                catch { rejected = true; }
+                Equal(true, rejected);
+                Equal(0, Directory.GetFiles(folder).Length);
+            }
         }
 
         /// <summary>Un programa que ofrece archivos sin tenerlos en el disco, como el correo.</summary>

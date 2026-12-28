@@ -95,8 +95,24 @@ jobs:
           $cuerda = Start-Process "$app\Cuerda.exe" -PassThru
           Start-Sleep 8
           if ($cuerda.HasExited) { throw "Cuerda se ha cerrado sola al abrirla" }
-          Stop-Process -Id $cuerda.Id -Force
-          $cuerda.WaitForExit()
+          # Como se actualiza sola: con Cuerda abierta, sin preguntas y volviendo a abrirla.
+          function Update($tasks) {
+            $p = Start-Process "dist\CuerdaSetup.exe" -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/REABRIR=1", "/MERGETASKS=$tasks" -PassThru
+            $null = $p.Handle   # sin esto no se conserva el código de salida
+            if (-not $p.WaitForExit(120000)) { throw "La actualización no termina" }
+            if ($p.ExitCode -ne 0) { throw "La actualización ha terminado con código $($p.ExitCode)" }
+            Start-Sleep 8
+            $open = @(Get-Process Cuerda -ErrorAction SilentlyContinue)
+            if ($open.Count -ne 1) { throw "Tras actualizar hay $($open.Count) Cuerdas abiertas" }
+            $open[0]
+          }
+          $new = Update "startup"
+          if ($new.Id -eq $cuerda.Id) { throw "La actualización no ha cerrado la versión abierta" }
+          if (-not (Test-Path $link)) { throw "Al actualizar ha dejado de arrancar con Windows" }
+          $new = Update "!startup"
+          if (Test-Path $link) { throw "Al actualizar ha vuelto a arrancar con Windows" }
+          Stop-Process -Id $new.Id -Force
+          $new.WaitForExit()
           $p = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
           Start-Sleep 3
           if ((Test-Path "$app\Cuerda.exe") -or (Test-Path $link)) { throw "La desinstalación deja restos" }

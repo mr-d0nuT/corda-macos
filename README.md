@@ -2,7 +2,7 @@
 
 **Tu portapapeles, tendido al sol.**
 
-Cuerda tiende en el borde superior de la pantalla las capturas que haces, los textos, enlaces, imágenes y archivos que copias, y los archivos que arrastras hasta ella. Acerca el ratón arriba y la cuerda baja; apártalo y se recoge. Para Windows 10 y 11, sin conexión y sin cuentas.
+Cuerda tiende en el borde superior de la pantalla las capturas que haces, los textos, enlaces, imágenes y archivos que copias, y los archivos que arrastras hasta ella. Acerca el ratón arriba y la cuerda baja; apártalo y se recoge. Para Windows 10 y 11, en castellano y en catalán, sin cuentas.
 
 ![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
 
@@ -12,7 +12,15 @@ Descarga `CuerdaSetup.exe` desde [Releases](../../releases/latest) y ejecútalo.
 
 El instalador te pregunta si quieres que arranque con Windows. Puedes cambiarlo cuando quieras con «Arrancar con Windows», en el menú del icono junto al reloj.
 
-Si ya tenías Cuerda, instálala encima: el instalador cierra la versión abierta y la sustituye.
+### Actualizar
+
+Desde la 2.2, Cuerda mira una vez al día si hay una versión nueva y te avisa junto al reloj. Si pulsas «Actualizar», la descarga, comprueba que es exactamente la publicada en GitHub, la instala y vuelve a abrirse con todo lo que tenías fijado. En el menú del icono puedes buscarla cuando quieras o desactivar el aviso.
+
+Si tienes una versión anterior, descarga el instalador y ejecútalo encima.
+
+### Idioma
+
+Cuerda usa el idioma con el que la instalas. Para cambiarlo, elige «Idioma» en el menú del icono: castellano, catalán o el de Windows.
 
 ## Cómo se usa
 
@@ -43,13 +51,17 @@ Los atajos sin `Alt` funcionan con la cuerda abierta y activa: ábrela con el te
 
 ## Archivos
 
+![Un PDF con su primera página, un texto, una foto, una carpeta y una hoja de cálculo, cada uno con su pinza](docs/imagenes/archivos.png)
+
+Los archivos no son tela, sino papel: cuelgan de una sola pinza, con su nombre debajo. Enseñan la primera página de los PDF, los documentos de Word y los textos, y la miniatura de las fotos y los vídeos. De los demás tipos se ve la vista previa que tenga Windows o, si no hay, su icono.
+
 Arrastra archivos o carpetas hasta arriba, en el centro de la pantalla. Cuando baje la cuerda, suéltalos y elige:
 
 | | Dónde queda el original | Al descolgar |
 | :--- | :--- | :--- |
-| **Crear un acceso directo** | En su sitio | No le pasa nada |
-| **Mover el original a la cuerda** | En `Documentos\Cuerda` | Vuelve a su carpeta |
-| **Colgar una copia** | En su sitio | La copia va a la papelera pasado un día, la próxima vez que se abra Cuerda |
+| **Acceso directo** (flecha azul) | En su sitio | No le pasa nada |
+| **Mover el original** (sin marca) | En `Documentos\Cuerda` | Vuelve a su carpeta |
+| **Una copia** (hojas verdes) | En su sitio | La copia va a la papelera pasado un día, la próxima vez que se abra Cuerda |
 
 - Cuerda nunca borra un original ni sustituye otro archivo: si el nombre está ocupado, añade un número. Si la carpeta de la que salió ya no existe, el original se queda en `Documentos\Cuerda`.
 - Los archivos movidos y las copias siguen colgados al reiniciar. Un acceso directo, solo si lo fijas.
@@ -63,7 +75,7 @@ Arrastra archivos o carpetas hasta arriba, en el centro de la pantalla. Cuando b
 - Lo demás se olvida al cerrar Cuerda. Las imágenes copiadas pasan por `%LOCALAPPDATA%\Cuerda\Cache`, que se limpia sola al arrancar cuando tienen más de un día.
 - Descolgar una captura no borra su archivo de la carpeta de capturas.
 - Se ignoran las contraseñas que los gestores marcan como privadas.
-- Nada sale del equipo. El texto de las capturas se lee con el OCR de Windows.
+- Nada de lo que cuelgas sale del equipo. Cuerda solo se conecta a GitHub, para mirar si hay una versión nueva y descargarla. El texto de las capturas se lee con el OCR de Windows.
 
 En el menú del icono, junto al reloj, puedes elegir si se cuelgan imágenes, textos, enlaces o archivos copiados. Lo que arrastras a la cuerda se cuelga siempre.
 
@@ -85,11 +97,14 @@ Cada cambio en `main` pasa las pruebas, genera el instalador, lo publica en Rele
 | `ClipboardInbox.cs`, `ScreenshotInbox.cs` | Entradas: portapapeles y carpeta de capturas |
 | `Intake.cs`, `EchoFilter.cs` | Qué se cuelga; evita que una captura salga repetida |
 | `DroppedData.cs`, `HangChoice.cs` | Lo que se suelta en la cuerda y la pregunta de qué hacer con ello |
-| `FileKeeper.cs`, `FileLook.cs` | Mover, devolver y copiar archivos; su icono y tamaño |
-| `LineCanvas.cs`, `RopeShape.cs`, `GarmentArt.cs` | La cuerda, el viento y el dibujo de las prendas |
+| `FileKeeper.cs` | Mover, devolver y copiar archivos |
+| `FileLook.cs`, `FileArt.cs` | Primera página, miniatura o icono de un archivo, y su dibujo |
+| `LineCanvas.cs`, `RopeShape.cs`, `GarmentArt.cs` | La cuerda, el viento, las pinzas y el dibujo de las prendas |
 | `FallMotion.cs`, `FallingGarment.cs` | La caída al descolgar |
 | `MainWindow.cs` | Mostrar, ocultar, ratón, teclado y búsqueda |
 | `Storage.cs`, `TextRecognizer.cs`, `Pictures.cs` | Datos en disco, OCR e imágenes |
+| `Updater.cs`, `UpdateNotice.cs` | Buscar, comprobar e instalar versiones nuevas, y el aviso |
+| `Texts.cs` | Los textos en catalán. Si falta uno, las pruebas fallan |
 | `StartupShortcut.cs` | Arrancar con Windows |
 | `TrayIcon.cs`, `FloatingWindow.cs`, `NoteEditor.cs`, `Theme.cs` | Icono, ventanas auxiliares y colores |
 | `Native.cs` | Llamadas a Windows |

@@ -31,8 +31,10 @@ namespace CuerdaWin
         public string[] MovedFrom;
         /// <summary>Los archivos son copias guardadas por Cuerda.</summary>
         public bool FilesAreCopies;
-        /// <summary>Tipo y tamaño. Se lee aparte, porque el disco puede ser lento.</summary>
-        public string Detail = "";
+        /// <summary>Vista previa, icono y tamaño. Se lee aparte, porque el disco puede ser lento.</summary>
+        public FileLook Look = new FileLook();
+        /// <summary>Aún se está arrastrando: falta saber cómo se cuelga.</summary>
+        public bool Undecided;
 
         /// <summary>Orden de llegada. No cambia al mover la prenda por la cuerda.</summary>
         public int Turn;
@@ -50,7 +52,7 @@ namespace CuerdaWin
             return new Garment
             {
                 Kind = GarmentKind.File,
-                Title = names[0] + (names.Length > 1 ? " y " + (names.Length - 1) + " más" : ""),
+                Title = names.Length > 1 ? Texts.T("{0} y {1} más", names[0], names.Length - 1) : names[0],
                 Text = string.Join("\n", names),
                 Files = paths
             };

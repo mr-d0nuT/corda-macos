@@ -1,30 +1,113 @@
 using System;
 using System.IO;
+using System.IO.Compression;
+using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Windows.Data.Pdf;
+using Windows.Storage;
+using Windows.Storage.Streams;
+using static CuerdaWin.Texts;
 
 namespace CuerdaWin
 {
-    /// <summary>Cómo se presenta un archivo: su icono o miniatura de Windows y una línea de detalle.</summary>
-    internal static class FileLook
+    /// <summary>Con qué forma cuelga un archivo.</summary>
+    internal enum FileShape { Sheet, Page, Photo, Folder }
+
+    /// <summary>
+    /// Cómo se ve un archivo: la primera página si es un documento, la miniatura si es una
+    /// foto o un vídeo y, si no hay nada mejor, su icono. Lee del disco: fuera del hilo principal.
+    /// </summary>
+    internal sealed class FileLook
     {
         private const int IconSize = 128;
-
-        public static string Describe(string[] paths)
+        private const int PreviewSize = 256;
+        private static readonly string[] TextTypes =
         {
-            if (paths.Length > 1) return paths.Length + " elementos";
+            ".txt", ".md", ".csv", ".log", ".json", ".xml", ".html", ".css", ".js", ".ts", ".cs", ".py", ".java",
+            ".c", ".cpp", ".h", ".sql", ".ini", ".yml", ".yaml", ".toml", ".ps1", ".sh", ".bat", ".srt"
+        };
+        private static readonly string[] PhotoTypes =
+        {
+            ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic", ".avif", ".tif", ".tiff", ".svg", ".raw", ".cr2", ".nef"
+        };
+        private static readonly string[] VideoTypes = { ".mp4", ".mov", ".mkv", ".avi", ".webm", ".wmv", ".m4v" };
+
+        public FileShape Shape = FileShape.Sheet;
+        public BitmapSource Picture;
+        /// <summary>El comienzo de un documento de texto, para dibujarlo en la hoja.</summary>
+        public string PageText = "";
+        public string Detail = "";
+        public bool Missing;
+
+        public static bool IsVideo(string path) => VideoTypes.Contains(Extension(path));
+
+        private static string Extension(string path) => Path.GetExtension(path).ToLowerInvariant();
+
+        public static FileLook Read(string[] paths)
+        {
+            string path = paths[0];
+            FileLook look = new FileLook { Detail = Describe(paths) };
+            look.Load(path);
+            // Reducir ahora y con calidad: al dibujar, la letra pequeña saldría a trozos.
+            if (look.Picture != null)
+                look.Picture = Shrink(look.Picture, look.Shape == FileShape.Sheet ? IconSize / 2 : 200, look.Shape == FileShape.Sheet ? IconSize / 2 : 184);
+            return look;
+        }
+
+        private void Load(string path)
+        {
             try
             {
-                if (Directory.Exists(paths[0])) return "Carpeta";
+                if (Directory.Exists(path))
+                {
+                    Shape = FileShape.Folder;
+                    return;
+                }
+                if (!File.Exists(path))
+                {
+                    Missing = true;
+                    return;
+                }
+                // Un archivo que solo está en la nube se descargaría entero al abrirlo.
+                if (!IsOnlineOnly(path)) ReadPage(path);
+                if (Shape == FileShape.Page) return;
+
+                Picture = FromShell(path, PreviewSize, true);
+                if (Picture != null)
+                    Shape = PhotoTypes.Contains(Extension(path)) || IsVideo(path) ? FileShape.Photo : FileShape.Page;
+                else
+                    Picture = FromShell(path, IconSize, false);
+            }
+            catch { }
+        }
+
+        private static BitmapSource Shrink(BitmapSource picture, double width, double height)
+        {
+            double scale = Math.Min(width / picture.PixelWidth, height / picture.PixelHeight);
+            if (scale >= 1) return picture;
+            BitmapSource small = new CachedBitmap(new TransformedBitmap(picture, new ScaleTransform(scale, scale)),
+                BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            small.Freeze();
+            return small;
+        }
+
+        internal static string Describe(string[] paths)
+        {
+            if (paths.Length > 1) return T("{0} elementos", paths.Length);
+            try
+            {
+                if (Directory.Exists(paths[0])) return T("Carpeta");
                 FileInfo file = new FileInfo(paths[0]);
-                if (!file.Exists) return "No está en su sitio";
-                string type = file.Extension.TrimStart('.').ToUpperInvariant();
-                return (type.Length == 0 || type.Length > 6 ? "Archivo" : type) + " · " + Size(file.Length);
+                return file.Exists ? Size(file.Length) : T("No está en su sitio");
             }
             catch
             {
-                return "Archivo";
+                return "";
             }
         }
 
@@ -37,15 +120,99 @@ namespace CuerdaWin
             return value.ToString(unit == 0 || value >= 100 ? "0" : "0.#") + " " + units[unit];
         }
 
-        /// <summary>Imagen congelada, o null si Windows no da ninguna. Puede tardar: mejor fuera del hilo principal.</summary>
-        public static BitmapSource Icon(string path)
+        private static bool IsOnlineOnly(string path)
         {
+            const int recallOnOpen = 0x40000, recallOnAccess = 0x400000;
+            int attributes = (int)File.GetAttributes(path);
+            return (attributes & (recallOnOpen | recallOnAccess | (int)System.IO.FileAttributes.Offline)) != 0;
+        }
+
+        // ---------------------------------------------------------------- primera página
+
+        private void ReadPage(string path)
+        {
+            try
+            {
+                string type = Extension(path);
+                if (type == ".pdf") Picture = FirstPdfPage(path).GetAwaiter().GetResult();
+                else if (type == ".docx") PageText = WordText(path);
+                else if (TextTypes.Contains(type)) PageText = StartOf(path);
+            }
+            catch { }   // dañado, protegido o en uso: se queda con el icono
+            if (Picture != null || PageText.Length > 0) Shape = FileShape.Page;
+        }
+
+        private static async Task<BitmapSource> FirstPdfPage(string path)
+        {
+            StorageFile file = await StorageFile.GetFileFromPathAsync(path).AsTask().ConfigureAwait(false);
+            PdfDocument document = await PdfDocument.LoadFromFileAsync(file).AsTask().ConfigureAwait(false);
+            if (document.PageCount == 0) return null;
+            using (PdfPage page = document.GetPage(0))
+            using (InMemoryRandomAccessStream image = new InMemoryRandomAccessStream())
+            {
+                PdfPageRenderOptions options = new PdfPageRenderOptions { DestinationWidth = PreviewSize * 3 };
+                await page.RenderToStreamAsync(image, options).AsTask().ConfigureAwait(false);
+                using (Stream source = image.AsStreamForRead())
+                using (MemoryStream copy = new MemoryStream())
+                {
+                    source.Position = 0;
+                    source.CopyTo(copy);
+                    return Pictures.Decode(copy.ToArray());
+                }
+            }
+        }
+
+        /// <summary>El texto de un Word, sin formato. Un .docx es un .zip con un XML dentro.</summary>
+        private static string WordText(string path)
+        {
+            using (FileStream file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (ZipArchive zip = new ZipArchive(file, ZipArchiveMode.Read))
+            {
+                ZipArchiveEntry entry = zip.GetEntry("word/document.xml");
+                if (entry == null) return "";
+                using (StreamReader reader = new StreamReader(entry.Open()))
+                {
+                    char[] start = new char[60000];
+                    string xml = new string(start, 0, reader.ReadBlock(start, 0, start.Length));
+                    int body = xml.IndexOf("<w:body", StringComparison.Ordinal);
+                    if (body > 0) xml = xml.Substring(body);
+                    xml = Regex.Replace(xml, @"</w:p>|<w:br\s*/>", "\n");
+                    xml = Regex.Replace(xml, @"<w:instrText.*?</w:instrText>", "", RegexOptions.Singleline);
+                    return Clip(System.Net.WebUtility.HtmlDecode(Regex.Replace(xml, @"<[^>]*>?", "")));
+                }
+            }
+        }
+
+        private static string StartOf(string path)
+        {
+            byte[] bytes = new byte[6000];
+            int count;
+            using (FileStream file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                count = file.Read(bytes, 0, bytes.Length);
+            string text;
+            using (StreamReader reader = new StreamReader(new MemoryStream(bytes, 0, count), Encoding.UTF8, true)) text = reader.ReadToEnd();
+            // Sin contar un carácter partido al final, un archivo que no es UTF-8 suele ser de Windows de los de antes.
+            if (text.TrimEnd('\uFFFD').Contains('\uFFFD')) text = Encoding.Latin1.GetString(bytes, 0, count);
+            return text.Contains('\0') ? "" : Clip(text);
+        }
+
+        private static string Clip(string text)
+        {
+            text = text.Replace("\r\n", "\n").Replace('\t', ' ').Trim();
+            return text.Length > 1600 ? text.Substring(0, 1600) : text;
+        }
+
+        // ---------------------------------------------------------------- imágenes de Windows
+
+        private static BitmapSource FromShell(string path, int size, bool onlyPreview)
+        {
+            const int thumbnailOnly = 0x8;
             IntPtr bitmap = IntPtr.Zero;
             try
             {
                 Guid id = typeof(IShellItemImageFactory).GUID;
                 SHCreateItemFromParsingName(path, IntPtr.Zero, ref id, out IShellItemImageFactory factory);
-                factory.GetImage(new NativeSize { Width = IconSize, Height = IconSize }, 0, out bitmap);
+                factory.GetImage(new NativeSize { Width = size, Height = size }, onlyPreview ? thumbnailOnly : 0, out bitmap);
                 return Convert(bitmap);
             }
             catch
