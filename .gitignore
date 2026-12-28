@@ -1,0 +1,6 @@
+bin/
+obj/
+publish/
+dist/
+src/cuerda.ico
+.DS_Store

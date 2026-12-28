@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cuerda para Windows — Captura, copia y cuélgalo todo arriba</title>
+  <style>
+    :root {
+      --bg: #0b0e16;
+      --surface: rgba(255, 255, 255, 0.045);
+      --surface-hover: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.11);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #60a5fa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(900px 420px at 50% -10%, rgba(59, 130, 246, 0.22), transparent 65%),
+        radial-gradient(600px 300px at 85% 20%, rgba(216, 195, 163, 0.10), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .container { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+    nav { display: flex; justify-content: space-between; align-items: center; padding: 22px 0; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; }
+    .brand-icon { width: 34px; height: 34px; border-radius: 50%; background: #181d2a; border: 1px solid var(--border); display: grid; place-items: center; }
+    .nav-link { color: var(--muted); text-decoration: none; font-size: 0.92rem; }
+    .nav-link:hover { color: var(--text); }
+    .hero { text-align: center; padding: 46px 0 36px; }
+    .badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(96, 165, 250, 0.12); border: 1px solid rgba(96, 165, 250, 0.32); color: #bfdbfe; font-size: 0.84rem; font-weight: 600; margin-bottom: 22px; }
+    h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 18px; background: linear-gradient(180deg, #ffffff 30%, #94a3b8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .subtitle { max-width: 650px; margin: 0 auto 34px; font-size: 1.12rem; color: var(--muted); }
+    .cta-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-bottom: 14px; }
+    .btn-primary { display: inline-flex; align-items: center; gap: 10px; padding: 15px 28px; border-radius: 14px; background: linear-gradient(180deg, #60a5fa, #2563eb); color: #fff; font-weight: 700; font-size: 1.02rem; text-decoration: none; box-shadow: 0 12px 30px rgba(37, 99, 235, 0.38); transition: transform 0.18s ease, box-shadow 0.18s ease; }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 16px 36px rgba(37, 99, 235, 0.5); }
+    .btn-secondary { display: inline-flex; align-items: center; gap: 8px; padding: 15px 24px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-weight: 600; font-size: 0.98rem; text-decoration: none; }
+    .btn-secondary:hover { background: var(--surface-hover); }
+    .meta-note { font-size: 0.85rem; color: var(--muted); margin-bottom: 48px; }
+    .stage { position: relative; background: linear-gradient(180deg, rgba(17, 21, 32, 0.96) 0%, rgba(17, 21, 32, 0.72) 100%); border: 1px solid var(--border); border-radius: 22px; padding: 14px 20px 36px; margin-bottom: 64px; overflow: hidden; box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55); }
+    .stage-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; text-align: center; }
+    .rope-svg { width: 100%; height: 36px; display: block; }
+    .clothesline-items { display: flex; justify-content: center; align-items: flex-start; gap: 22px; margin-top: -18px; flex-wrap: wrap; position: relative; z-index: 2; }
+    .pegged { position: relative; width: 170px; transform-origin: top center; animation: breeze 5.5s ease-in-out infinite; cursor: pointer; }
+    .pegged:nth-child(2) { animation-delay: -1.4s; }
+    .pegged:nth-child(3) { animation-delay: -2.8s; }
+    .pegged:nth-child(4) { animation-delay: -4.1s; }
+    .pegged:hover { animation: swing 0.85s ease-out; filter: brightness(1.06); }
+    @keyframes breeze { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+    @keyframes swing { 0% { transform: rotate(0deg); } 25% { transform: rotate(7deg); } 55% { transform: rotate(-4.5deg); } 80% { transform: rotate(2deg); } 100% { transform: rotate(0deg); } }
+    .pin { width: 14px; height: 28px; margin: 0 auto -10px; border-radius: 3px; background: linear-gradient(90deg, #b88852, #ebd0a3, #a87946); border: 1px solid rgba(0, 0, 0, 0.35); position: relative; z-index: 3; }
+    .pin.pinned { background: linear-gradient(90deg, #565d6b, #9aa3b4, #49505e); }
+    .card { height: 118px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.22); padding: 12px; box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45); text-align: left; overflow: hidden; }
+    .card.img-card { background: linear-gradient(135deg, #1e293b, #0f172a); display: flex; flex-direction: column; justify-content: space-between; }
+    .card.note-card { background: #fcf8eb; color: #1e293b; }
+    .card.link-card { background: #1a2132; color: #e2e8f0; }
+    .note-bar { height: 5px; border-radius: 4px; background: #f5c542; margin-bottom: 8px; }
+    .card-title { font-size: 0.82rem; font-weight: 700; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-body { font-size: 0.72rem; opacity: 0.8; line-height: 1.35; }
+    .demo-toast { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(96, 165, 250, 0.5); color: #f8fafc; font-size: 0.8rem; font-weight: 600; padding: 5px 14px; border-radius: 999px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+    .demo-toast.visible { opacity: 1; }
+    .section-title { font-size: 1.65rem; font-weight: 700; margin-bottom: 24px; text-align: center; }
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; margin-bottom: 64px; }
+    .feat { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; }
+    .feat-icon { font-size: 1.5rem; margin-bottom: 10px; display: block; }
+    .feat h3 { font-size: 1.04rem; margin-bottom: 6px; }
+    .feat p { color: var(--muted); font-size: 0.92rem; }
+    .shortcuts-box { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 26px; margin-bottom: 64px; }
+    .shortcut-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px 26px; }
+    .shortcut-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-size: 0.92rem; }
+    kbd { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 6px; padding: 3px 8px; font-family: Consolas, monospace; font-size: 0.82rem; color: #e2e8f0; white-space: nowrap; }
+    footer { text-align: center; padding: 28px 0 48px; color: var(--muted); font-size: 0.86rem; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 64 64" fill="none">
+            <line x1="8" y1="18" x2="56" y2="18" stroke="#e0caa8" stroke-width="5" stroke-linecap="round" />
+            <rect x="18" y="22" width="28" height="26" rx="4" fill="#60a5fa" />
+            <rect x="28" y="10" width="8" height="14" rx="2" fill="#dcae72" />
+          </svg>
+        </div>
+        <span>Cuerda</span>
+      </div>
+      <a id="repoTopLink" class="nav-link" href="#">Ver en GitHub →</a>
+    </nav>
+
+    <section class="hero">
+      <div class="badge">Windows 10 / 11 · Nativo .NET · 100 % Offline · Sin Python</div>
+      <h1>Captura. Copia.<br />Cuélgalo todo arriba.</h1>
+      <p class="subtitle">Cada captura de pantalla, imagen, nota o enlace que copias se cuelga discretamente en una cuerda en el borde superior de tu monitor. Pasa el cursor por arriba para bajarla y encuentra cualquier palabra dentro de tus capturas con OCR offline.</p>
+      <div class="cta-group">
+        <a id="downloadBtn" class="btn-primary" href="#">Descargar CuerdaSetup.exe</a>
+        <a id="releasesBtn" class="btn-secondary" href="#">Ver versiones en Releases</a>
+      </div>
+      <p class="meta-note">Un solo archivo instalador para Windows x64 · Licencia MIT · Sin telemetría ni cuentas</p>
+    </section>
+
+    <section class="stage" aria-label="Vista previa interactiva">
+      <div class="stage-label">Pasa el ratón o haz clic en una tarjeta para probar el efecto</div>
+      <svg class="rope-svg" viewBox="0 0 1000 36" preserveAspectRatio="none">
+        <path d="M 0 10 Q 500 34 1000 10" stroke="#d8c3a3" stroke-width="3.5" fill="none" stroke-linecap="round" />
+      </svg>
+      <div class="clothesline-items">
+        <div class="pegged" data-msg="✓ Captura fijada copiada al portapapeles">
+          <div class="pin pinned"></div>
+          <div class="card img-card">
+            <span style="font-size:0.7rem;color:#93c5fd;font-weight:700;">📌 FIJADO · OCR LISTO</span>
+            <div style="height:56px;border-radius:7px;background:linear-gradient(135deg,#2563eb,#0ea5e9);opacity:0.85;display:grid;place-items:center;font-size:0.72rem;font-weight:700;">Factura_2026.png</div>
+          </div>
+        </div>
+        <div class="pegged" data-msg="✓ Nota copiada al portapapeles">
+          <div class="pin"></div>
+          <div class="card note-card">
+            <div class="note-bar"></div>
+            <div class="card-title">Checklist despliegue</div>
+            <div class="card-body">1. Revisar OCR offline<br />2. Probar Ctrl+Alt+F<br />3. Subir CuerdaSetup.exe</div>
+          </div>
+        </div>
+        <div class="pegged" data-msg="✓ Enlace copiado al portapapeles">
+          <div class="pin"></div>
+          <div class="card link-card">
+            <div style="background:rgba(59,130,246,0.2);color:#93c5fd;padding:4px 7px;border-radius:6px;font-size:0.74rem;font-weight:700;margin-bottom:8px;">🔗 github.com</div>
+            <div class="card-body">/releases/latest/download/CuerdaSetup.exe</div>
+          </div>
+        </div>
+        <div class="pegged" data-msg="✓ Captura reciente copiada al portapapeles">
+          <div class="pin"></div>
+          <div class="card img-card">
+            <span style="font-size:0.7rem;color:#cbd5e1;">Win+Shift+S</span>
+            <div style="height:56px;border-radius:7px;background:linear-gradient(135deg,#10b981,#0f766e);opacity:0.85;display:grid;place-items:center;font-size:0.72rem;font-weight:700;">Captura_1042.png</div>
+          </div>
+        </div>
+      </div>
+      <div id="demoToast" class="demo-toast">✓ Copiado al portapapeles</div>
+    </section>
+
+    <h2 class="section-title">Diseñada para no estorbar nunca</h2>
+    <section class="features">
+      <div class="feat"><span class="feat-icon">🧲</span><h3>Borde superior automático</h3><p>Descansa el puntero en el centro superior de cualquier monitor y la cuerda se desliza con física real de péndulo.</p></div>
+      <div class="feat"><span class="feat-icon">🔍</span><h3>Búsqueda OCR 100 % offline</h3><p>Usa <code>Windows.Media.Ocr</code> para leer el texto de cada captura y encontrar cualquier palabra al instante con <code>Ctrl+Alt+F</code>.</p></div>
+      <div class="feat"><span class="feat-icon">🔒</span><h3>Privacidad por diseño</h3><p>Sin nube ni cuentas. Ignora contraseñas marcadas como privadas por Bitwarden, 1Password o KeePass.</p></div>
+      <div class="feat"><span class="feat-icon">📌</span><h3>Fijar y Mantener (Hold)</h3><p>Fija elementos a la izquierda del nudo o déjalos flotando siempre encima mientras trabajas.</p></div>
+      <div class="feat"><span class="feat-icon">🖱️</span><h3>Arrastra a cualquier app</h3><p>Arrastra cualquier captura o nota directamente a WhatsApp, Teams, correo o carpetas del Explorador.</p></div>
+      <div class="feat"><span class="feat-icon">🎬</span><h3>Respeta pantalla completa</h3><p>Detecta automáticamente juegos, vídeos y presentaciones en pantalla completa en Windows.</p></div>
+    </section>
+
+    <section class="shortcuts-box">
+      <h2 class="section-title" style="margin-bottom:18px;">Atajos y gestos rápidos</h2>
+      <div class="shortcut-grid">
+        <div class="shortcut-row"><span>Mostrar / ocultar la cuerda</span><kbd>Ctrl + Alt + T</kbd></div>
+        <div class="shortcut-row"><span>Buscar en notas, enlaces y OCR</span><kbd>Ctrl + Alt + F</kbd></div>
+        <div class="shortcut-row"><span>Copiar uno de los 9 recientes</span><kbd>Ctrl + 1 .. 9</kbd></div>
+        <div class="shortcut-row"><span>Deshacer quitar o fijar</span><kbd>Ctrl + Z</kbd></div>
+        <div class="shortcut-row"><span>Moverse y copiar por teclado</span><kbd>← → + Enter</kbd></div>
+        <div class="shortcut-row"><span>Menú contextual (Fijar, Hold, OCR)</span><kbd>Clic derecho</kbd></div>
+      </div>
+    </section>
+
+    <footer>
+      <p>Código bajo licencia MIT · Inspirado en <a href="https://github.com/alejandrobujan/tendedero" target="_blank" rel="noopener">Tendedero para macOS</a> (nombre e icono propios).</p>
+    </footer>
+  </div>
+  <script>
+    (function () {
+      var injected = "__GITHUB_REPOSITORY__";
+      var repoSlug = injected.indexOf("__") === -1 ? injected : "";
+      if (!repoSlug && window.location.hostname.endsWith(".github.io")) {
+        var owner = window.location.hostname.replace(".github.io", "");
+        var repo = (window.location.pathname.split("/").filter(Boolean)[0]) || "";
+        if (owner && repo) repoSlug = owner + "/" + repo;
+      }
+      if (repoSlug) {
+        document.getElementById("downloadBtn").href = "https://github.com/" + repoSlug + "/releases/latest/download/CuerdaSetup.exe";
+        document.getElementById("releasesBtn").href = "https://github.com/" + repoSlug + "/releases";
+        document.getElementById("repoTopLink").href = "https://github.com/" + repoSlug;
+      }
+      var toast = document.getElementById("demoToast"), t = null;
+      document.querySelectorAll(".pegged").forEach(function (c) {
+        c.addEventListener("click", function () {
+          toast.textContent = c.getAttribute("data-msg") || "✓ Copiado";
+          toast.classList.add("visible");
+          clearTimeout(t);
+          t = setTimeout(function () { toast.classList.remove("visible"); }, 1500);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

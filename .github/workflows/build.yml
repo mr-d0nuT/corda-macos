@@ -1,0 +1,122 @@
+name: Build CuerdaSetup.exe & Deploy Pages
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "cuerda-build-and-pages"
+  cancel-in-progress: false
+
+jobs:
+  build-installer:
+    runs-on: windows-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Generar icono de la aplicación
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $bmp = New-Object System.Drawing.Bitmap(64, 64)
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+          $g.Clear([System.Drawing.Color]::Transparent)
+          $g.FillEllipse((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(245, 24, 29, 42))), 2, 2, 60, 60)
+          $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(245, 224, 202, 168), 3.5)
+          $g.DrawLine($pen, 9, 19, 55, 19)
+          $g.FillRectangle((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 96, 165, 250))), 18, 22, 28, 26)
+          $g.FillRectangle((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 220, 174, 114))), 28, 12, 8, 13)
+          $g.Dispose()
+          $ms = New-Object System.IO.MemoryStream
+          $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+          $png = $ms.ToArray()
+          $ms.Dispose(); $bmp.Dispose()
+          $fs = [System.IO.File]::Create("src/cuerda.ico")
+          $bw = New-Object System.IO.BinaryWriter($fs)
+          $bw.Write([UInt16]0); $bw.Write([UInt16]1); $bw.Write([UInt16]1)
+          $bw.Write([Byte]64); $bw.Write([Byte]64); $bw.Write([Byte]0); $bw.Write([Byte]0)
+          $bw.Write([UInt16]1); $bw.Write([UInt16]32); $bw.Write([UInt32]$png.Length); $bw.Write([UInt32]22)
+          $bw.Write($png); $bw.Close(); $fs.Close()
+
+      - name: Compilar Cuerda.exe (Autocontenido + OCR Offline)
+        run: >
+          dotnet publish src/Cuerda.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -o publish
+
+      - name: Empaquetar único instalador CuerdaSetup.exe
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "installer\Cuerda.iss"
+
+      - name: Publicar CuerdaSetup.exe en GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "v1.0.0"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "dist/CuerdaSetup.exe" --clobber
+          } else {
+            gh release create $tag "dist/CuerdaSetup.exe" `
+              --title "Cuerda v1.0.0 — Instalador para Windows" `
+              --notes "Instalador único para Windows 10/11 (**no requiere Python ni instalar .NET**). Incluye búsqueda OCR 100 % offline en capturas de pantalla. Descarga y ejecuta **CuerdaSetup.exe**."
+          }
+
+      - name: Guardar copia en Actions (solo CuerdaSetup.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: CuerdaSetup
+          path: dist/CuerdaSetup.exe
+
+  deploy-pages:
+    needs: build-installer
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Inyectar enlace directo del repositorio en la landing page
+        run: |
+          sed -i "s|__GITHUB_REPOSITORY__|${{ github.repository }}|g" docs/index.html
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Empaquetar carpeta docs para Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Desplegar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
