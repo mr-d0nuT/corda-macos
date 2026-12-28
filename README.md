@@ -73,6 +73,8 @@ Arrastra archivos o carpetas hasta arriba, en el centro de la pantalla. Cuando b
 
 ## Los bordes del panel táctil
 
+![El aviso en pantalla: una pinza que corre por una cuerda corta marca el volumen o la luz](docs/imagenes/nivel.png)
+
 Desliza un dedo por un borde y regula lo que tenga asignado; de esquina a esquina va de 0 a 100. Viene desactivado: enciéndelo en el menú del icono, en «Bordes del panel táctil › Activar», o elige ahí cualquier opción y se enciende solo.
 
 | De fábrica | |
