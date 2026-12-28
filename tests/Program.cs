@@ -507,11 +507,18 @@ namespace CuerdaWin.Tests
             Equal(FileShape.Folder, Look(home).Shape);
             Equal(true, Look(Path.Combine(home, "no existe.txt")).Missing);
 
-            // Una hoja siempre cuelga de una sola pinza y cabe en su sitio.
+            // Lo vertical cuelga de una pinza, lo apaisado de dos, y todo cabe en su sitio.
             Garment garment = Garment.ForFiles(new[] { pdf });
             garment.Look = page;
             Equal(0.0, GarmentArt.PinOffset(garment));
             Equal(true, GarmentArt.Cloth(garment).Contains(FileArt.Sheet(garment)));
+            string wide = Path.Combine(home, "foto.png");
+            File.WriteAllBytes(wide, Pictures.EncodePng(Snip(0)));
+            Garment photo = Garment.ForFiles(new[] { wide });
+            photo.Look = Look(wide);
+            Equal(FileShape.Photo, photo.Look.Shape);
+            Equal(true, GarmentArt.PinOffset(photo) > 20);
+            Equal(true, GarmentArt.Cloth(photo).Contains(FileArt.Sheet(photo)));
         }
 
         private static string SmallPdf()

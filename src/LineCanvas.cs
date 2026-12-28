@@ -388,9 +388,10 @@ namespace CuerdaWin
         {
             Matrix m = Matrix.Identity;
             m.Scale(1, Math.Max(0.02, hanger.Unroll.Value));
-            // La tela ondea; el papel gira entero alrededor de su pinza.
-            if (hanger.Garment.Kind == GarmentKind.File) m.Rotate(-0.7 * hanger.Sway.Value);
-            else m.Skew(hanger.Sway.Value, 0);
+            // La tela ondea; el papel, menos, y con una sola pinza gira entero a su alrededor.
+            bool paper = hanger.Garment.Kind == GarmentKind.File;
+            if (paper && GarmentArt.PinOffset(hanger.Garment) == 0) m.Rotate(-0.7 * hanger.Sway.Value);
+            else m.Skew(hanger.Sway.Value * (paper ? 0.6 : 1), 0);
             double zoom = 1 + 0.04 * hanger.Zoom;
             m.Scale(zoom, zoom);
             m.Rotate(RopeSlope(hanger.X.Value));

@@ -66,12 +66,12 @@ namespace CuerdaWin
             return new Rect(cloth.X + Hem, Hem, cloth.Width - Hem * 2, cloth.Bottom - Hem * 2);
         }
 
-        /// <summary>Distancia de cada pinza al centro de la prenda. Los archivos llevan una sola, en medio.</summary>
-        public static double PinOffset(Garment garment) => garment.Kind == GarmentKind.File ? 0 : Cloth(garment).Width / 2 - PinInset;
+        /// <summary>Distancia de cada pinza al centro de la prenda. Un archivo vertical lleva una sola, en medio.</summary>
+        public static double PinOffset(Garment garment) => garment.Kind == GarmentKind.File ? FileArt.PinOffset(garment) : Cloth(garment).Width / 2 - PinInset;
 
         public static Point Cross(Garment garment)
         {
-            if (garment.Kind == GarmentKind.File) return new Point(FileArt.Sheet(garment).Right - 5, 8);
+            if (garment.Kind == GarmentKind.File) return FileArt.Cross(garment);
             Rect inside = Inside(Cloth(garment));
             return new Point(inside.Right - 11, inside.Top + 21);
         }
@@ -285,29 +285,85 @@ namespace CuerdaWin
         /// <summary>Pinza de madera centrada en la cuerda. Las de lo fijado van pintadas de rojo.</summary>
         public static void DrawPin(DrawingContext dc, bool pinned)
         {
-            Color light = pinned ? Color.FromRgb(224, 108, 84) : Color.FromRgb(233, 200, 148);
-            Color dark = pinned ? Color.FromRgb(168, 62, 44) : Color.FromRgb(184, 138, 82);
+            Color light = pinned ? Color.FromRgb(248, 152, 128) : Color.FromRgb(252, 230, 190);
+            Color middle = pinned ? Color.FromRgb(222, 92, 68) : Color.FromRgb(235, 199, 143);
+            Color dark = pinned ? Color.FromRgb(168, 56, 38) : Color.FromRgb(192, 144, 86);
+            Pen edge = new Pen(Theme.Brush(150, (byte)(dark.R * 0.6), (byte)(dark.G * 0.6), (byte)(dark.B * 0.6)), 0.6) { LineJoin = PenLineJoin.Round };
+            Pen grain = new Pen(Theme.Brush(85, dark.R, dark.G, dark.B), 0.45);
+            Pen shine = new Pen(Theme.Brush(150, 255, 250, 238), 0.7) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
 
-            dc.DrawRoundedRectangle(Theme.Brush(50, 0, 0, 0), null, new Rect(-4.6, -11, 11, 29), 3, 3);
+            Geometry left = PinLeg(-1), right = PinLeg(1);
+            for (int i = 0; i < 3; i++)
+            {
+                // Sombra sobre la tela, más suave cuanto más lejos.
+                dc.PushTransform(new TranslateTransform(0.7 + i * 0.6, 1.0 + i * 0.7));
+                dc.DrawGeometry(Theme.Brush(26, 0, 0, 0), null, left);
+                dc.DrawGeometry(Theme.Brush(26, 0, 0, 0), null, right);
+                dc.Pop();
+            }
+
             foreach (int side in new[] { -1, 1 })
             {
-                // Las dos palas se abren hacia arriba y se juntan sobre la tela.
-                StreamGeometry leg = new StreamGeometry();
-                using (StreamGeometryContext c = leg.Open())
+                // La luz llega desde la izquierda: la pala derecha queda algo más oscura.
+                LinearGradientBrush wood = new LinearGradientBrush
                 {
-                    c.BeginFigure(new Point(side * 0.4, 16), true, true);
-                    c.LineTo(new Point(side * 3.9, 15), true, true);
-                    c.LineTo(new Point(side * 5.0, -12), true, true);
-                    c.LineTo(new Point(side * 1.7, -12.6), true, true);
-                }
-                leg.Freeze();
-                LinearGradientBrush wood = new LinearGradientBrush(side < 0 ? light : dark, side < 0 ? dark : light, 0);
+                    StartPoint = new Point(0, 0), EndPoint = new Point(1, 0.12),
+                    GradientStops =
+                    {
+                        new GradientStop(side < 0 ? light : middle, 0),
+                        new GradientStop(middle, side < 0 ? 0.6 : 0.35),
+                        new GradientStop(dark, side < 0 ? 1.25 : 1)
+                    }
+                };
                 wood.Freeze();
-                dc.DrawGeometry(wood, new Pen(Theme.Brush(110, 70, 40, 10), 0.5) { LineJoin = PenLineJoin.Round }, leg);
+                Geometry leg = side < 0 ? left : right;
+                dc.DrawGeometry(wood, edge, leg);
+                dc.DrawLine(grain, new Point(side * 4.7, -14.5), new Point(side * 3.6, -8.5));
+                dc.DrawLine(grain, new Point(side * 3.3, -14.8), new Point(side * 2.6, -9));
+                dc.DrawLine(grain, new Point(side * 3.1, 4.5), new Point(side * 2.0, 15));
+                dc.DrawLine(shine, new Point(side * 6 + (side < 0 ? 0.9 : -3.4), -14.6), new Point(side * 5 + (side < 0 ? 0.9 : -3.2), -8.6));
             }
-            // El muelle
-            dc.DrawRoundedRectangle(Theme.Brush(Color.FromRgb(150, 152, 158)), null, new Rect(-5.2, -2.2, 10.4, 3.4), 1.7, 1.7);
-            dc.DrawRoundedRectangle(Theme.Brush(150, 255, 255, 255), null, new Rect(-4.4, -1.8, 8.8, 0.9), 0.45, 0.45);
+
+            // El muelle: una espiral de acero cuyos extremos abrazan las dos palas.
+            foreach ((Color color, double width, double shift) in new[]
+            {
+                (Color.FromRgb(74, 78, 86), 1.9, 0.0), (Color.FromRgb(176, 181, 190), 1.15, 0.0), (Color.FromRgb(240, 243, 247), 0.4, -0.25)
+            })
+            {
+                Pen steel = new Pen(Theme.Brush(color), width) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+                dc.PushTransform(new TranslateTransform(shift, shift));
+                dc.DrawLine(steel, new Point(-5.3, -6.6), new Point(0.4, -7.3));
+                dc.DrawLine(steel, new Point(5.3, -2.6), new Point(-0.4, -1.9));
+                dc.DrawEllipse(null, steel, new Point(0, -4.6), 2.7, 2.7);
+                dc.Pop();
+            }
+            dc.DrawEllipse(Theme.Brush(Color.FromRgb(58, 50, 42)), null, new Point(0, -4.6), 1.5, 1.5);
+        }
+
+        /// <summary>Una pala: mango abierto arriba, muesca para el muelle, hueco para la cuerda y punta fina.</summary>
+        private static Geometry PinLeg(int side)
+        {
+            Point P(double x, double y) => new Point(side * x, y);
+            StreamGeometry leg = new StreamGeometry();
+            using (StreamGeometryContext c = leg.Open())
+            {
+                c.BeginFigure(P(2.5, -15.6), true, true);
+                c.QuadraticBezierTo(P(2.7, -16.4), P(3.5, -16.4), true, true);
+                c.LineTo(P(5.4, -16.1), true, true);
+                c.QuadraticBezierTo(P(6.3, -15.9), P(6.2, -15.0), true, true);
+                c.LineTo(P(5.3, -7.6), true, true);
+                c.QuadraticBezierTo(P(4.4, -4.6), P(5.2, -1.6), true, true);
+                c.LineTo(P(4.8, 5.0), true, true);
+                c.LineTo(P(3.1, 16.4), true, true);
+                c.QuadraticBezierTo(P(2.9, 17.4), P(1.9, 17.4), true, true);
+                c.LineTo(P(1.0, 17.4), true, true);
+                c.QuadraticBezierTo(P(0.3, 17.4), P(0.3, 16.6), true, true);
+                c.LineTo(P(0.3, 3.0), true, true);
+                c.QuadraticBezierTo(P(2.4, 1.0), P(0.5, -1.2), true, true);
+                c.LineTo(P(0.6, -6.0), true, true);
+            }
+            leg.Freeze();
+            return leg;
         }
 
         // ---------------------------------------------------------------- piezas comunes

@@ -9,7 +9,7 @@ using static CuerdaWin.Texts;
 namespace CuerdaWin
 {
     /// <summary>
-    /// Los archivos no son tela: cuelgan de una sola pinza, como una hoja, una foto o una
+    /// Los archivos no son tela: cuelgan con una o dos pinzas, como una hoja, una foto o una
     /// carpeta de cartón, con su nombre en una etiqueta debajo.
     /// </summary>
     internal static class FileArt
@@ -42,6 +42,22 @@ namespace CuerdaWin
                 size = new Size(Math.Max(34, look.Picture.PixelWidth * scale) + border, Math.Max(34, look.Picture.PixelHeight * scale) + border);
             }
             return new Rect(-size.Width / 2, Top, size.Width, size.Height);
+        }
+
+        /// <summary>Lo apaisado cuelga de dos pinzas, una a cada lado; lo vertical, de una en medio (0).</summary>
+        public static double PinOffset(Garment garment)
+        {
+            Rect sheet = Sheet(garment);
+            // En una hoja, por dentro de la esquina doblada.
+            double inset = garment.Look.Shape == FileShape.Page ? Corner + 9 : 14;
+            return sheet.Width > sheet.Height ? sheet.Width / 2 - inset : 0;
+        }
+
+        /// <summary>La cruz, en la esquina, sin tapar la pinza.</summary>
+        public static Point Cross(Garment garment)
+        {
+            Rect sheet = Sheet(garment);
+            return new Point(sheet.Right - 5, sheet.Width > sheet.Height ? 25 : 8);
         }
 
         public static void Draw(DrawingContext dc, Garment garment, GarmentLook look, double dpi)

@@ -13,7 +13,7 @@ namespace CuerdaWin
     internal sealed class FallingGarment : Window
     {
         private const double Around = 250.0;
-        private const double Above = 16.0;
+        private const double Above = 30.0;
 
         private readonly DrawingVisual _cloth = new DrawingVisual();
         private readonly DrawingVisual _leftPin = new DrawingVisual();
