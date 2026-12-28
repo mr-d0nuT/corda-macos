@@ -16,11 +16,12 @@ namespace CuerdaWin
         private const double Above = 30.0;
 
         private readonly DrawingVisual _cloth = new DrawingVisual();
-        private readonly DrawingVisual _leftPin = new DrawingVisual();
-        private readonly DrawingVisual _rightPin = new DrawingVisual();
+        private readonly PinVisual _leftPin = new PinVisual();
+        private readonly PinVisual _rightPin = new PinVisual();
         private readonly Stopwatch _clock = new Stopwatch();
         private readonly Matrix _hanging;
         private readonly double _pinOffset;
+        private readonly bool _pinned, _red;
 
         /// <param name="ropePoint">Punto de la cuerda del que colgaba, en coordenadas de pantalla.</param>
         /// <param name="hanging">Postura que tenía, respecto a ese punto.</param>
@@ -35,6 +36,8 @@ namespace CuerdaWin
         {
             _hanging = hanging;
             _pinOffset = GarmentArt.PinOffset(garment);
+            _pinned = pinned;
+            _red = garment.Pinned;
 
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -49,9 +52,7 @@ namespace CuerdaWin
             Height = Above + FallMotion.Depth + 220;
 
             using (DrawingContext dc = _cloth.RenderOpen()) GarmentArt.DrawCloth(dc, garment, default, dpi);
-            using (DrawingContext dc = _leftPin.RenderOpen()) if (pinned) GarmentArt.DrawPin(dc, garment.Pinned);
-            using (DrawingContext dc = _rightPin.RenderOpen()) if (pinned && _pinOffset > 0) GarmentArt.DrawPin(dc, garment.Pinned);
-            Content = new VisualHost(_cloth, _leftPin, _rightPin)
+            Content = new VisualHost(_leftPin.Back, _rightPin.Back, _cloth, _leftPin.Front, _rightPin.Front)
             {
                 RenderTransform = new TranslateTransform(Around, Above),
                 IsHitTestVisible = false
@@ -77,10 +78,12 @@ namespace CuerdaWin
 
         private void Pose(double time)
         {
+            _leftPin.Draw(_pinned, _red, FallMotion.PinProgress(time, false) * 3);
+            _rightPin.Draw(_pinned && _pinOffset > 0, _red, FallMotion.PinProgress(time, true) * 3);
             Pose(_cloth, _leftPin, _rightPin, _hanging, _pinOffset, time);
         }
 
-        internal static void Pose(DrawingVisual cloth, DrawingVisual leftPin, DrawingVisual rightPin,
+        internal static void Pose(DrawingVisual cloth, PinVisual leftPin, PinVisual rightPin,
             Matrix hanging, double pinOffset, double time)
         {
             cloth.Transform = new MatrixTransform(FallMotion.ClothAt(time, hanging, pinOffset));
@@ -89,14 +92,13 @@ namespace CuerdaWin
             PosePin(rightPin, hanging, pinOffset, FallMotion.PinProgress(time, true), 1);
         }
 
-        private static void PosePin(DrawingVisual pin, Matrix hanging, double x, double progress, int side)
+        private static void PosePin(PinVisual pin, Matrix hanging, double x, double progress, int side)
         {
             Matrix m = Matrix.Identity;
             m.Rotate(side * 26.0 * progress);
             m.Translate(x + side * 5.0 * progress, -9.0 * Math.Sin(progress * Math.PI));
             m.Append(hanging);
-            pin.Transform = new MatrixTransform(m);
-            pin.Opacity = 1.0 - progress * progress;
+            pin.Place(m, 1.0 - progress * progress);
         }
     }
 

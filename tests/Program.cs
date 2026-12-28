@@ -518,6 +518,16 @@ namespace CuerdaWin.Tests
             photo.Look = Look(wide);
             Equal(FileShape.Photo, photo.Look.Shape);
             Equal(true, GarmentArt.PinOffset(photo) > 20);
+            // La miniatura sale del original, y una foto que la cámara guardó girada se ve derecha.
+            Equal(268, photo.Look.Picture.PixelWidth);
+            string turned = Path.Combine(home, "girada.jpg");
+            BitmapMetadata camera = new BitmapMetadata("jpg");
+            camera.SetQuery("/app1/ifd/{ushort=274}", (ushort)6);
+            JpegBitmapEncoder jpeg = new JpegBitmapEncoder();
+            jpeg.Frames.Add(BitmapFrame.Create(Snip(0), null, camera, null));
+            using (FileStream file = File.Create(turned)) jpeg.Save(file);
+            FileLook upright = Look(turned);
+            Equal(true, upright.Picture.PixelHeight > upright.Picture.PixelWidth);
             Equal(true, GarmentArt.Cloth(photo).Contains(FileArt.Sheet(photo)));
         }
 

@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using Windows.Data.Pdf;
 using Windows.Storage;
 using Windows.Storage.Streams;
+using Imaging = Windows.Graphics.Imaging;
 using static CuerdaWin.Texts;
 
 namespace CuerdaWin
@@ -25,7 +26,9 @@ namespace CuerdaWin
     internal sealed class FileLook
     {
         private const int IconSize = 128;
-        private const int PreviewSize = 256;
+        private const int PreviewSize = 512;
+        /// <summary>Lo más ancha que cuelga una foto.</summary>
+        public const double PhotoWidth = 134;
         private static readonly string[] TextTypes =
         {
             ".txt", ".md", ".csv", ".log", ".json", ".xml", ".html", ".css", ".js", ".ts", ".cs", ".py", ".java",
@@ -55,7 +58,9 @@ namespace CuerdaWin
             look.Load(path);
             // Reducir ahora y con calidad: al dibujar, la letra pequeña saldría a trozos.
             if (look.Picture != null)
-                look.Picture = Shrink(look.Picture, look.Shape == FileShape.Sheet ? IconSize / 2 : 200, look.Shape == FileShape.Sheet ? IconSize / 2 : 184);
+                look.Picture = look.Shape == FileShape.Sheet
+                    ? Pictures.Shrink(look.Picture, IconSize * 0.6, IconSize * 0.6)
+                    : Pictures.Shrink(look.Picture, PhotoWidth * GarmentArt.Detail, 92 * GarmentArt.Detail);
             return look;
         }
 
@@ -76,6 +81,12 @@ namespace CuerdaWin
                 // Un archivo que solo está en la nube se descargaría entero al abrirlo.
                 if (!IsOnlineOnly(path)) ReadPage(path);
                 if (Shape == FileShape.Page) return;
+                if (PhotoTypes.Contains(Extension(path)) && !IsOnlineOnly(path)) Picture = Original(path);
+                if (Picture != null)
+                {
+                    Shape = FileShape.Photo;
+                    return;
+                }
 
                 Picture = FromShell(path, PreviewSize, true);
                 if (Picture != null)
@@ -86,14 +97,44 @@ namespace CuerdaWin
             catch { }
         }
 
-        private static BitmapSource Shrink(BitmapSource picture, double width, double height)
+        /// <summary>
+        /// La propia foto, no la miniatura que guarda Windows, que viene comprimida. Sale ya
+        /// derecha y con sus colores. Null si no se puede leer: entonces sirve la de Windows.
+        /// </summary>
+        private static BitmapSource Original(string path)
         {
-            double scale = Math.Min(width / picture.PixelWidth, height / picture.PixelHeight);
-            if (scale >= 1) return picture;
-            BitmapSource small = new CachedBitmap(new TransformedBitmap(picture, new ScaleTransform(scale, scale)),
-                BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-            small.Freeze();
-            return small;
+            try
+            {
+                return Task.Run(async () =>
+                {
+                    using (FileStream file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    {
+                        Imaging.BitmapDecoder decoder = await Imaging.BitmapDecoder.CreateAsync(file.AsRandomAccessStream());
+                        // Se deja margen para que la última reducción, la más cuidada, la haga Shrink.
+                        double scale = Math.Min(1.0, 1600.0 / Math.Max(decoder.PixelWidth, decoder.PixelHeight));
+                        Imaging.BitmapTransform transform = new Imaging.BitmapTransform
+                        {
+                            ScaledWidth = (uint)Math.Max(1, Math.Round(decoder.PixelWidth * scale)),
+                            ScaledHeight = (uint)Math.Max(1, Math.Round(decoder.PixelHeight * scale)),
+                            InterpolationMode = Imaging.BitmapInterpolationMode.Fant
+                        };
+                        Imaging.PixelDataProvider data = await decoder.GetPixelDataAsync(Imaging.BitmapPixelFormat.Bgra8,
+                            Imaging.BitmapAlphaMode.Premultiplied, transform, Imaging.ExifOrientationMode.RespectExifOrientation,
+                            Imaging.ColorManagementMode.ColorManageToSRgb);
+                        // Una foto girada por la cámara sale con el ancho y el alto cambiados.
+                        bool turned = decoder.OrientedPixelWidth != decoder.PixelWidth;
+                        int width = (int)(turned ? transform.ScaledHeight : transform.ScaledWidth);
+                        int height = (int)(turned ? transform.ScaledWidth : transform.ScaledHeight);
+                        BitmapSource image = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, data.DetachPixelData(), width * 4);
+                        image.Freeze();
+                        return image;
+                    }
+                }).GetAwaiter().GetResult();
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         internal static string Describe(string[] paths)

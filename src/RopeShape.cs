@@ -5,7 +5,7 @@ namespace CuerdaWin
     /// <summary>La curva de la cuerda: una catenaria de lado a lado de la pantalla.</summary>
     internal readonly struct RopeShape
     {
-        private const double EndHeight = 17.0;
+        private const double EndHeight = 21.0;
         private const double Tension = 1.2;
 
         private readonly double _width;

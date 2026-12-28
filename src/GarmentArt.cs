@@ -22,7 +22,7 @@ namespace CuerdaWin
         private const double Fold = 5.0;
         private const double Corner = 3.5;
         private const double PinInset = 17.0;
-        private const double Detail = 2.5;
+        internal const double Detail = 2.0;     // píxeles de la miniatura por punto: nítida hasta con la pantalla al 200 %
 
         private static readonly Color Linen = Color.FromRgb(250, 245, 234);
         private static readonly Color LinenThread = Color.FromRgb(200, 184, 152);
@@ -47,7 +47,7 @@ namespace CuerdaWin
         /// <summary>La tela completa, dobladillo incluido, o todo lo que ocupa un archivo.</summary>
         public static Rect Cloth(Garment garment)
         {
-            if (garment.Kind == GarmentKind.File) return FileArt.Bounds;
+            if (garment.Kind == GarmentKind.File) return FileArt.Bounds(garment);
             double width = MaxPictureWidth;
             double height = MaxPictureHeight;
             BitmapSource picture = garment.Picture;
@@ -83,17 +83,12 @@ namespace CuerdaWin
             Rect inside = Inside(Cloth(garment));
             double width = inside.Width * Detail;
             double height = inside.Height * Detail;
+            // Se recorta lo que sobresale, centrado, y lo que queda se reduce directamente.
             double scale = Math.Max(width / picture.PixelWidth, height / picture.PixelHeight);
-            Size size = new Size(picture.PixelWidth * scale, picture.PixelHeight * scale);
-
-            DrawingVisual visual = new DrawingVisual();
-            RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
-            using (DrawingContext dc = visual.RenderOpen())
-                dc.DrawImage(picture, new Rect(new Point((width - size.Width) / 2, (height - size.Height) / 2), size));
-            RenderTargetBitmap result = new RenderTargetBitmap((int)width, (int)height, 96, 96, PixelFormats.Pbgra32);
-            result.Render(visual);
-            result.Freeze();
-            return result;
+            int w = Math.Max(1, Math.Min(picture.PixelWidth, (int)Math.Round(width / scale)));
+            int h = Math.Max(1, Math.Min(picture.PixelHeight, (int)Math.Round(height / scale)));
+            CroppedBitmap visible = new CroppedBitmap(picture, new Int32Rect((picture.PixelWidth - w) / 2, (picture.PixelHeight - h) / 2, w, h));
+            return Pictures.Shrink(visible, width, height);
         }
 
         // ---------------------------------------------------------------- prendas
@@ -120,7 +115,11 @@ namespace CuerdaWin
                 dc.PushClip(new RectangleGeometry(inside, 2, 2));
                 if (garment.Thumbnail != null) dc.DrawImage(garment.Thumbnail, inside);
                 dc.Pop();
-                dc.DrawRoundedRectangle(null, new Pen(Theme.Brush(46, 40, 28, 8), 0.6), inside, 2, 2);
+                // Un borde blanco fino, como el de una foto
+                Rect outer = inside;
+                outer.Inflate(1.6, 1.6);
+                dc.DrawRoundedRectangle(null, new Pen(Theme.Brush(60, 40, 28, 8), 0.6), outer, 2.4, 2.4);
+                dc.DrawRoundedRectangle(null, new Pen(Brushes.White, 1.8), Rect.Inflate(inside, 0.6, 0.6), 2, 2);
             }
             else if (garment.Kind == GarmentKind.Note)
             {
@@ -132,7 +131,10 @@ namespace CuerdaWin
                 DrawLink(dc, garment, inside, dpi);
             }
 
-            DrawFolds(dc, shape, garment, cloth);
+            // Los pliegues no pasan por encima de una imagen, para no ensuciarla.
+            DrawFolds(dc, garment.Kind == GarmentKind.Picture
+                ? new CombinedGeometry(GeometryCombineMode.Exclude, shape, new RectangleGeometry(Rect.Inflate(inside, 1.6, 1.6)))
+                : shape, garment, cloth);
 
             Rect seam = new Rect(cloth.X + 3.6, 3.6, cloth.Width - 7.2, cloth.Bottom - 7.2);
             dc.DrawRoundedRectangle(null, new Pen(Theme.Brush(thread), 0.9)
@@ -278,92 +280,6 @@ namespace CuerdaWin
                 if ("{}();=<>[]".IndexOf(c) >= 0) marks++;
             }
             return marks > text.Length / 22;
-        }
-
-        // ---------------------------------------------------------------- pinzas
-
-        /// <summary>Pinza de madera centrada en la cuerda. Las de lo fijado van pintadas de rojo.</summary>
-        public static void DrawPin(DrawingContext dc, bool pinned)
-        {
-            Color light = pinned ? Color.FromRgb(248, 152, 128) : Color.FromRgb(252, 230, 190);
-            Color middle = pinned ? Color.FromRgb(222, 92, 68) : Color.FromRgb(235, 199, 143);
-            Color dark = pinned ? Color.FromRgb(168, 56, 38) : Color.FromRgb(192, 144, 86);
-            Pen edge = new Pen(Theme.Brush(150, (byte)(dark.R * 0.6), (byte)(dark.G * 0.6), (byte)(dark.B * 0.6)), 0.6) { LineJoin = PenLineJoin.Round };
-            Pen grain = new Pen(Theme.Brush(85, dark.R, dark.G, dark.B), 0.45);
-            Pen shine = new Pen(Theme.Brush(150, 255, 250, 238), 0.7) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-
-            Geometry left = PinLeg(-1), right = PinLeg(1);
-            for (int i = 0; i < 3; i++)
-            {
-                // Sombra sobre la tela, más suave cuanto más lejos.
-                dc.PushTransform(new TranslateTransform(0.7 + i * 0.6, 1.0 + i * 0.7));
-                dc.DrawGeometry(Theme.Brush(26, 0, 0, 0), null, left);
-                dc.DrawGeometry(Theme.Brush(26, 0, 0, 0), null, right);
-                dc.Pop();
-            }
-
-            foreach (int side in new[] { -1, 1 })
-            {
-                // La luz llega desde la izquierda: la pala derecha queda algo más oscura.
-                LinearGradientBrush wood = new LinearGradientBrush
-                {
-                    StartPoint = new Point(0, 0), EndPoint = new Point(1, 0.12),
-                    GradientStops =
-                    {
-                        new GradientStop(side < 0 ? light : middle, 0),
-                        new GradientStop(middle, side < 0 ? 0.6 : 0.35),
-                        new GradientStop(dark, side < 0 ? 1.25 : 1)
-                    }
-                };
-                wood.Freeze();
-                Geometry leg = side < 0 ? left : right;
-                dc.DrawGeometry(wood, edge, leg);
-                dc.DrawLine(grain, new Point(side * 4.7, -14.5), new Point(side * 3.6, -8.5));
-                dc.DrawLine(grain, new Point(side * 3.3, -14.8), new Point(side * 2.6, -9));
-                dc.DrawLine(grain, new Point(side * 3.1, 4.5), new Point(side * 2.0, 15));
-                dc.DrawLine(shine, new Point(side * 6 + (side < 0 ? 0.9 : -3.4), -14.6), new Point(side * 5 + (side < 0 ? 0.9 : -3.2), -8.6));
-            }
-
-            // El muelle: una espiral de acero cuyos extremos abrazan las dos palas.
-            foreach ((Color color, double width, double shift) in new[]
-            {
-                (Color.FromRgb(74, 78, 86), 1.9, 0.0), (Color.FromRgb(176, 181, 190), 1.15, 0.0), (Color.FromRgb(240, 243, 247), 0.4, -0.25)
-            })
-            {
-                Pen steel = new Pen(Theme.Brush(color), width) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
-                dc.PushTransform(new TranslateTransform(shift, shift));
-                dc.DrawLine(steel, new Point(-5.3, -6.6), new Point(0.4, -7.3));
-                dc.DrawLine(steel, new Point(5.3, -2.6), new Point(-0.4, -1.9));
-                dc.DrawEllipse(null, steel, new Point(0, -4.6), 2.7, 2.7);
-                dc.Pop();
-            }
-            dc.DrawEllipse(Theme.Brush(Color.FromRgb(58, 50, 42)), null, new Point(0, -4.6), 1.5, 1.5);
-        }
-
-        /// <summary>Una pala: mango abierto arriba, muesca para el muelle, hueco para la cuerda y punta fina.</summary>
-        private static Geometry PinLeg(int side)
-        {
-            Point P(double x, double y) => new Point(side * x, y);
-            StreamGeometry leg = new StreamGeometry();
-            using (StreamGeometryContext c = leg.Open())
-            {
-                c.BeginFigure(P(2.5, -15.6), true, true);
-                c.QuadraticBezierTo(P(2.7, -16.4), P(3.5, -16.4), true, true);
-                c.LineTo(P(5.4, -16.1), true, true);
-                c.QuadraticBezierTo(P(6.3, -15.9), P(6.2, -15.0), true, true);
-                c.LineTo(P(5.3, -7.6), true, true);
-                c.QuadraticBezierTo(P(4.4, -4.6), P(5.2, -1.6), true, true);
-                c.LineTo(P(4.8, 5.0), true, true);
-                c.LineTo(P(3.1, 16.4), true, true);
-                c.QuadraticBezierTo(P(2.9, 17.4), P(1.9, 17.4), true, true);
-                c.LineTo(P(1.0, 17.4), true, true);
-                c.QuadraticBezierTo(P(0.3, 17.4), P(0.3, 16.6), true, true);
-                c.LineTo(P(0.3, 3.0), true, true);
-                c.QuadraticBezierTo(P(2.4, 1.0), P(0.5, -1.2), true, true);
-                c.LineTo(P(0.6, -6.0), true, true);
-            }
-            leg.Freeze();
-            return leg;
         }
 
         // ---------------------------------------------------------------- piezas comunes

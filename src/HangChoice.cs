@@ -161,9 +161,13 @@ namespace CuerdaWin
                 Pen line = new Pen(accent, 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
                 dc.DrawGeometry(null, line, Geometry.Parse(FormattableString.Invariant(
                     $"M{center.X - 18},{center.Y} L{center.X - 1},{center.Y} M{center.X - 7},{center.Y - 6} L{center.X - 1},{center.Y} L{center.X - 7},{center.Y + 6}")));
+                MatrixTransform pin = new MatrixTransform(0.72, 0, 0, 0.72, center.X + 34, center.Y - 23);
+                dc.PushTransform(pin);
+                ClothesPin.DrawBack(dc, false, 0);
+                dc.Pop();
                 FileArt.DrawSmall(dc, garment, Box(34, 48), dpi);
-                dc.PushTransform(new MatrixTransform(0.72, 0, 0, 0.72, center.X + 34, center.Y - 25));
-                GarmentArt.DrawPin(dc, false);
+                dc.PushTransform(pin);
+                ClothesPin.DrawFront(dc, false, 0);
                 dc.Pop();
             }
             else

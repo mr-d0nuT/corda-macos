@@ -20,6 +20,7 @@ namespace CuerdaWin
         private const double TagTop = Top + PaperHeight + 4;
         private const double TagHeight = 30.0;
         private const double Corner = 14.0;
+        private const double PhotoBorder = 2.2;
 
         private static readonly Color Paper = Color.FromRgb(255, 254, 251);
         private static readonly Color PaperInk = Color.FromRgb(58, 56, 52);
@@ -27,7 +28,11 @@ namespace CuerdaWin
         private static readonly Color CardDark = Color.FromRgb(214, 172, 94);
 
         /// <summary>Todo lo que ocupa, etiqueta incluida.</summary>
-        public static readonly Rect Bounds = new Rect(-Width / 2, Top, Width, TagTop + TagHeight - Top);
+        public static Rect Bounds(Garment garment)
+        {
+            double width = Math.Max(Width, Sheet(garment).Width);
+            return new Rect(-width / 2, Top, width, TagTop + TagHeight - Top);
+        }
 
         /// <summary>La hoja, sin la etiqueta: adopta las proporciones de lo que enseña.</summary>
         public static Rect Sheet(Garment garment)
@@ -37,8 +42,10 @@ namespace CuerdaWin
             if (look.Shape == FileShape.Folder) size = new Size(96, 74);
             else if (look.Picture != null && look.Shape != FileShape.Sheet)
             {
-                double border = look.Shape == FileShape.Photo ? 8 : 0;
-                double scale = Math.Min((100 - border) / look.Picture.PixelWidth, (PaperHeight - border) / look.Picture.PixelHeight);
+                // Las fotos, algo más grandes: es lo que se quiere reconocer de un vistazo.
+                bool photo = look.Shape == FileShape.Photo;
+                double border = photo ? PhotoBorder * 2 : 0;
+                double scale = Math.Min(((photo ? FileLook.PhotoWidth : 100) - border) / look.Picture.PixelWidth, (PaperHeight - border) / look.Picture.PixelHeight);
                 size = new Size(Math.Max(34, look.Picture.PixelWidth * scale) + border, Math.Max(34, look.Picture.PixelHeight * scale) + border);
             }
             return new Rect(-size.Width / 2, Top, size.Width, size.Height);
@@ -186,7 +193,7 @@ namespace CuerdaWin
         private static void DrawPhoto(DrawingContext dc, Garment garment, Rect r)
         {
             Rect inside = r;
-            inside.Inflate(-4, -4);
+            inside.Inflate(-PhotoBorder, -PhotoBorder);
             dc.DrawImage(garment.Look.Picture, inside);
             if (!FileLook.IsVideo(garment.Files[0])) return;
             Point c = new Point(inside.X + inside.Width / 2, inside.Y + inside.Height / 2 + 4);

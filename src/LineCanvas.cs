@@ -38,8 +38,9 @@ namespace CuerdaWin
             public Garment Garment;
             public readonly ContainerVisual Root = new ContainerVisual();
             public readonly DrawingVisual Cloth = new DrawingVisual();
-            public readonly DrawingVisual LeftPin = new DrawingVisual();
-            public readonly DrawingVisual RightPin = new DrawingVisual();
+            public readonly ContainerVisual Behind = new ContainerVisual();   // las palas de atrás, bajo la cuerda
+            public readonly PinVisual LeftPin = new PinVisual();
+            public readonly PinVisual RightPin = new PinVisual();
             public readonly DrawingVisual Extras = new DrawingVisual();
             public Spring X;
             public Spring Sway;                                 // grados de vaivén de la tela
@@ -57,8 +58,10 @@ namespace CuerdaWin
             public Hanger()
             {
                 Root.Children.Add(Cloth);
-                Root.Children.Add(LeftPin);
-                Root.Children.Add(RightPin);
+                Root.Children.Add(LeftPin.Front);
+                Root.Children.Add(RightPin.Front);
+                Behind.Children.Add(LeftPin.Back);
+                Behind.Children.Add(RightPin.Back);
                 Root.Children.Add(Extras);
                 RenderOptions.SetBitmapScalingMode(Cloth, BitmapScalingMode.HighQuality);
             }
@@ -68,6 +71,7 @@ namespace CuerdaWin
         private readonly DrawingVisual _backdrop = new DrawingVisual();
         private readonly DrawingVisual _rope = new DrawingVisual();
         private readonly DrawingVisual _knot = new DrawingVisual();
+        private readonly ContainerVisual _behind = new ContainerVisual();
         private readonly ContainerVisual _garments = new ContainerVisual();
         private readonly DrawingVisual _message = new DrawingVisual();
         private readonly List<Hanger> _hangers = new List<Hanger>();
@@ -132,7 +136,7 @@ namespace CuerdaWin
             Focusable = true;
             AllowDrop = true;
             FocusVisualStyle = null;
-            _layers = new VisualCollection(this) { _backdrop, _rope, _knot, _garments, _message };
+            _layers = new VisualCollection(this) { _backdrop, _behind, _rope, _knot, _garments, _message };
             DrawKnot();
             SizeChanged += (s, e) => { Arrange(true); Step(0); };
             // Con la cuerda recogida no se anima nada: ni CPU ni batería.
@@ -226,7 +230,7 @@ namespace CuerdaWin
             FallingGarment.LetGo(garment, rope, Posture(hanger), Dpi, !guest, () =>
             {
                 if (!hanger.Fallen) return;
-                hanger.Root.Opacity = 0;
+                hanger.Root.Opacity = hanger.Behind.Opacity = 0;
                 if (!guest) return;
                 // Nunca llegó a colgar: no hace falta guardarle el sitio.
                 _hangers.Remove(hanger);
@@ -324,6 +328,8 @@ namespace CuerdaWin
         private void Stack()
         {
             _garments.Children.Clear();
+            _behind.Children.Clear();
+            foreach (Hanger h in _hangers) _behind.Children.Add(h.Behind);
             bool OnTop(Hanger h) => h.Garment == _hovered || h == _guest || h == _carried;
             foreach (Hanger h in _hangers) if (!OnTop(h)) _garments.Children.Add(h.Root);
             foreach (Hanger h in _hangers) if (OnTop(h)) _garments.Children.Add(h.Root);
@@ -428,8 +434,6 @@ namespace CuerdaWin
                     h.Painted = state;
                     using (DrawingContext dc = h.Cloth.RenderOpen()) GarmentArt.DrawCloth(dc, g, look, dpi);
                     using (DrawingContext dc = h.Extras.RenderOpen()) GarmentArt.DrawExtras(dc, g, look, dpi);
-                    using (DrawingContext dc = h.LeftPin.RenderOpen()) GarmentArt.DrawPin(dc, g.Pinned);
-                    using (DrawingContext dc = h.RightPin.RenderOpen()) if (GarmentArt.PinOffset(g) > 0) GarmentArt.DrawPin(dc, g.Pinned);
                     PosePins(h);
                 }
                 if (h.Held < 2)
@@ -437,8 +441,8 @@ namespace CuerdaWin
                     PosePins(h);
                     h.Cloth.Transform = h.Extras.Transform = new TranslateTransform(0, h.Lift.Value);
                 }
-                h.Root.Opacity = Math.Min(1.0, h.Unroll.Value * 2.5);
-                h.Root.Transform = new MatrixTransform(Placement(h));
+                h.Root.Opacity = h.Behind.Opacity = Math.Min(1.0, h.Unroll.Value * 2.5);
+                h.Root.Transform = h.Behind.Transform = new MatrixTransform(Placement(h));
             }
             PlaceKnot();
             DrawRope(dpi);
@@ -448,17 +452,18 @@ namespace CuerdaWin
         private static void PosePins(Hanger h)
         {
             double offset = GarmentArt.PinOffset(h.Garment);
-            h.LeftPin.Transform = PinPose(-offset, offset == 0 ? 1 : -1, h.LeftClip.Value);
-            h.RightPin.Transform = PinPose(offset, 1, h.RightClip.Value);
+            PosePin(h.LeftPin, true, h.Garment.Pinned, -offset, offset == 0 ? 1 : -1, h.LeftClip.Value);
+            PosePin(h.RightPin, offset > 0, h.Garment.Pinned, offset, 1, h.RightClip.Value);
         }
 
-        /// <summary>Abierta espera un poco por encima de la cuerda, ladeada; al cerrarse, baja y muerde.</summary>
-        private static MatrixTransform PinPose(double x, int side, double closed)
+        /// <summary>Abierta espera un poco por encima de la cuerda; al cerrarse, baja y muerde por los dos lados.</summary>
+        private static void PosePin(PinVisual pin, bool visible, bool pinned, double x, int side, double closed)
         {
+            pin.Draw(visible, pinned, 1 - closed);
             Matrix m = Matrix.Identity;
-            m.Rotate(side * 24.0 * (1 - closed));
-            m.Translate(x + side * 4.0 * (1 - closed), -10.0 * (1 - closed));
-            return new MatrixTransform(m);
+            m.Rotate(side * 7.0 * (1 - closed));
+            m.Translate(x, -7.0 * (1 - closed));
+            pin.Place(m);
         }
 
         // ---------------------------------------------------------------- cuerda

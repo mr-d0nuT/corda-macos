@@ -51,9 +51,9 @@ Los atajos sin `Alt` funcionan con la cuerda abierta y activa: ábrela con el te
 
 ## Archivos
 
-![Un PDF con su primera página, un texto, una foto, una carpeta y una hoja de cálculo; los apaisados, con dos pinzas](docs/imagenes/archivos.png)
+![Un PDF con su primera página, un texto, un plano, una imagen, una carpeta y una hoja de cálculo; los apaisados, con dos pinzas](docs/imagenes/archivos.png)
 
-Los archivos no son tela, sino papel: los verticales cuelgan de una pinza y los apaisados de dos, con su nombre debajo. Enseñan la primera página de los PDF, los documentos de Word y los textos, y la miniatura de las fotos y los vídeos. De los demás tipos se ve la vista previa que tenga Windows o, si no hay, su icono.
+Los archivos no son tela, sino papel: los verticales cuelgan de una pinza y los apaisados de dos, con su nombre debajo. Enseñan la primera página de los PDF, los documentos de Word y los textos, y las fotos y los vídeos en miniatura, con un borde blanco. De los demás tipos se ve la vista previa que tenga Windows o, si no hay, su icono.
 
 Arrastra archivos o carpetas hasta arriba, en el centro de la pantalla. Cuando baje la cuerda, suéltalos y elige:
 
@@ -100,6 +100,7 @@ Cada cambio en `main` pasa las pruebas, genera el instalador, lo publica en Rele
 | `FileKeeper.cs` | Mover, devolver y copiar archivos |
 | `FileLook.cs`, `FileArt.cs` | Primera página, miniatura o icono de un archivo, y su dibujo |
 | `LineCanvas.cs`, `RopeShape.cs`, `GarmentArt.cs` | La cuerda, el viento, las pinzas y el dibujo de las prendas |
+| `ClothesPin.cs`, `PinVisual.cs` | Las pinzas: una pala delante de la prenda y otra detrás |
 | `FallMotion.cs`, `FallingGarment.cs` | La caída al descolgar |
 | `MainWindow.cs` | Mostrar, ocultar, ratón, teclado y búsqueda |
 | `Storage.cs`, `TextRecognizer.cs`, `Pictures.cs` | Datos en disco, OCR e imágenes |
