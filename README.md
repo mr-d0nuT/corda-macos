@@ -2,7 +2,7 @@
 
 **Tu portapapeles, tendido al sol.**
 
-Corda tiende en el borde superior de la pantalla las capturas que haces, los textos, enlaces, imágenes y archivos que copias, y los archivos que arrastras hasta ella. Acerca el ratón arriba y la cuerda baja; apártalo y se recoge. Para Windows 10 y 11, en castellano, catalán e inglés, y sin cuentas. Además, si quieres, convierte los bordes del panel táctil en mandos de volumen y luz.
+Corda tiende en el borde superior de la pantalla las capturas que haces, los textos, enlaces, imágenes y archivos que copias, y los archivos que arrastras hasta ella. Acerca el ratón arriba y la cuerda baja; apártalo y se recoge. Para Windows 10 y 11, en castellano, catalán e inglés, y sin cuentas. Además, si quieres, convierte los bordes del panel táctil en mandos de volumen y luz, o en la forma de bajar y subir la cuerda.
 
 ![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
 
@@ -83,6 +83,8 @@ Desliza un dedo por un borde y regula lo que tenga asignado; de esquina a esquin
 | Borde izquierdo, arriba y abajo | Luz de la pantalla |
 | Borde de abajo, a los lados y rápido | Canción siguiente o anterior |
 | Con `Ctrl` pulsada | Ajuste fino: cuatro veces más despacio |
+
+Los lados también pueden **bajar y subir la cuerda**: elígelo en el borde izquierdo o en el derecho. Desliza el dedo hacia abajo y la cuerda baja, aunque haya un vídeo o una presentación a pantalla completa, y se queda ahí sin quitarte el teclado. Desliza hacia arriba y se recoge.
 
 En el mismo menú eliges qué hace cada borde, un doble toque en las esquinas (silenciar, pausar, mostrar la cuerda, bloquear el equipo…), la anchura de la franja y qué parte de los lados cuenta. Las esquinas vienen vacías porque dos toques también son un doble clic.
 

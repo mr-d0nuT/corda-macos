@@ -13,6 +13,8 @@ namespace CordaWin
     {
         /// <summary>En ajuste fino, cuatro veces más despacio.</summary>
         private const double FineStep = 0.25;
+        /// <summary>La parte del lado que hay que recorrer para bajar o recoger la cuerda.</summary>
+        private const double PullLength = 0.15;
 
         // Iconos de Windows
         internal const string Silent = "\uE74F", Quiet = "\uE993", Loud = "\uE767", Dim = "\uEC8A", Bright = "\uE706";
@@ -23,10 +25,16 @@ namespace CordaWin
         private EdgeSettings _settings = new EdgeSettings();
         private EdgeControl _active;
         private double _value;
+        /// <summary>Dónde va el dedo que tira de la cuerda, y lo más arriba y lo más abajo que ha estado.</summary>
+        private double _place, _top, _bottom;
+        /// <summary>Lo último que ha hecho ese dedo: bajarla o recogerla.</summary>
+        private bool? _down;
 
         public event Action<EdgeAction> ActionRequested;
         /// <summary>Verdadero para la siguiente.</summary>
         public event Action<bool> TrackRequested;
+        /// <summary>Verdadero para bajar la cuerda.</summary>
+        public event Action<bool> LinePulled;
         public event Action<LevelNotice> Noticed;
         /// <summary>Verdadero mientras dura el gesto.</summary>
         public event Action<bool> Sliding;
@@ -62,6 +70,13 @@ namespace CordaWin
 
         private void Begin(EdgeControl control)
         {
+            if (control == EdgeControl.Line)
+            {
+                _place = _top = _bottom = 0;
+                _down = null;
+                Grab(control);
+                return;
+            }
             if (!(_levels.Level(control) is double level))
             {
                 Noticed?.Invoke(control == EdgeControl.Brightness
@@ -69,17 +84,41 @@ namespace CordaWin
                     : new LevelNotice(Silent, T("Esta salida no deja cambiar el volumen")));
                 return;
             }
-            _active = control;
             _value = level;
+            Grab(control);
+            Notice(control, level);
+        }
+
+        private void Grab(EdgeControl control)
+        {
+            _active = control;
             Sliding?.Invoke(true);
             if (_settings.HoldsPointer) _pointer.Hold();
-            Notice(control, level);
+        }
+
+        /// <summary>Sin levantar el dedo se puede cambiar de idea: se cuenta desde donde ha dado la vuelta.</summary>
+        private void Tug(double part)
+        {
+            _place += part;
+            _top = Math.Max(_top, _place);
+            _bottom = Math.Min(_bottom, _place);
+            bool down = _top - _place >= PullLength, up = _place - _bottom >= PullLength;
+            if (!down && !up) return;
+            _top = _bottom = _place;
+            if (_down == down) return;
+            _down = down;
+            LinePulled?.Invoke(down);
         }
 
         private void Move(double part)
         {
             if (_active == EdgeControl.None) return;
             if (_settings.HoldsPointer) _pointer.Hold();
+            if (_active == EdgeControl.Line)
+            {
+                Tug(part);
+                return;
+            }
             double value = Math.Min(1, Math.Max(0, _value + part * (_settings.Fine || WantsFine() ? FineStep : 1)));
             if (value == _value) return;
             bool up = value > _value;
@@ -174,6 +213,7 @@ namespace CordaWin
 
         public event Action LineRequested;
         public event Action SearchRequested;
+        public event Action<bool> LinePulled;
 
         public TouchpadEdges()
         {
@@ -182,6 +222,7 @@ namespace CordaWin
             _controls.Noticed += _panel.Show;
             _controls.TrackRequested += next => { if (next) SystemCommand.Next(); else SystemCommand.Previous(); };
             _controls.ActionRequested += Run;
+            _controls.LinePulled += down => LinePulled?.Invoke(down);
             // Mientras se desliza se comprueba que el dedo sigue ahí; si no, el puntero se quedaría quieto.
             _watch.Tick += (s, e) => _touchpad.Expire();
             _controls.Sliding += on => _watch.IsEnabled = on;

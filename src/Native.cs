@@ -44,6 +44,7 @@ namespace CordaWin
         [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
         [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hwnd, int index);
         [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr hwnd, int index, int value);
+        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
         [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
         [DllImport("shell32.dll")] private static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out IntPtr path);
 
@@ -53,6 +54,13 @@ namespace CordaWin
             int style = GetWindowLong(hwnd, ExtendedStyle) | StyleToolWindow;
             if (clickThrough) style |= StyleTransparent | StyleNoActivate;
             SetWindowLong(hwnd, ExtendedStyle, style);
+        }
+
+        /// <summary>Por encima también de lo que ya esté siempre visible, como un vídeo a pantalla completa. No quita el foco.</summary>
+        public static void Raise(IntPtr hwnd)
+        {
+            const uint noSize = 0x1, noMove = 0x2, noActivate = 0x10;
+            SetWindowPos(hwnd, new IntPtr(-1), 0, 0, 0, 0, noSize | noMove | noActivate);
         }
 
         /// <summary>Algún botón del ratón está pulsado, en cualquier programa.</summary>

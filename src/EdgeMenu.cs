@@ -28,8 +28,8 @@ namespace CordaWin
             menu.Add(new ToolStripSeparator());
             Choice(menu, T("Borde izquierdo"), _settings.Left, NameOf, v => _settings.Left = v);
             Choice(menu, T("Borde derecho"), _settings.Right, NameOf, v => _settings.Right = v);
-            Choice(menu, T("Borde de arriba"), _settings.Top, NameOf, v => _settings.Top = v);
-            Choice(menu, T("Borde de abajo"), _settings.Bottom, NameOf, v => _settings.Bottom = v);
+            Choice(menu, T("Borde de arriba"), _settings.Top, NameOf, v => _settings.Top = v, EdgeControl.Line);
+            Choice(menu, T("Borde de abajo"), _settings.Bottom, NameOf, v => _settings.Bottom = v, EdgeControl.Line);
             ToolStripMenuItem taps = new ToolStripMenuItem(T("Doble toque"));
             Choice(taps.DropDownItems, T("Esquina de arriba a la izquierda"), _settings.TopLeft, NameOf, v => _settings.TopLeft = v);
             Choice(taps.DropDownItems, T("Esquina de arriba a la derecha"), _settings.TopRight, NameOf, v => _settings.TopRight = v);
@@ -57,11 +57,13 @@ namespace CordaWin
             menu.Add(item);
         }
 
-        private void Choice<TValue>(ToolStripItemCollection menu, string text, TValue current, Func<TValue, string> name, Action<TValue> set) where TValue : struct, Enum
+        /// <param name="except">La que ahí no tiene sentido.</param>
+        private void Choice<TValue>(ToolStripItemCollection menu, string text, TValue current, Func<TValue, string> name, Action<TValue> set, TValue? except = null) where TValue : struct, Enum
         {
             ToolStripMenuItem holder = new ToolStripMenuItem(text);
             foreach (TValue value in Enum.GetValues<TValue>())
             {
+                if (value.Equals(except)) continue;
                 ToolStripMenuItem item = new ToolStripMenuItem(name(value)) { Checked = value.Equals(current) };
                 item.Click += (s, e) =>
                 {
@@ -81,6 +83,7 @@ namespace CordaWin
                 EdgeControl.Volume => T("Volumen"),
                 EdgeControl.Brightness => T("Luz de la pantalla"),
                 EdgeControl.Tracks => T("Cambiar de canción"),
+                EdgeControl.Line => T("Bajar y subir la cuerda"),
                 _ => T("Nada")
             };
         }

@@ -3,7 +3,12 @@ namespace CordaWin
     // Se guardan por su número: los valores nuevos, siempre al final.
 
     /// <summary>Lo que se regula deslizando el dedo por un borde del panel táctil.</summary>
-    internal enum EdgeControl { None, Volume, Brightness, Tracks }
+    internal enum EdgeControl
+    {
+        None, Volume, Brightness, Tracks,
+        /// <summary>Hacia abajo baja la cuerda y hacia arriba la recoge. Solo en los lados.</summary>
+        Line
+    }
 
     /// <summary>Lo que se hace con un doble toque en una esquina.</summary>
     internal enum EdgeAction { None, Mute, PlayPause, NextTrack, PreviousTrack, ShowLine, SearchLine, TaskView, ScreenSaver, SleepScreen, Lock }

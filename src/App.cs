@@ -83,6 +83,7 @@ namespace CordaWin
             tray.QuitRequested += app.Shutdown;
             TouchpadEdges edges = new TouchpadEdges();
             edges.LineRequested += window.Toggle;
+            edges.LinePulled += window.Pull;
             edges.SearchRequested += () => window.OpenLine(true, true);
             edges.Apply(settings.Edges);
             tray.EdgesChanged += () => edges.Apply(settings.Edges);

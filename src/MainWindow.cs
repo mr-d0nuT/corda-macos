@@ -51,6 +51,8 @@ namespace CordaWin
         private Task _fileWork = Task.CompletedTask;
         /// <summary>Abierta con el teclado o la bandeja: espera al ratón en vez de recogerse sola.</summary>
         private bool _waitsForPointer;
+        /// <summary>Bajada con el panel táctil: se queda hasta que se recoja a propósito.</summary>
+        private bool _holds;
         private DateTime _stayUntil;
         private DateTime? _restingSince;
         private DateTime? _awaySince;
@@ -107,7 +109,7 @@ namespace CordaWin
             Deactivated += (s, e) =>
             {
                 _canvas.ShowNumbers = false;
-                if (_open && !_menuOpen && !PointerOnLine()) CloseLine();
+                if (_open && !_holds && !_menuOpen && !PointerOnLine()) CloseLine();
             };
 
             _pointerTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
@@ -578,11 +580,33 @@ namespace CordaWin
             else OpenLine(false, true);
         }
 
+        /// <summary>
+        /// Desde un lado del panel táctil. Baja también sobre una aplicación a pantalla completa, y no le
+        /// quita el teclado a la ventana en la que se está escribiendo.
+        /// </summary>
+        public void Pull(bool down)
+        {
+            if (!down)
+            {
+                CloseLine();
+                return;
+            }
+            _holds = true;
+            Native.GetCursorPos(out Native.ScreenPoint pointer);
+            if (!_open || !_screen.Bounds.Contains(pointer.X, pointer.Y)) OpenLine(false, false);
+            Native.Raise(new WindowInteropHelper(this).Handle);
+        }
+
+        /// <summary>Se puede cambiar en las pruebas para no poner nada a pantalla completa.</summary>
+        internal Func<bool> IsCovered = Native.IsFullScreenBusy;
+
+        internal bool IsLineOpen => _open;
+
         /// <param name="onPurpose">Pedida con el teclado o la bandeja, no al acercar el ratón.</param>
         /// <param name="seconds">Tiempo que se queda a la vista aunque el ratón esté lejos.</param>
         public void OpenLine(bool search, bool onPurpose, double seconds = 0)
         {
-            if (!onPurpose && Native.IsFullScreenBusy()) return;
+            if (!onPurpose && !_holds && IsCovered()) return;
             Native.GetCursorPos(out Native.ScreenPoint pointer);
             _screen = Forms.Screen.FromPoint(new Drawing.Point(pointer.X, pointer.Y));
             _waitsForPointer = onPurpose;
@@ -635,7 +659,9 @@ namespace CordaWin
         public void CloseLine()
         {
             if (!_open || _asking) return;
-            _open = false;
+            _open = _holds = false;
+            // Con el puntero aún arriba volvería a bajar enseguida: antes tiene que apartarse.
+            _restingSince = DateTime.MaxValue;
             DoubleAnimation up = new DoubleAnimation(-Height, TimeSpan.FromMilliseconds(190))
             {
                 EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
@@ -699,7 +725,7 @@ namespace CordaWin
             // Los huecos se cierran al apartar el ratón, cuando la caída ya ha terminado.
             if (_canvas.HasGaps && (now - _lastDrop).TotalSeconds > FallMotion.Duration) _canvas.CloseGaps();
 
-            if (_searching || _waitsForPointer || _menuOpen || now < _stayUntil) return;
+            if (_searching || _holds || _waitsForPointer || _menuOpen || now < _stayUntil) return;
             if (_awaySince == null) _awaySince = now;
             else if ((now - _awaySince.Value).TotalMilliseconds >= 220) CloseLine();
         }

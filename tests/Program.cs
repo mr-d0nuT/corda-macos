@@ -70,6 +70,8 @@ namespace CordaWin.Tests
                 Run("Los avisos del panel se juntan en fotogramas", FramesFromReports);
                 Run("Los bordes suben y bajan sin pasarse y sueltan el puntero", EdgesControlLevels);
                 Run("Silencio, y lo que no se puede regular se dice", EdgesMute);
+                Run("Tirar de la cuerda hacia abajo la baja y hacia arriba la recoge", EdgesPullTheLine);
+                Run("Bajada con el panel, la cuerda se queda, también a pantalla completa", PulledLineStays);
                 Run("El menú de los bordes funciona entero en los tres idiomas", EdgeMenuWorks);
                 Run("El aviso de nivel se dibuja", LevelIsDrawn);
                 Run("Arrancar con Windows se activa y se quita", StartsWithWindows);
@@ -792,6 +794,86 @@ namespace CordaWin.Tests
             Console.WriteLine("         volumen aquí: " + (real.Level(EdgeControl.Volume)?.ToString("0.00") ?? "no hay") + ", luz: " + (real.Level(EdgeControl.Brightness)?.ToString("0.00") ?? "no hay"));
         }
 
+        private static void EdgesPullTheLine()
+        {
+            FakePointer pointer = new FakePointer();
+            FakeLevels levels = new FakeLevels();
+            EdgeControls controls = new EdgeControls(levels, pointer);
+            List<bool> pulls = new List<bool>();
+            int notices = 0;
+            controls.LinePulled += pulls.Add;
+            controls.Noticed += _ => notices++;
+            controls.Apply(new EdgeSettings { Enabled = true, Left = EdgeControl.Line });
+            void Slide(double total) { for (int i = 0; i < 20; i++) controls.Handle(new EdgeEvent(EdgeEventKind.Moved, Edge.Left, total / 20)); }
+
+            controls.Handle(new EdgeEvent(EdgeEventKind.Began, Edge.Left));
+            Equal(true, pointer.Held);
+            Slide(-0.1);
+            Equal(0, pulls.Count);                                          // un tirón corto no basta
+            Slide(-0.1);
+            Slide(-0.6);
+            Equal(true, pulls.Single());                                    // una sola vez, por mucho que se siga
+            for (int i = 0; i < 20; i++) { Slide(0.05); Slide(-0.05); }
+            Equal(1, pulls.Count);                                          // un dedo que tiembla no la recoge
+            Slide(0.2);
+            Equal("True False", string.Join(" ", pulls));                   // sin levantarlo se puede cambiar de idea
+            controls.Handle(new EdgeEvent(EdgeEventKind.Ended, Edge.Left));
+            Equal(false, pointer.Held);
+            Slide(-0.5);
+            Equal(2, pulls.Count);                                          // terminado, ya no cuenta
+            Equal(0, notices);
+            Equal(true, levels.Volume == 0.5 && levels.Light == 0.5);
+
+            // Del dedo a la cuerda, en las tres zonas.
+            foreach (EdgeArea area in Enum.GetValues<EdgeArea>())
+            {
+                Hand hand = new Hand();
+                hand.Settings.Right = EdgeControl.Line;
+                hand.Settings.Area = area;
+                controls.Apply(hand.Settings);
+                pulls.Clear();
+                hand.Stroke(120, 33, 120, 10).ForEach(controls.Handle);
+                Equal("True", string.Join(" ", pulls));
+                hand.Now += 1;
+                hand.Stroke(120, 10, 120, 33).ForEach(controls.Handle);
+                Equal("True False", string.Join(" ", pulls));
+                hand.Now += 1;
+                hand.Stroke(60, 33, 60, 5).ForEach(controls.Handle);        // por el centro no es para la cuerda
+                Equal(2, pulls.Count);
+                Equal(false, pointer.Held);
+            }
+        }
+
+        private static void PulledLineStays()
+        {
+            void Wait(double seconds)
+            {
+                System.Windows.Threading.DispatcherFrame frame = new System.Windows.Threading.DispatcherFrame();
+                System.Windows.Threading.DispatcherTimer timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
+                timer.Tick += (s, e) => { timer.Stop(); frame.Continue = false; };
+                timer.Start();
+                System.Windows.Threading.Dispatcher.PushFrame(frame);
+            }
+
+            using SystemMessages messages = new SystemMessages();
+            Clothesline line = new Clothesline();
+            line.Hang(new Garment { Kind = GarmentKind.Note, Title = "nota", Text = "nota" }, null, null);
+            FileKeeper keeper = new FileKeeper(Path.Combine(_folder, "tirar-movidos"), Path.Combine(_folder, "tirar-copias"));
+            MainWindow window = new MainWindow(line, new ClipboardInbox(messages, () => false), messages, keeper, _folder) { IsCovered = () => true };
+            window.OpenLine(false, false);
+            Equal(false, window.IsLineOpen);                                // a pantalla completa no baja al acercar el puntero
+            window.Pull(true);
+            Wait(1.2);
+            Equal(true, window.IsLineOpen && window.IsVisible);             // con el gesto sí, y se queda
+            Equal(false, window.IsActive);                                  // sin quitarle el teclado a nadie
+            window.Pull(true);
+            Equal(true, window.IsLineOpen);
+            window.Pull(false);
+            Wait(0.8);
+            Equal(false, window.IsLineOpen || window.IsVisible);
+            window.Close();
+        }
+
         private static void EdgeMenuWorks()
         {
             try
@@ -825,7 +907,8 @@ namespace CordaWin.Tests
                     }
                     // En cada lista queda elegida la última, y elegir algo los ha encendido.
                     Equal(true, settings.Enabled && settings.Fine && settings.NeedsKey && !settings.HoldsPointer);
-                    Equal(EdgeControl.Tracks, settings.Right);
+                    Equal(EdgeControl.Line, settings.Right);
+                    Equal(EdgeControl.Tracks, settings.Top);                // la cuerda solo se ofrece en los lados
                     Equal(EdgeAction.Lock, settings.BottomTap);
                     Equal(EdgeArea.Half, settings.Area);
                 }
