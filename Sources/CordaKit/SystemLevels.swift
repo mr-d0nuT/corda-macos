@@ -20,7 +20,7 @@ final class SystemLevels: Levels {
         case .volume: return volume.map(Double.init)
         case .brightness: return Self.display().flatMap { Self.brightness(of: $0) }.map(Double.init)
         case .keyboard: return keyboards.first.flatMap { brightness(ofKeyboard: $0) }.map(Double.init)
-        case .none, .tracks: return nil
+        case .none, .tracks, .line: return nil
         }
     }
 
@@ -30,7 +30,7 @@ final class SystemLevels: Levels {
         case .volume: setVolume(level)
         case .brightness: if let display = Self.display() { _ = Self.setBrightness?(display, level) }
         case .keyboard: keyboards.forEach { setBrightness(level, ofKeyboard: $0) }
-        case .none, .tracks: break
+        case .none, .tracks, .line: break
         }
     }
 

@@ -4,6 +4,7 @@ import AppKit
 @MainActor
 final class TrackpadEdges {
     var onLine: () -> Void = {}
+    var onPull: (_ down: Bool) -> Void = { _ in }
     var onSearch: () -> Void = {}
 
     private let controls = EdgeControls(levels: SystemLevels(), pointer: PointerHold())
@@ -17,6 +18,7 @@ final class TrackpadEdges {
         controls.onNotice = { [panel] in panel.show($0) }
         controls.onTick = { trackpad.tick($0) }
         controls.onTrack = { SystemCommand.playback($0 ? .next : .previous) }
+        controls.onLine = { [weak self] in self?.onPull($0) }
         controls.onAction = { [weak self] in self?.run($0) }
         controls.onSliding = { [weak self] in self?.watch($0) }
     }

@@ -241,6 +241,31 @@ final class LineControllerTests: XCTestCase {
                                     searchOptions: [NSPasteboard.ReadingOptionKey: Any], using block: (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void) {}
     }
 
+    func testTirarDesdeElTrackpad() throws {
+        let scene = try Stage(notes: 2)
+        defer { scene.end() }
+        scene.controller.isCovered = { _ in true }
+        scene.controller.pull(down: false)
+        XCTAssertFalse(scene.controller.isOpen)
+        scene.wait(0.8)
+        XCTAssertFalse(scene.panel.isVisible)
+        scene.controller.open(onPurpose: false)
+        XCTAssertFalse(scene.controller.isOpen, "a pantalla completa no baja al acercar el puntero")
+
+        scene.controller.pull(down: true)
+        XCTAssertTrue(scene.controller.isOpen, "con el gesto, sí")
+        XCTAssertFalse(scene.panel.isKeyWindow, "sin quitarle el teclado a nadie")
+        scene.wait(1.2)
+        XCTAssertTrue(scene.panel.isVisible)
+        XCTAssertTrue(scene.controller.isOpen, "y se queda, aunque el puntero esté lejos")
+        scene.controller.pull(down: true)
+        XCTAssertTrue(scene.controller.isOpen)
+        scene.controller.pull(down: false)
+        scene.wait(0.8)
+        XCTAssertFalse(scene.panel.isVisible)
+        scene.controller.isCovered = { _ in false }
+    }
+
     func testReconoceUnaAplicacionAPantallaCompleta() {
         let notched = CGRect(x: 0, y: 0, width: 1470, height: 956)
         XCTAssertTrue(LineController.fills(CGRect(x: 0, y: 33, width: 1470, height: 923), notched, notch: 32))

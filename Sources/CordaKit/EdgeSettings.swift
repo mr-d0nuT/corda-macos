@@ -3,6 +3,11 @@ import Foundation
 /// Lo que se regula deslizando el dedo por un borde del trackpad.
 enum EdgeControl: String, Codable, CaseIterable {
     case none, volume, brightness, keyboard, tracks
+    /// Hacia abajo baja la cuerda y hacia arriba la recoge.
+    case line
+
+    /// Subir y bajar la cuerda solo tiene sentido en los lados.
+    static let sides = allCases, ends = allCases.filter { $0 != .line }
 }
 
 /// Lo que se hace con un doble toque en una esquina.

@@ -137,6 +137,77 @@ final class EdgeControlsTests: XCTestCase {
         XCTAssertEqual(actions, [.showLine])
     }
 
+    @MainActor
+    func testTirarDeLaCuerda() {
+        let desk = Desk { $0.left = .line }
+        var pulls: [Bool] = [], ticks = 0, notices = 0
+        desk.controls.onLine = { pulls.append($0) }
+        desk.controls.onTick = { _ in ticks += 1 }
+        desk.controls.onNotice = { _ in notices += 1 }
+        func slide(_ total: Double) { for _ in 0..<20 { desk.controls.handle(.moved(.left, total / 20)) } }
+
+        desk.controls.handle(.began(.left))
+        XCTAssertTrue(desk.pointer.held)
+        slide(-0.1)
+        XCTAssertEqual(pulls, [], "un tirón corto no basta")
+        slide(-0.1)
+        XCTAssertEqual(pulls, [true])
+        slide(-0.6)
+        XCTAssertEqual(pulls, [true], "una sola vez, por mucho que se siga")
+        for _ in 0..<20 { slide(0.05); slide(-0.05) }
+        XCTAssertEqual(pulls, [true], "un dedo que tiembla no la recoge")
+        slide(0.2)
+        XCTAssertEqual(pulls, [true, false], "sin levantar el dedo se puede cambiar de idea")
+        desk.controls.handle(.ended(.left))
+        XCTAssertFalse(desk.pointer.held)
+        slide(-0.5)
+        XCTAssertEqual(pulls, [true, false], "terminado, ya no cuenta")
+
+        desk.controls.handle(.began(.left))
+        slide(0.3)
+        XCTAssertEqual(pulls, [true, false, false])
+        XCTAssertEqual(ticks, 3)
+        XCTAssertEqual(notices, 0, "ya se ve la cuerda: no hace falta aviso")
+        XCTAssertEqual(desk.levels.values, [.volume: 0.5, .brightness: 0.5])
+        desk.controls.settings.enabled = false
+        XCTAssertFalse(desk.pointer.held)
+    }
+
+    /// Del dedo a la cuerda, en un trackpad de 80 mm de alto y en las tres zonas.
+    @MainActor
+    func testDelDedoALaCuerda() {
+        for area in EdgeSettings.Area.allCases {
+            let desk = Desk { $0.right = .line; $0.area = area }
+            var pulls: [Bool] = []
+            desk.controls.onLine = { pulls.append($0) }
+            var gestures = EdgeGestures(settings: desk.controls.settings, width: 130, height: 80), time = 10.0
+            func finger(x: Double, from: Double, to: Double) {
+                for step in 0...30 {
+                    time += 0.01
+                    gestures.feed([Touch(id: 1, x: x, y: from + (to - from) * Double(step) / 30)], at: time).forEach(desk.controls.handle)
+                }
+                for _ in 0..<30 { time += 0.01; gestures.feed([], at: time).forEach(desk.controls.handle) }
+            }
+            finger(x: 128, from: 35, to: 12)
+            XCTAssertEqual(pulls, [true], "\(area)")
+            finger(x: 128, from: 12, to: 35)
+            XCTAssertEqual(pulls, [true, false], "\(area)")
+            finger(x: 128, from: 35, to: 29)
+            finger(x: 65, from: 35, to: 5)
+            XCTAssertEqual(pulls, [true, false], "corto, o por el centro, no es para la cuerda")
+            XCTAssertFalse(desk.pointer.held)
+        }
+    }
+
+    @MainActor
+    func testLaCuerdaSoloSeOfreceEnLosLados() throws {
+        var settings = EdgeSettings()
+        settings.enabled = true
+        let menu = try XCTUnwrap(EdgeMenu(settings: { settings }, change: { $0(&settings) }, onRefresh: { _ in }).item().submenu)
+        let edges = menu.items.compactMap(\.submenu).prefix(4).map { $0.items.map(\.title) }
+        XCTAssertEqual(edges.map { $0.contains(EdgeControl.line.title) }, [true, true, false, false])
+    }
+
     /// Se pulsa cada opción del menú, en los tres idiomas, y se mira que cambie algo y quede marcada.
     /// Elegir la vibración o qué hace un borde con todo apagado no hacía nada, y parecía estropeado.
     @MainActor
@@ -179,7 +250,8 @@ final class EdgeControlsTests: XCTestCase {
             let root = menu.submenu
             XCTAssertNotNil(root)
             if let root { press(root) }
-            XCTAssertEqual(settings.right, .tracks, "la última de la lista")
+            XCTAssertEqual(settings.right, .line, "la última de la lista")
+            XCTAssertEqual(settings.top, .tracks)
             XCTAssertEqual(settings.bottomTap, .lockScreen)
         }
     }

@@ -2,7 +2,7 @@
 
 **Tu portapapeles, tendido al sol.**
 
-Corda tiende bajo la barra de menús las capturas que haces y los textos, enlaces, imágenes y archivos que copias. Acerca el puntero arriba y la cuerda baja; apártalo y se recoge. Para macOS 13 o posterior, con Apple Silicon o Intel, en inglés, castellano y catalán, y sin cuentas. Además, si quieres, convierte los bordes del trackpad en mandos de volumen y luz.
+Corda tiende bajo la barra de menús las capturas que haces y los textos, enlaces, imágenes y archivos que copias. Acerca el puntero arriba y la cuerda baja; apártalo y se recoge. Para macOS 13 o posterior, con Apple Silicon o Intel, en inglés, castellano y catalán, y sin cuentas. Además, si quieres, convierte los bordes del trackpad en mandos de volumen y luz, o en la forma de bajar y subir la cuerda.
 
 ![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
 
@@ -72,6 +72,8 @@ Desliza un dedo por un borde y regula lo que tenga asignado; de esquina a esquin
 | Borde de arriba, a los lados | Luz del teclado |
 | Borde de abajo, a los lados y rápido | Canción siguiente o anterior |
 | Con `⌥` `⇧` pulsadas | Ajuste fino: cuatro veces más despacio |
+
+Los lados también pueden **bajar y subir la cuerda**: elígelo en el borde izquierdo o en el derecho. Desliza el dedo hacia abajo y la cuerda baja, aunque haya una aplicación a pantalla completa, y se queda ahí sin quitarte el teclado. Desliza hacia arriba y se recoge.
 
 En el mismo menú eliges qué hace cada borde, un doble toque en las esquinas (silenciar, pausar, mostrar la cuerda, bloquear el Mac…), la anchura de la franja, qué parte de los lados cuenta y la fuerza de la vibración. Las esquinas vienen vacías porque, con «Tocar para hacer clic», dos toques también son un doble clic.
 

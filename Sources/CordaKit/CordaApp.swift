@@ -80,6 +80,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         if !toggles || !searches { NSLog("Corda: otra aplicación ya usa alguno de los atajos") }
 
         edges.onLine = { controller.toggle() }
+        edges.onPull = { controller.pull(down: $0) }
         edges.onSearch = { controller.open(search: true, onPurpose: true) }
         edges.apply(settings.edges)
 

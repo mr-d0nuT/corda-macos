@@ -15,6 +15,7 @@ final class EdgeControls {
 
     var onAction: (EdgeAction) -> Void = { _ in }
     var onTrack: (_ forward: Bool) -> Void = { _ in }
+    var onLine: (_ down: Bool) -> Void = { _ in }
     var onNotice: (LevelNotice) -> Void = { _ in }
     var onTick: (EdgeSettings.Haptics) -> Void = { _ in }
     /// Verdadero mientras dura el gesto.
@@ -24,9 +25,13 @@ final class EdgeControls {
     private let levels: Levels
     private let pointer: PointerHold
     private var active: (control: EdgeControl, value: Double, ticked: Double)?
+    /// Dónde va el dedo que tira de la cuerda, lo más arriba y lo más abajo que ha estado, y lo último que ha hecho.
+    private var pull: (place: Double, top: Double, bottom: Double, down: Bool?)?
 
     /// Los mismos dieciséis pasos que dan las teclas; en ajuste fino, cuatro por cada uno.
     static let steps = 16.0
+    /// La parte del lado que hay que recorrer para bajar o recoger la cuerda.
+    static let pullLength = 0.15
 
     init(levels: Levels, pointer: PointerHold) {
         self.levels = levels
@@ -48,17 +53,47 @@ final class EdgeControls {
     }
 
     private func begin(_ control: EdgeControl) {
+        if control == .line {
+            pull = (0, 0, 0, nil)
+            grab()
+            return
+        }
         guard let level = levels.level(control) else {
             onNotice(LevelNotice(symbol: Self.symbol(control, 0, muted: false), text: Self.unavailable(control)))
             return
         }
         active = (control, level, level)
-        onSliding(true)
-        if settings.holdsPointer { pointer.hold() }
+        grab()
         notice(control, level)
     }
 
+    private func grab() {
+        onSliding(true)
+        if settings.holdsPointer { pointer.hold() }
+    }
+
+    /// Sin levantar el dedo se puede cambiar de idea: se cuenta desde donde ha dado la vuelta.
+    private func tug(_ part: Double) {
+        guard var now = pull else { return }
+        if settings.holdsPointer { pointer.hold() }
+        now.place += part
+        now.top = max(now.top, now.place)
+        now.bottom = min(now.bottom, now.place)
+        let down = now.top - now.place >= Self.pullLength, up = now.place - now.bottom >= Self.pullLength
+        if down || up {
+            now.top = now.place
+            now.bottom = now.place
+            if now.down != down {
+                now.down = down
+                onTick(settings.haptics)
+                onLine(down)
+            }
+        }
+        pull = now
+    }
+
     private func move(_ part: Double) {
+        if pull != nil { return tug(part) }
         guard let (control, before, ticked) = active else { return }
         if settings.holdsPointer { pointer.hold() }
         let fine = settings.fine || wantsFine()
@@ -79,8 +114,9 @@ final class EdgeControls {
     }
 
     private func release() {
-        guard active != nil else { return }
+        guard active != nil || pull != nil else { return }
         active = nil
+        pull = nil
         pointer.release()
         onSliding(false)
     }
@@ -115,7 +151,7 @@ final class EdgeControls {
         case .volume: return muted || level == 0 ? "speaker.slash.fill" : level < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.3.fill"
         case .brightness: return level < 0.5 ? "sun.min.fill" : "sun.max.fill"
         case .keyboard: return "keyboard"
-        case .tracks, .none: return "music.note"
+        case .tracks, .line, .none: return "music.note"
         }
     }
 

@@ -27,6 +27,8 @@ final class LineController: NSObject, NSSearchFieldDelegate {
     private var menuOpen = false
     /// Abierta con el teclado o el menú: espera al ratón en vez de recogerse sola.
     private var waitsForPointer = false
+    /// Bajada con el trackpad: se queda hasta que se recoja a propósito.
+    private var holds = false
     private var slide: CGFloat = 0          // 0 recogida, 1 a la vista
     private var stayUntil = Date.distantPast
     private var restingSince: Date?
@@ -359,6 +361,14 @@ final class LineController: NSObject, NSSearchFieldDelegate {
         if isOpen { close() } else { open(onPurpose: true) }
     }
 
+    /// Desde un lado del trackpad. Baja también sobre una aplicación a pantalla completa, y no le
+    /// quita el teclado a la ventana en la que se está escribiendo.
+    func pull(down: Bool) {
+        guard down else { return close() }
+        holds = true
+        if !isOpen || !NSMouseInRect(NSEvent.mouseLocation, screen.frame, false) { open(onPurpose: false) }
+    }
+
     /// - Parameters:
     ///   - search: abre también el buscador.
     ///   - onPurpose: pedida con el teclado o el menú, no al acercar el ratón.
@@ -366,7 +376,7 @@ final class LineController: NSObject, NSSearchFieldDelegate {
     func open(search wantsSearch: Bool = false, onPurpose: Bool, staying seconds: TimeInterval = 0) {
         let pointer = NSEvent.mouseLocation
         screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main ?? screen
-        if !onPurpose && Self.isFullScreen(screen) { return }
+        if !onPurpose && !holds && isCovered(screen) { return }
         waitsForPointer = onPurpose
         stayUntil = Date().addingTimeInterval(seconds)
         awaySince = nil
@@ -403,6 +413,9 @@ final class LineController: NSObject, NSSearchFieldDelegate {
     func close() {
         guard isOpen else { return }
         isOpen = false
+        holds = false
+        // Con el puntero aún arriba volvería a bajar enseguida: antes tiene que apartarse.
+        restingSince = .distantFuture
         view.scene.visible = false
     }
 
@@ -441,6 +454,9 @@ final class LineController: NSObject, NSSearchFieldDelegate {
         view.scene.closeGaps()
         refresh()
     }
+
+    /// Se puede cambiar en las pruebas para no poner nada a pantalla completa.
+    var isCovered: (NSScreen) -> Bool = LineController.isFullScreen
 
     /// Una aplicación a pantalla completa tapa también la barra de menús.
     private static func isFullScreen(_ screen: NSScreen) -> Bool {
@@ -496,7 +512,7 @@ final class LineController: NSObject, NSSearchFieldDelegate {
         }
         // Los huecos se cierran al apartar el ratón, cuando la caída ya ha terminado.
         if view.scene.hasGaps, now.timeIntervalSince(lastDrop) > FallMotion.duration { view.scene.closeGaps() }
-        if searching || waitsForPointer || menuOpen || now < stayUntil { return }
+        if searching || holds || waitsForPointer || menuOpen || now < stayUntil { return }
         if awaySince == nil { awaySince = now }
         if let awaySince, now.timeIntervalSince(awaySince) >= 0.22 { close() }
     }

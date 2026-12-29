@@ -15,10 +15,10 @@ struct EdgeMenu {
         }
         toggle(menu, t("Activar", "Activa", "Turn On"), \.enabled)
         menu.addItem(.separator())
-        for (title, key) in [(t("Borde izquierdo", "Vora esquerra", "Left Edge"), \.left), (t("Borde derecho", "Vora dreta", "Right Edge"), \.right),
-                             (t("Borde de arriba", "Vora de dalt", "Top Edge"), \.top), (t("Borde de abajo", "Vora de baix", "Bottom Edge"), \.bottom)] as [(String, WritableKeyPath<EdgeSettings, EdgeControl>)] {
-            choice(menu, title, key) { $0.title }
-        }
+        choice(menu, t("Borde izquierdo", "Vora esquerra", "Left Edge"), \.left, EdgeControl.sides) { $0.title }
+        choice(menu, t("Borde derecho", "Vora dreta", "Right Edge"), \.right, EdgeControl.sides) { $0.title }
+        choice(menu, t("Borde de arriba", "Vora de dalt", "Top Edge"), \.top, EdgeControl.ends) { $0.title }
+        choice(menu, t("Borde de abajo", "Vora de baix", "Bottom Edge"), \.bottom, EdgeControl.ends) { $0.title }
         let taps = NSMenu()
         for (title, key) in [(t("Esquina de arriba a la izquierda", "Cantonada de dalt a l’esquerra", "Top Left Corner"), \.topLeft),
                              (t("Esquina de arriba a la derecha", "Cantonada de dalt a la dreta", "Top Right Corner"), \.topRight),
@@ -69,9 +69,9 @@ struct EdgeMenu {
         onRefresh { item.state = settings()[keyPath: key] ? .on : .off }
     }
 
-    private func choice<T: CaseIterable & Equatable>(_ menu: NSMenu, _ title: String, _ key: WritableKeyPath<EdgeSettings, T>, name: (T) -> String) {
+    private func choice<T: CaseIterable & Equatable>(_ menu: NSMenu, _ title: String, _ key: WritableKeyPath<EdgeSettings, T>, _ values: [T]? = nil, name: (T) -> String) {
         let choices = NSMenu()
-        for value in T.allCases {
+        for value in values ?? Array(T.allCases) {
             let item = choices.addAction(name(value)) {
                 change {
                     $0[keyPath: key] = value
@@ -92,6 +92,7 @@ extension EdgeControl {
         case .brightness: return t("Luz de la pantalla", "Llum de la pantalla", "Screen Brightness")
         case .keyboard: return t("Luz del teclado", "Llum del teclat", "Keyboard Light")
         case .tracks: return t("Cambiar de canción", "Canvia de cançó", "Skip Track")
+        case .line: return t("Bajar y subir la cuerda", "Baixa i puja la corda", "Pull the Line Down and Up")
         }
     }
 }

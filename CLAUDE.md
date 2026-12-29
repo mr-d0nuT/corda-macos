@@ -52,5 +52,6 @@ Hasta la 1.1.0 la app y el repositorio se llamaban Cuerda (`cuerda-macos`). «La
 - Arrastrar fuera siempre copia. Si se permitiera mover, el Finder se llevaría la captura original.
 - Los archivos son hojas de papel (`Garment.isPaper`) y lo demás es tela. Mientras se arrastra uno solo se usa su icono: leerlo antes de que lo suelten podría hacer que macOS pidiera permiso.
 - Los bordes del trackpad usan funciones de macOS sin interfaz pública (`SystemLibrary`): no hay otra forma de leer el trackpad entero ni de regular la luz. Si faltan, esa parte deja de estar disponible y la app sigue igual. No piden permisos, y así debe seguir.
+- Al bajar la cuerda con el trackpad (`pull`) no se recoge sola ni se hace con el teclado: espera al gesto contrario, a Esc o al atajo.
 - `EdgeGestures` descarta ante la duda: es peor cambiar el volumen sin querer que tener que repetir el gesto. Cada motivo de descarte tiene su prueba.
 - La zona de soltar se pinta al arrastrar un archivo porque macOS no deja soltar nada donde la ventana es transparente.
