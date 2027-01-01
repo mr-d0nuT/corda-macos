@@ -83,7 +83,7 @@ final class LevelPanel {
     }()
     private var hiding: DispatchWorkItem?
 
-    func show(_ notice: LevelNotice) {
+    func show(_ notice: LevelNotice, for seconds: TimeInterval = 1.1) {
         let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         canvas.art = LevelArt(notice: notice, theme: Theme(dark: dark), pin: pin)
         canvas.needsDisplay = true
@@ -99,7 +99,7 @@ final class LevelPanel {
         hiding?.cancel()
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.hide() } }
         hiding = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
     private func hide() {

@@ -1,13 +1,27 @@
 import AppKit
 import IOKit
 
-/// Lee los dedos del trackpad y avisa de los gestos de los bordes. Sin nadie tocándolo no gasta nada:
+/// Lee los dedos del trackpad y avisa de los gestos de los bordes y de los grabados. Sin nadie tocándolo no gasta nada:
 /// es el trackpad quien llama. No necesita permisos y no lee el teclado, solo si se acaba de usar.
 ///
 /// El trackpad llama desde su propio hilo; lo compartido va protegido con `lock` y los avisos salen
 /// por el principal, juntando los que lleguen seguidos.
 final class Trackpad: @unchecked Sendable {
-    typealias Event = EdgeGestures.Event
+    enum Event {
+        case edge(EdgeGestures.Event)
+        case gesture(StepReader.Event)
+        /// Dónde está cada dedo, para enseñarlo mientras se graba. El tamaño es el del trackpad.
+        case fingers([Touch], width: Double, height: Double)
+    }
+
+    /// Lo que se quiere saber. Sin nada que mirar, se apaga.
+    struct Wishes: Equatable {
+        var edges = EdgeSettings()
+        var gestures = false
+        /// Se está grabando un gesto.
+        var fingers = false
+        var any: Bool { edges.enabled || gestures || fingers }
+    }
 
     private typealias Device = UnsafeMutableRawPointer
     private typealias FrameCallback = @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?, Int32, Double, Int32) -> Int32
@@ -35,10 +49,11 @@ final class Trackpad: @unchecked Sendable {
 
     private let lock = NSLock()
     private var gestures: [Device: EdgeGestures] = [:]
+    private var readers: [Device: StepReader] = [:]
     private var actuators: [Device: AnyObject] = [:]
     private var inUse: Device?
     private var pending: [Event] = []
-    private var settings = EdgeSettings()
+    private var wishes = Wishes()
 
     private var devices: [AnyObject] = []
     private var watcher: IONotificationPortRef?
@@ -73,14 +88,14 @@ final class Trackpad: @unchecked Sendable {
     // MARK: Encender y apagar
 
     @MainActor
-    func apply(_ settings: EdgeSettings) {
+    func apply(_ wishes: Wishes) {
         let wasOn = !devices.isEmpty || watcher != nil
         lock.lock()
-        self.settings = settings
-        for device in gestures.keys { gestures[device]?.settings = settings }
+        self.wishes = wishes
+        for device in gestures.keys { gestures[device]?.settings = wishes.edges }
         lock.unlock()
-        if settings.enabled && !wasOn { start() }
-        if !settings.enabled && wasOn { stop() }
+        if wishes.any && !wasOn { start() }
+        if !wishes.any && wasOn { stop() }
     }
 
     @MainActor
@@ -106,14 +121,17 @@ final class Trackpad: @unchecked Sendable {
         for object in devices {
             let device = Self.pointer(object)
             guard let size = Self.size(device) else { continue }
-            var recognizer = EdgeGestures(settings: settings, width: size.width, height: size.height)
-            recognizer.isBusy = { [weak self] in self?.isBusy() ?? true }
+            var recognizer = EdgeGestures(settings: wishes.edges, width: size.width, height: size.height)
+            recognizer.isBusy = { [weak self] in self?.isBusyForEdges() ?? true }
+            var reader = StepReader()
+            reader.isBusy = { Self.isBusy() }
             var id: UInt64 = 0
             _ = Self.number?(device, &id)
             let actuator = Self.createActuator?(id)?.takeRetainedValue()
             let vibrates = actuator.map { Self.openActuator?($0) == 0 } ?? false
             lock.lock()
             gestures[device] = recognizer
+            readers[device] = reader
             if vibrates { actuators[device] = actuator }
             lock.unlock()
             Self.register?(device, Self.onFrame)
@@ -130,6 +148,7 @@ final class Trackpad: @unchecked Sendable {
         lock.lock()
         let old = actuators.values
         gestures = [:]
+        readers = [:]
         actuators = [:]
         inUse = nil
         lock.unlock()
@@ -199,8 +218,10 @@ final class Trackpad: @unchecked Sendable {
                                      size: Double(finger.load(fromByteOffset: 60, as: Float.self))))
             }
         }
-        let events = gestures[device]?.feed(touches, at: time) ?? []
+        var events = (gestures[device]?.feed(touches, at: time) ?? []).map(Event.edge)
+        if wishes.gestures || wishes.fingers { events += (readers[device]?.feed(touches, at: time) ?? []).map(Event.gesture) }
         if !events.isEmpty { inUse = device }
+        if wishes.fingers { events.append(.fingers(touches, width: recognizer.width, height: recognizer.height)) }
         post(events)
     }
 
@@ -209,10 +230,10 @@ final class Trackpad: @unchecked Sendable {
         guard !events.isEmpty else { return }
         let isFirst = pending.isEmpty
         for event in events {
-            if case .moved(let edge, let more) = event, case .moved(edge, let part)? = pending.last {
-                pending[pending.count - 1] = .moved(edge, part + more)
-            } else {
-                pending.append(event)
+            switch (event, pending.last) {
+            case (.edge(.moved(let edge, let more)), .edge(.moved(let before, let part))?) where edge == before: pending[pending.count - 1] = .edge(.moved(edge, part + more))
+            case (.fingers, .fingers?): pending[pending.count - 1] = event
+            default: pending.append(event)
             }
         }
         guard isFirst else { return }
@@ -235,15 +256,19 @@ final class Trackpad: @unchecked Sendable {
     func expire() {
         lock.lock()
         defer { lock.unlock() }
-        for device in gestures.keys { post(gestures[device]?.expire(at: ProcessInfo.processInfo.systemUptime) ?? []) }
+        for device in gestures.keys { post((gestures[device]?.expire(at: ProcessInfo.processInfo.systemUptime) ?? []).map(Event.edge)) }
     }
 
-    private func isBusy() -> Bool {
-        let state = CGEventSourceStateID.combinedSessionState
+    private static let state = CGEventSourceStateID.combinedSessionState
+
+    private static func isBusy() -> Bool {
         if CGEventSource.secondsSinceLastEventType(state, eventType: .keyDown) < 0.4 { return true }
-        if CGEventSource.buttonState(state, button: .left) || CGEventSource.buttonState(state, button: .right) { return true }
-        // Se llama leyendo un fotograma, con `lock` ya cogido.
-        return settings.needsKey && CGEventSource.flagsState(state).isDisjoint(with: [.maskSecondaryFn, .maskAlternate])
+        return CGEventSource.buttonState(state, button: .left) || CGEventSource.buttonState(state, button: .right)
+    }
+
+    /// Se llama leyendo un fotograma, con `lock` ya cogido.
+    private func isBusyForEdges() -> Bool {
+        Self.isBusy() || wishes.edges.needsKey && CGEventSource.flagsState(Self.state).isDisjoint(with: [.maskSecondaryFn, .maskAlternate])
     }
 
     // MARK: Vibración

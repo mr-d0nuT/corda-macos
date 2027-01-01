@@ -1,21 +1,30 @@
 import AppKit
 
-/// Une el trackpad, lo que regula y el aviso en pantalla.
+/// Une el trackpad, lo que hacen sus bordes y los gestos grabados, y el aviso en pantalla.
 @MainActor
 final class TrackpadEdges {
     var onLine: () -> Void = {}
     var onPull: (_ down: Bool) -> Void = { _ in }
     var onSearch: () -> Void = {}
 
+    /// Mientras se graba un gesto, lo que pasa en el trackpad va aquí y no hace nada más.
+    var recording: ((Trackpad.Event) -> Void)? { didSet { update() } }
+    let runner = GestureRunner()
+
+    private var settings = EdgeSettings()
+    private var gestures: [CustomGesture] = []
+    private var chain = GestureChain()
+    private var waiting: DispatchWorkItem?
     private let controls = EdgeControls(levels: SystemLevels(), pointer: PointerHold())
     private let panel = LevelPanel()
     private var trackpad: Trackpad?
     private var watch: Timer?
 
     init() {
-        let trackpad = Trackpad { [controls] in controls.handle($0) }
+        let trackpad = Trackpad { [weak self] in self?.handle($0) }
         self.trackpad = trackpad
         controls.onNotice = { [panel] in panel.show($0) }
+        runner.onNotice = { [panel] in panel.show($0, for: $1) }
         controls.onTick = { trackpad.tick($0) }
         controls.onTrack = { SystemCommand.playback($0 ? .next : .previous) }
         controls.onLine = { [weak self] in self?.onPull($0) }
@@ -23,12 +32,65 @@ final class TrackpadEdges {
         controls.onSliding = { [weak self] in self?.watch($0) }
     }
 
-    func apply(_ settings: EdgeSettings) {
+    func apply(_ settings: EdgeSettings, _ gestures: [CustomGesture] = []) {
+        self.settings = settings
+        self.gestures = gestures
         controls.settings = settings
-        trackpad?.apply(settings)
+        chain.known = gestures.map(\.steps)
+        update()
     }
 
-    func stop() { apply(EdgeSettings()) }
+    private func update() {
+        trackpad?.apply(Trackpad.Wishes(edges: settings, gestures: !gestures.isEmpty, fingers: recording != nil))
+    }
+
+    func stop() {
+        recording = nil
+        apply(EdgeSettings())
+        runner.stop()
+    }
+
+    private func handle(_ event: Trackpad.Event) {
+        if let recording { return recording(event) }
+        switch event {
+        case .edge(let event): controls.handle(event)
+        case .gesture(let event): follow(event)
+        case .fingers: break
+        }
+    }
+
+    // MARK: Gestos grabados
+
+    func follow(_ event: StepReader.Event) {
+        waiting?.cancel()
+        waiting = nil
+        switch event {
+        case .began: break   // quizá siga la cadena: se sabrá al levantar los dedos, o enseguida si son uno o dos
+        case .step(let step): finish(chain.add(step))
+        case .other, .unclear: finish(chain.settle())
+        }
+    }
+
+    private func finish(_ outcome: GestureChain.Outcome) {
+        switch outcome {
+        case .none: break
+        case .found(let index):
+            trackpad?.tick(settings.haptics)
+            runner.run(gestures[index])
+        case .wait:
+            let work = DispatchWorkItem { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.waiting = nil
+                    self.finish(self.chain.settle())
+                }
+            }
+            waiting = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + GestureChain.pause, execute: work)
+        }
+    }
+
+    // MARK: Bordes
 
     /// Mientras se desliza se comprueba que el dedo sigue ahí; si no, el puntero se quedaría quieto.
     private func watch(_ sliding: Bool) {

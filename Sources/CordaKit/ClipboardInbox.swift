@@ -55,6 +55,13 @@ final class ClipboardInbox {
         }
     }
 
+    /// El texto copiado, salvo si un gestor de contraseñas lo ha marcado como privado.
+    static func readableText(_ board: NSPasteboard) -> String? {
+        guard Set(board.types ?? []).isDisjoint(with: privateMarks), let text = board.string(forType: .string),
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return text
+    }
+
     /// Los archivos que hay en un portapapeles, también en el que se usa al arrastrar.
     static func files(in board: NSPasteboard) -> [URL] {
         let found = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [NSURL] ?? []

@@ -361,6 +361,33 @@ final class LineController: NSObject, NSSearchFieldDelegate {
         if isOpen { close() } else { open(onPurpose: true) }
     }
 
+    /// Lo que un gesto grabado hace con la cuerda.
+    func run(_ action: GestureAction) {
+        switch action {
+        case .newNote:
+            NoteEditor.edit(Garment(.note)) { [weak self] text in
+                self?.hang(Garment(.note, title: Intake.firstLine(text), text: text))
+                self?.open(onPurpose: false, staying: 2.5)
+            }
+        case .copyNewest, .floatNewest:
+            guard let newest = line.newest else { return tell(t("No hay nada colgado", "No hi ha res penjat", "Nothing is hanging")) }
+            if action == .copyNewest {
+                open(onPurpose: false, staying: 1.5)   // que se vea qué se ha copiado
+                copy(newest)
+            } else if newest.kind == .file {
+                tell(t("Los archivos no pueden flotar", "Els fitxers no poden surar", "Files can’t float"))
+            } else {
+                FloatingWindow.show(newest)
+            }
+        default: break
+        }
+    }
+
+    private func tell(_ text: String) {
+        open(onPurpose: false, staying: 2)
+        view.scene.say(text)
+    }
+
     /// Desde un lado del trackpad. Baja también sobre una aplicación a pantalla completa, y no le
     /// quita el teclado a la ventana en la que se está escribiendo.
     func pull(down: Bool) {

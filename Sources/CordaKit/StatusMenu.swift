@@ -13,6 +13,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     var onFolder: () -> Void = {}
     var onUpdate: () -> Void = {}
     var onLanguage: (Language?) -> Void = { _ in }
+    /// Grabar un gesto, o cambiar uno.
+    var onGesture: (CustomGesture?) -> Void = { _ in }
 
     private let settings: () -> Settings
     private let change: ((inout Settings) -> Void) -> Void
@@ -70,6 +72,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         option(t("Colgar archivos copiados", "Penja fitxers copiats", "Hang Copied Files"), \.hangFiles)
         menu.addItem(.separator())
         menu.addItem(edges())
+        menu.addItem(gestures())
         menu.addItem(.separator())
         let login = menu.addAction(t("Arrancar al iniciar sesión", "Obre en iniciar la sessió", "Open at Login")) { Self.setLogin(!LoginItem.enabled) }
         // Se mira cada vez: también se cambia desde Ajustes del Sistema.
@@ -91,14 +94,26 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         }, onRefresh: { [weak self] in self?.refreshers.append($0) }).item()
     }
 
+    private func gestures() -> NSMenuItem {
+        GestureMenu(gestures: settings().gestures.all, change: { [weak self] edit in
+            self?.change { edit(&$0.gestures) }
+            self?.rebuild()
+        }, edit: { [weak self] in self?.onGesture($0) }).item()
+    }
+
+    /// Cuando cambian los gestos grabados.
+    func rebuild() {
+        build()
+        refresh()
+    }
+
     private func languages() -> NSMenuItem {
         let choices = NSMenu()
         let automatic: [(String, Language?)] = [(t("Automático, el del Mac", "Automàtic, el del Mac", "Automatic (Same as the Mac)"), nil)]
         for (title, language) in automatic + Language.allCases.map({ ($0.name, $0) }) {
             let item = choices.addAction(title) { [weak self] in
                 self?.onLanguage(language)
-                self?.build()
-                self?.refresh()
+                self?.rebuild()
             }
             refreshers.append { [weak self] in item.state = self?.settings().language == language ? .on : .off }
         }

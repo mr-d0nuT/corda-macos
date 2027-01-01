@@ -13,6 +13,7 @@ Compila, y las pruebas y la app funcionan en un MacBook con muesca y macOS 26. L
 - Arrastrar un archivo desde el Finder (la hoja sustituye a la imagen que trae el Finder), soltarlo y elegir en el menú; arrastrar una prenda a otra app.
 - Actualizar desde una versión publicada anterior.
 - Los bordes del trackpad con el dedo: los cuatro lados, que el puntero no se mueva y que no salte al usar el Mac con normalidad. También con un Magic Trackpad, al conectarlo y al despertar el Mac.
+- Grabar un gesto propio con los dedos y usarlo, también una cadena; que no salte con los gestos de macOS ni al apoyar la mano.
 - «Arrancar al iniciar sesión», y los permisos que pide macOS para el Escritorio y el portapapeles.
 
 `swift test` necesita Xcode: las Command Line Tools no traen XCTest. `LineControllerTests` abre la cuerda en pantalla y le manda clics y teclas: con la pantalla dormida o bloqueada falla, porque macOS no manda fotogramas.
@@ -54,4 +55,6 @@ Hasta la 1.1.0 la app y el repositorio se llamaban Cuerda (`cuerda-macos`). «La
 - Los bordes del trackpad usan funciones de macOS sin interfaz pública (`SystemLibrary`): no hay otra forma de leer el trackpad entero ni de regular la luz. Si faltan, esa parte deja de estar disponible y la app sigue igual. No piden permisos, y así debe seguir.
 - Al bajar la cuerda con el trackpad (`pull`) no se recoge sola ni se hace con el teclado: espera al gesto contrario, a Esc o al atajo.
 - `EdgeGestures` descarta ante la duda: es peor cambiar el volumen sin querer que tener que repetir el gesto. Cada motivo de descarte tiene su prueba.
+- Los gestos grabados (`StepReader`) piden tres dedos o más, y van aparte de `EdgeGestures`, que solo admite uno: no se pueden pisar. Un gesto que empieza como otro más largo espera medio segundo; los demás saltan al levantar los dedos.
+- Sus funciones tampoco piden permisos. Por eso no hay ninguna que pulse teclas o coloque ventanas de otras aplicaciones: haría falta el de Accesibilidad, que con la firma local se perdería en cada actualización.
 - La zona de soltar se pinta al arrastrar un archivo porque macOS no deja soltar nada donde la ventana es transparente.

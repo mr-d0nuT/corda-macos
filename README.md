@@ -2,7 +2,7 @@
 
 **Tu portapapeles, tendido al sol.**
 
-Corda tiende bajo la barra de menús las capturas que haces y los textos, enlaces, imágenes y archivos que copias. Acerca el puntero arriba y la cuerda baja; apártalo y se recoge. Para macOS 13 o posterior, con Apple Silicon o Intel, en inglés, castellano y catalán, y sin cuentas. Además, si quieres, convierte los bordes del trackpad en mandos de volumen y luz, o en la forma de bajar y subir la cuerda.
+Corda tiende bajo la barra de menús las capturas que haces y los textos, enlaces, imágenes y archivos que copias. Acerca el puntero arriba y la cuerda baja; apártalo y se recoge. Para macOS 13 o posterior, con Apple Silicon o Intel, en inglés, castellano y catalán, y sin cuentas. Además, si quieres, convierte los bordes del trackpad en mandos de volumen y luz, o en la forma de bajar y subir la cuerda, y te deja grabar tus propios gestos para abrir una aplicación, ver el escritorio y dos docenas de cosas más.
 
 ![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
 
@@ -81,6 +81,20 @@ Para que no salte sin querer, solo cuenta un dedo solo, que empiece en la franja
 
 Funciona con el trackpad del portátil y con el Magic Trackpad, no con el Magic Mouse. La luz se regula en las pantallas que macOS sabe regular, como la del portátil.
 
+## Tus propios gestos
+
+En el menú de Corda, **Gestos propios › Grabar un gesto…**. Haz el gesto en el trackpad, repítelo para confirmarlo y elige qué hace. Vale con tres, cuatro o cinco dedos: un toque, mantener y soltar, deslizar en cualquier dirección o con esquinas (abajo y a la derecha), un círculo, juntar o separar. Y puedes encadenar hasta cuatro: por ejemplo, dos toques con cuatro dedos.
+
+| | |
+| :--- | :--- |
+| Ventanas y aplicaciones | Apartar las ventanas y ver el escritorio, ver todas las aplicaciones, ocultar la de delante o las demás, salir de ella |
+| Abrir | La aplicación, el archivo, la carpeta o la página web que elijas, o un atajo de la app Atajos |
+| El Mac | Herramientas de captura, claro u oscuro, Night Shift, mantenerlo despierto, reposo, wifi, expulsar discos, hora y batería, temporizador |
+| Sonido | Silenciar el micrófono, cambiar de altavoz o auriculares, leer en voz alta lo copiado |
+| Portapapeles y cuerda | Quitar el formato, copiar un color de la pantalla, copiar o dejar flotando lo último colgado, escribir una nota |
+
+Con uno o dos dedos no se puede, porque saltaría al usar el Mac con normalidad. Tampoco cuenta mientras escribes, con un botón pulsado o con la palma apoyada. Si macOS ya usa un gesto igual, la ventana te avisa: los toques con cuatro o cinco dedos están siempre libres. Ninguna función pide permisos.
+
 ## Qué se guarda y qué no
 
 - **Todo lo que cuelga se queda** hasta que lo descuelgas, también al reiniciar, y no hay un máximo.
@@ -121,6 +135,9 @@ Cada cambio en `main` se compila, se prueba instalándolo en un Mac de GitHub y 
 | `EdgeGestures`, `EdgeSettings` | Reconocer los gestos de los bordes del trackpad y descartar lo demás |
 | `Trackpad`, `SystemLevels`, `SystemLibrary` | Leer los dedos y vibrar; volumen, luz de la pantalla y del teclado |
 | `EdgeControls`, `TrackpadEdges`, `EdgeMenu`, `LevelArt` | Qué cambia cada gesto, sus opciones y el aviso en pantalla |
+| `GestureSteps` | Entender los gestos grabados, encadenarlos y guardarlos |
+| `GestureAction`, `GestureRunner` | Las funciones que puede hacer un gesto, y cómo se hacen |
+| `GestureWindow`, `GestureMenu` | La ventana para grabarlos y su menú |
 | `Language` | Los textos en inglés, castellano y catalán |
 | `StatusMenu`, `LoginItem`, `HotKeys`, `Windows` | Menú, arranque, atajos y ventanas auxiliares |
 | `DocumentationArt` | Icono e imágenes de esta página |

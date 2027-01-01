@@ -16,6 +16,7 @@ struct Settings: Codable, Equatable {
     /// Sin elegir, el del Mac.
     var language: Language?
     var edges = EdgeSettings()
+    var gestures = CustomGestures()
 }
 
 extension Settings {
@@ -33,6 +34,7 @@ extension Settings {
         language = try? saved.decodeIfPresent(Language.self, forKey: .language)
         lastUpdateCheck = try saved.decodeIfPresent(Date.self, forKey: .lastUpdateCheck)
         edges = try saved.decodeIfPresent(EdgeSettings.self, forKey: .edges) ?? edges
+        gestures = try saved.decodeIfPresent(CustomGestures.self, forKey: .gestures) ?? gestures
     }
 }
 

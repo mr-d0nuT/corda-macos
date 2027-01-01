@@ -25,6 +25,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var intake: Intake?
     private var updates: Updates?
     private let edges = TrackpadEdges()
+    private var recorder: GestureWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let id = Bundle.main.bundleIdentifier, NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 {
@@ -55,9 +56,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         let status = StatusMenu(settings: { [unowned self] in settings }) { [unowned self] edit in
             edit(&settings)
             storage.save(settings)
-            edges.apply(settings.edges)
+            edges.apply(settings.edges, settings.gestures.active)
         }
         self.status = status
+        status.onGesture = { [unowned self] in editGesture($0) }
         status.onLanguage = { [unowned self] in
             settings.language = $0
             Language.chosen = $0
@@ -82,7 +84,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         edges.onLine = { controller.toggle() }
         edges.onPull = { controller.pull(down: $0) }
         edges.onSearch = { controller.open(search: true, onPurpose: true) }
-        edges.apply(settings.edges)
+        edges.runner.onLine = { controller.run($0) }
+        edges.apply(settings.edges, settings.gestures.active)
 
         clipboard.start()
         screenshots.start()
@@ -99,6 +102,21 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         controller?.open(onPurpose: true)
         return false
+    }
+
+    private func editGesture(_ gesture: CustomGesture?) {
+        recorder?.close()
+        let window = GestureWindow(gesture, known: settings.gestures.all)
+        recorder = window
+        window.onListen = { [edges, weak window] on in edges.recording = on ? { window?.handle($0) } : nil }
+        window.onSave = { [unowned self] in
+            settings.gestures.save($0)
+            storage.save(settings)
+            edges.apply(settings.edges, settings.gestures.active)
+            status?.rebuild()
+        }
+        window.onClose = { [unowned self, weak window] in if recorder === window { recorder = nil } }
+        window.show()
     }
 
     private func restoreHung(_ controller: LineController) {
