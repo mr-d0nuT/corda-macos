@@ -76,6 +76,11 @@ namespace CordaWin.Tests
                 Run("El aviso de nivel se dibuja", LevelIsDrawn);
                 Run("Cada gesto de tres dedos o más se entiende", StepsAreUnderstood);
                 Run("Usar el panel táctil con normalidad no es un gesto", NormalUseIsNoGesture);
+                Run("Con dos dedos, solo rápido, encadenado y si hace falta", PairsNeedCare);
+                Run("Con un dedo se dibujan siete símbolos", SymbolsAreDrawn);
+                Run("Mover el puntero no dibuja nada", PointerDrawsNothing);
+                Run("Un dibujo va de una vez, solo y sin arrastrar nada", DrawingsNeedCare);
+                Run("Vaciar la papelera pregunta siempre", BinAsksFirst);
                 Run("Los gestos se encadenan, se graban dos veces y se guardan", GesturesChainAndSurvive);
                 Run("Avisa si Windows ya usa ese gesto", WarnsAboutWindowsGestures);
                 Run("Hay más de veinte funciones y todas se pueden elegir", ActionsAreComplete);
@@ -923,7 +928,7 @@ namespace CordaWin.Tests
             public string Said()
             {
                 string said = string.Join(" ", _events.Where(e => e.Kind != StepEventKind.Began)
-                    .Select(e => e.Kind == StepEventKind.Step ? e.Step.ToString() : e.Kind == StepEventKind.Other ? "otra cosa" : "?"));
+                    .Select(e => e.Kind == StepEventKind.Step ? e.Step.ToString() : e.Kind == StepEventKind.Other ? "otra cosa" : e.Kind == StepEventKind.Scribble ? "garabato" : "?"));
                 _events.Clear();
                 return said;
             }
@@ -970,24 +975,203 @@ namespace CordaWin.Tests
             Equal("", hand.Said());
         }
 
+        private static void PairsNeedCare()
+        {
+            WholeHand hand = new WholeHand();
+            hand.Reader.Fewest = 2;
+            Equal("otra cosa", hand.Move(1, 0.12, (40, 40)));               // con uno, nunca
+            Equal("otra cosa", hand.Move(1, 0.5, (20, 20), (80, 60)));
+            Equal("2:tap", hand.Move(2, 0.12, (40, 40)));
+            Equal("2:D", hand.Move(2, 0.3, (40, 60), (40, 25)));
+            Equal("2:hold", hand.Move(2, 0.9, (40, 40)));
+            Equal("2:ccw", hand.Move(2, 0.8, WholeHand.Circle(1)));
+            Equal("2:DR", hand.Move(2, 0.6, (40, 62), (40, 30), (70, 30)));
+            Equal("?", hand.Move(2, 2.5, (40, 60), (40, 20), (40, 60)));    // un desplazamiento largo no es un gesto
+            // El puntero ya se estaba moviendo cuando se apoya el segundo.
+            for (int i = 0; i < 20; i++) hand.Feed(new List<Finger> { new Finger(1, 40 + i, 40) });
+            for (int i = 0; i < 20; i++) hand.Feed(new List<Finger> { new Finger(1, 60, 40 - i), new Finger(2, 75, 44 - i) });
+            hand.Feed(new List<Finger>());
+            Equal("otra cosa", hand.Said());
+            Equal("4:tap", hand.Move(4, 0.12, (40, 40)));
+
+            foreach (string everyday in new[] { "2:tap", "2:cw", "2:D", "2:D 2:D", "2:U 2:D 2:U", "2:pinch 2:spread", "2:DR 2:L" })
+            {
+                GestureRecorder recorder = new GestureRecorder();
+                foreach (GestureStep step in GestureStep.Parse(everyday)) recorder.Add(step);
+                Equal(GestureRecorder.Outcome.Everyday, recorder.Settle());
+                Equal(GestureRecorder.Stage.First, recorder.Now);
+                Equal(0, recorder.Steps.Length);
+            }
+            foreach (string good in new[] { "2:tap 2:tap", "2:tap 2:D", "2:hold 2:R", "2:cw 2:cw", "3:tap 2:D", "3:tap", "4:D" }) Equal(false, StepReader.IsEveryday(GestureStep.Parse(good)));
+        }
+
+        private static void SymbolsAreDrawn()
+        {
+            foreach (string symbol in Symbols.All)
+            {
+                DrawingFinger finger = new DrawingFinger(40);
+                int good = 0;
+                for (int i = 0; i < 60; i++)
+                {
+                    finger.Draw(symbol);
+                    string said = finger.Said();
+                    if (said == symbol) good++;
+                    else Equal("", said);    // nunca se toma uno por otro
+                }
+                if (good < 56) throw new Exception(symbol + ": " + good + " de 60");
+            }
+            Equal(7, Symbols.All.Select(Symbols.Sign).Distinct().Count());
+        }
+
+        private static void PointerDrawsNothing()
+        {
+            foreach (DrawingFinger.Habit habit in Enum.GetValues<DrawingFinger.Habit>())
+            {
+                DrawingFinger finger = new DrawingFinger(90);
+                int loose = 0;
+                for (int i = 0; i < 300; i++)
+                {
+                    finger.Live(habit);
+                    if (finger.Said().Length > 0) loose++;
+                }
+                if (loose > 2) throw new Exception(habit + ": " + loose + " de 300");
+            }
+        }
+
+        private static void DrawingsNeedCare()
+        {
+            (double, double)[] square = { (40, 20), (80, 20), (80, 60), (40, 60), (40, 20) };
+            string Read(IEnumerable<(double, double)> path, double time, int fewest = 1, Func<bool> busy = null)
+            {
+                DrawingFinger finger = new DrawingFinger(1);
+                finger.Reader.Fewest = fewest;
+                if (busy != null) finger.Reader.IsBusy = busy;
+                finger.Follow(path.ToList(), time);
+                return finger.Said();
+            }
+            Equal("square", Read(square, 1));
+            Equal("", Read(square, 3.5));                                                   // demasiado despacio
+            Equal("", Read(square.Select(p => (p.Item1 / 4, p.Item2 / 4)), 1));             // demasiado pequeño
+            Equal("", Read(square.Take(4), 1));                                             // sin cerrar
+            Equal("", Read(square, 1, 2));                                                  // si no hay ninguno grabado, no se mira
+            int calls = 0;
+            Equal("", Read(square, 1, 1, () => ++calls == 20));                             // con el botón pulsado a medias se está arrastrando
+
+            // La segunda raya de una cruz ha de llegar enseguida, y cruzarse por el medio.
+            string Cross(double wait, (double, double) from, (double, double) to)
+            {
+                DrawingFinger finger = new DrawingFinger(2);
+                finger.Follow(new[] { (40.0, 40.0), (80.0, 40.0) }, 0.25);
+                finger.Rest(wait);
+                finger.Follow(new[] { from, to }, 0.25);
+                return finger.Said();
+            }
+            Equal("cross", Cross(0.2, (60, 60), (60, 20)));
+            Equal("", Cross(0.8, (60, 60), (60, 20)));
+            Equal("", Cross(0.2, (80, 60), (80, 20)));                                      // una esquina no es una cruz
+            Equal("", Cross(0.2, (40, 42), (80, 42)));                                      // dos pasadas del puntero
+
+            // Mover el puntero no hace esperar a un gesto ya hecho, y un garabato se dice para poder explicarlo.
+            WholeHand hand = new WholeHand();
+            hand.Reader.Fewest = 1;
+            for (int i = 0; i < 14; i++) hand.Feed(new List<Finger> { new Finger(1, 40 + i, 40) });
+            Equal("otra cosa", hand.Said());
+            for (int i = 0; i < 120; i++) hand.Feed(new List<Finger> { new Finger(1, 50 + 15 * Math.Cos(i / 30.0 * Math.PI), 40 + 15 * Math.Sin(i / 30.0 * Math.PI)) });
+            hand.Feed(new List<Finger>());
+            Equal("garabato", hand.Said());
+
+            GestureStep[] Steps(string codes) => GestureStep.Parse(codes);
+            Equal(7, Steps("1:infinity 1:cross 1:x 1:triangle 1:square 1:star 1:heart").Length);
+            foreach (string bad in new[] { "1:tap", "1:D", "2:star", "0:tap" }) Equal(0, Steps(bad).Length);
+            Equal("1 dedo: ∞", GestureStep.TitleOf(Steps("1:infinity")));
+            Equal(false, StepReader.IsEveryday(Steps("1:star")));
+            Equal(false, SystemGestures.Clash(Steps("1:star"), name => 1));
+            Equal("3 3 2 1", string.Join(" ", new[] { "", "5:tap 5:tap", "3:tap 2:D", "1:x" }.Select(g => StepReader.FewestFor(new[] { Steps("5:tap"), Steps(g) }))));
+            GestureRecorder recorder = new GestureRecorder();
+            foreach (GestureStep step in Steps("4:tap 1:star")) recorder.Add(step);
+            Equal("1:star", string.Join(" ", recorder.Attempt));
+            recorder.Add(Steps("3:tap")[0]);
+            Equal("3:tap", string.Join(" ", recorder.Attempt));
+        }
+
+        private sealed class FakeBin : RecycleBin
+        {
+            public long Items = 3;
+            public int Asked, Emptied;
+            public bool Answer, Broken;
+            public override long Count() => Broken ? throw new InvalidOperationException() : Items;
+            public override void Empty() => Emptied++;
+            public override bool Confirm(long count)
+            {
+                Asked++;
+                return Answer;
+            }
+        }
+
+        /// <summary>Lo que se borra de la papelera no vuelve: sin un sí, no se toca.</summary>
+        private static void BinAsksFirst()
+        {
+            SynchronizationContext before = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+            FakeBin bin = new FakeBin();
+            List<string> notices = new List<string>();
+            using (GestureRunner runner = new GestureRunner { Bin = bin })
+            {
+                runner.Noticed += (notice, seconds) => notices.Add(notice.Text);
+                string Go()
+                {
+                    notices.Clear();
+                    for (int i = 0; i < 2; i++) runner.Run(new CustomGesture { Steps = "1:x", Action = "EmptyBin" });    // repetido enseguida, no pregunta dos veces
+                    Wait(0.4);
+                    return bin.Asked + " " + bin.Emptied + " " + string.Join("|", notices);
+                }
+                Equal("1 0 ", Go());                                    // ha dicho que no
+                bin.Answer = true;
+                Equal("2 1 Vaciando la papelera…|Papelera vacía", Go());
+                bin.Items = 0;
+                Equal("2 1 La papelera ya está vacía", Go());           // no hay nada que preguntar
+                bin.Broken = true;
+                Equal("2 1 Windows no ha dejado hacerlo", Go());
+            }
+            SynchronizationContext.SetSynchronizationContext(before);
+
+            // Con la de verdad, solo en la máquina de GitHub.
+            if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true") return;
+            string file = Path.Combine(Path.GetTempPath(), "corda-" + Guid.NewGuid() + ".txt");
+            File.WriteAllText(file, "prueba");
+            Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(file, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            RecycleBin real = new RecycleBin();
+            Equal(true, real.Count() > 0);
+            real.Empty();
+            Equal(0L, real.Count());
+        }
+
         private static void GesturesChainAndSurvive()
         {
             GestureStep tap = GestureStep.Parse("4:tap")[0], down = GestureStep.Parse("3:D")[0], hold = GestureStep.Parse("5:hold")[0];
+            string Codes(params int[] codes) => string.Join(" ", codes);
             GestureChain chain = new GestureChain();
             chain.Use(new[] { "4:tap", "4:tap 4:tap", "4:tap 3:D", "5:hold 3:D" }.Select(GestureStep.Parse));
-            Equal(GestureChain.Wait, chain.Add(tap));       // podría ser el doble
+            Equal(Codes(GestureChain.Wait), Codes(chain.Add(tap).ToArray()));       // podría ser el doble
             Equal(0, chain.Settle());
             Equal(GestureChain.None, chain.Settle());
-            Equal(GestureChain.Wait, chain.Add(tap));
-            Equal(1, chain.Add(tap));                       // nada más largo: no hay que esperar
-            Equal(GestureChain.Wait, chain.Add(tap));
-            Equal(2, chain.Add(down));
-            Equal(GestureChain.None, chain.Add(down));
-            Equal(GestureChain.Wait, chain.Add(hold));
+            Equal(Codes(GestureChain.Wait), Codes(chain.Add(tap).ToArray()));
+            Equal(Codes(1), Codes(chain.Add(tap).ToArray()));                       // nada más largo: no hay que esperar
+            Equal(Codes(GestureChain.Wait), Codes(chain.Add(tap).ToArray()));
+            Equal(Codes(2), Codes(chain.Add(down).ToArray()));
+            Equal(Codes(GestureChain.None), Codes(chain.Add(down).ToArray()));
+            Equal(Codes(GestureChain.Wait), Codes(chain.Add(hold).ToArray()));
             Equal(GestureChain.None, chain.Settle());       // a medias no es nada
-            Equal(GestureChain.Wait, chain.Add(hold));
-            Equal(GestureChain.Wait, chain.Add(tap));       // lo de antes no encajaba, pero esto empieza otro
-            Equal(2, chain.Add(down));
+            Equal(Codes(GestureChain.Wait), Codes(chain.Add(hold).ToArray()));
+            Equal(Codes(GestureChain.Wait), Codes(chain.Add(tap).ToArray()));       // lo de antes no encajaba, pero esto empieza otro
+            Equal(Codes(2), Codes(chain.Add(down).ToArray()));
+
+            // Uno ya completo no se pierde porque detrás venga otra cosa.
+            chain.Use(new[] { "4:tap", "4:tap 4:tap", "3:D" }.Select(GestureStep.Parse));
+            Equal(Codes(GestureChain.Wait), Codes(chain.Add(tap).ToArray()));
+            Equal(Codes(0, GestureChain.None), Codes(chain.Add(hold).ToArray()));
+            Equal(Codes(GestureChain.Wait), Codes(chain.Add(tap).ToArray()));
+            Equal(Codes(0, 2), Codes(chain.Add(down).ToArray()));
 
             GestureRecorder recorder = new GestureRecorder();
             Equal(GestureRecorder.Outcome.Nothing, recorder.Settle());
@@ -1001,7 +1185,7 @@ namespace CordaWin.Tests
             Equal(GestureRecorder.Stage.Done, recorder.Now);
             Equal("4:tap 3:D", string.Join(" ", recorder.Steps));
 
-            foreach (string bad in new[] { null, "", "2:tap", "6:tap", "3:", "3:DX", "3", "4:tap 9:D" }) Equal(0, GestureStep.Parse(bad).Length);
+            foreach (string bad in new[] { null, "", "1:tap", "6:tap", "3:", "3:DX", "3", "4:tap 9:D" }) Equal(0, GestureStep.Parse(bad).Length);
 
             Storage storage = new Storage(Path.Combine(_folder, "gestos"));
             Settings settings = storage.LoadSettings();
@@ -1027,6 +1211,9 @@ namespace CordaWin.Tests
             Equal(false, Clash("3:tap 4:D", 0));
             Equal(false, Clash("5:tap 5:DR 5:cw", null));
             Equal(false, Clash("3:hold", null));
+            Equal(true, Clash("2:tap 2:tap", null));        // el clic derecho
+            Equal(true, Clash("2:hold 2:D", 0));            // desplaza
+            Equal(false, Clash("2:tap 2:hold", 0));
         }
 
         private static void ActionsAreComplete()
@@ -1578,7 +1765,7 @@ namespace CordaWin.Tests
             string code = "";
             foreach (string file in Directory.GetFiles(Path.Combine(Path.GetDirectoryName(ThisFile()), "..", "src"), "*.cs")) code += File.ReadAllText(file);
             HashSet<string> used = new HashSet<string>();
-            foreach (Match m in Regex.Matches(code, "\\b(?:T|Item|Option)\\(\"((?:[^\"\\\\]|\\\\.)*)\"")) used.Add(m.Groups[1].Value.Replace("\\\\", "\\"));
+            foreach (Match m in Regex.Matches(code, "\\b(?:T|Item|Option)\\(\"((?:[^\"\\\\]|\\\\.)*)\"")) used.Add(m.Groups[1].Value.Replace("\\n", "\n").Replace("\\\\", "\\"));
             Equal(true, used.Count > 60);
             foreach (Dictionary<string, string> language in new[] { Texts.InCatalan, Texts.InEnglish })
             {

@@ -259,7 +259,7 @@ namespace CordaWin
             Listen();
         }
 
-        private void Listen() => _touchpad.Apply(_settings, _gestures.Length > 0, _recording != null);
+        private void Listen() => _touchpad.Apply(_settings, _gestures.Length > 0, StepReader.FewestFor(_gestures.Select(g => g.Parsed())), _recording != null);
 
         /// <summary>Mientras se graba un gesto, lo que pasa en el panel va a esa ventana y no hace nada más. Null al terminar.</summary>
         public void Record(GestureWindow window)
@@ -280,8 +280,8 @@ namespace CordaWin
         private void Follow(StepEvent e)
         {
             _waiting.Stop();
-            // Al apoyar los dedos quizá siga la cadena: se sabrá al levantarlos, o enseguida si son uno o dos.
-            if (e.Kind == StepEventKind.Step) Finish(_chain.Add(e.Step));
+            // Al apoyar los dedos quizá siga la cadena: se sabrá al levantarlos, o enseguida si no es nada.
+            if (e.Kind == StepEventKind.Step) _chain.Add(e.Step).ForEach(Finish);
             else if (e.Kind != StepEventKind.Began) Finish(_chain.Settle());
         }
 

@@ -100,11 +100,15 @@ En el menú del icono, «Gestos propios › Grabar un gesto…». Haz el gesto e
 | :--- | :--- |
 | Ventanas | Minimizar todo y ver el escritorio, menú Inicio, minimizar la de delante o las demás, cerrarla |
 | Abrir y teclear | La aplicación, el archivo, la carpeta o la página web que elijas, o pulsar un atajo de teclado |
-| El equipo | Recortar la pantalla, claro u oscuro, ajustes rápidos, mantenerlo despierto, suspender, wifi, expulsar memorias USB, hora y batería, temporizador |
+| El equipo | Recortar la pantalla, claro u oscuro, ajustes rápidos, mantenerlo despierto, suspender, wifi, expulsar memorias USB, vaciar la papelera, hora y batería, temporizador |
 | Sonido | Silenciar el micrófono, cambiar de altavoz o auriculares, leer en voz alta lo copiado |
 | Portapapeles y cuerda | Quitar el formato, copiar el color que hay bajo el puntero, copiar o dejar flotando lo último colgado, escribir una nota |
 
-Con uno o dos dedos no se puede, porque saltaría al usar el equipo con normalidad. Tampoco cuenta mientras escribes, con un botón pulsado o con la palma apoyada. Windows ya usa muchos gestos de tres y cuatro dedos: si coincide, la ventana te avisa. Los de cinco dedos están libres, si tu panel los distingue.
+Con dos dedos también se puede, pero solo **encadenando**: por ejemplo, dos toques, o un toque y deslizar hacia abajo. Alguno de los pasos tiene que ser un toque, mantener o un círculo, y cada uno ha de durar menos de un segundo y medio; si no, saltaría al desplazarte o ampliar. Ten en cuenta que Windows hace además lo suyo: cada toque con dos dedos es un clic derecho, y al deslizar se desplaza lo de debajo.
+
+**Con un dedo** puedes dibujar un símbolo: ∞ + ✕ △ □ ☆ ♡. Hazlo grande, de una vez y en menos de dos segundos y medio; la cruz y el aspa, con dos rayas seguidas. Va siempre solo, sin encadenar, y no cuenta si estás arrastrando algo. Mientras dibujas, el puntero también se mueve.
+
+Ningún gesto cuenta mientras escribes, con un botón pulsado o con la palma apoyada. Windows ya usa muchos gestos de tres y cuatro dedos: si coincide, la ventana te avisa. Los de cinco dedos están libres, si tu panel los distingue. Vaciar la papelera pregunta siempre antes de borrar.
 
 ## Qué se guarda y qué no
 

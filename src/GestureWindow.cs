@@ -19,7 +19,8 @@ namespace CordaWin
         {
             public double PadWidth = 105, PadHeight = 65;
             public List<Finger> Fingers = new List<Finger>();
-            public readonly Dictionary<int, List<Point>> Trails = new Dictionary<int, List<Point>>();
+            /// <summary>Por el orden en que se apoyaron los dedos y el número de cada uno.</summary>
+            public readonly Dictionary<(int, int), List<Point>> Trails = new Dictionary<(int, int), List<Point>>();
             public GestureStep[] Steps = Array.Empty<GestureStep>();
             public string Hint = "";
 
@@ -58,7 +59,7 @@ namespace CordaWin
                 }
                 if (Fingers.Count == 0 && Trails.Count == 0)
                 {
-                    FormattedText hint = GarmentArt.Text(Hint, GarmentArt.Regular, 13, Theme.FaintInk, dpi, pad.Width - 60, 60);
+                    FormattedText hint = GarmentArt.Text(Hint, GarmentArt.Regular, 13, Theme.FaintInk, dpi, pad.Width - 60, 80);
                     dc.DrawText(hint, new Point(pad.X + (pad.Width - hint.Width) / 2, pad.Y + (pad.Height - hint.Height) / 2));
                 }
                 dc.Pop();
@@ -92,6 +93,9 @@ namespace CordaWin
         private readonly DockPanel _keysRow = new DockPanel();
         private readonly Button _again, _save;
         private readonly DispatcherTimer _waiting = new DispatcherTimer { Interval = TimeSpan.FromSeconds(GestureRecorder.Pause) };
+        /// <summary>Lo que se queda un trazo a la vista: una cruz son dos rayas.</summary>
+        private readonly DispatcherTimer _fading = new DispatcherTimer { Interval = TimeSpan.FromSeconds(StepReader.Between + 0.1) };
+        private int _landings;
 
         private readonly CustomGesture _gesture;
         private readonly List<CustomGesture> _known;
@@ -148,10 +152,18 @@ namespace CordaWin
             Content = column;
 
             _waiting.Tick += (s, e) => Settle();
+            _fading.Tick += (s, e) =>
+            {
+                _fading.Stop();
+                if (_waiting.IsEnabled) return;
+                _pad.Trails.Clear();
+                _pad.InvalidateVisual();
+            };
             Loaded += (s, e) => Listening?.Invoke(Recorder.Now != GestureRecorder.Stage.Done);
             Closed += (s, e) =>
             {
                 _waiting.Stop();
+                _fading.Stop();
                 Listening?.Invoke(false);
             };
             if (gesture?.Function() is GestureAction action)
@@ -240,13 +252,12 @@ namespace CordaWin
         {
             if (Recorder.Now == GestureRecorder.Stage.Done) return;
             (_pad.PadWidth, _pad.PadHeight, _pad.Fingers) = (width, height, fingers);
-            // Con uno o dos dedos se está moviendo el puntero por la ventana: no hace falta dejar rastro.
-            if (fingers.Count >= StepReader.Fewest)
-                foreach (Finger finger in fingers)
-                {
-                    if (!_pad.Trails.TryGetValue(finger.Id, out List<Point> trail)) _pad.Trails[finger.Id] = trail = new List<Point>();
-                    trail.Add(new Point(finger.X, finger.Y));
-                }
+            foreach (Finger finger in fingers)
+            {
+                if (!_pad.Trails.TryGetValue((_landings, finger.Id), out List<Point> trail)) _pad.Trails[(_landings, finger.Id)] = trail = new List<Point>();
+                trail.Add(new Point(finger.X, finger.Y));
+            }
+            if (fingers.Count == 0 && _pad.Trails.Count > 0 && !_waiting.IsEnabled && !_fading.IsEnabled) _fading.Start();
             _pad.InvalidateVisual();
         }
 
@@ -258,7 +269,9 @@ namespace CordaWin
             switch (e.Kind)
             {
                 case StepEventKind.Began:
-                    if (!going) _pad.Trails.Clear();
+                    if (!going && !_fading.IsEnabled) _pad.Trails.Clear();
+                    _fading.Stop();
+                    _landings++;
                     return;
                 case StepEventKind.Step:
                     Recorder.Add(e.Step);
@@ -267,6 +280,9 @@ namespace CordaWin
                 case StepEventKind.Unclear:
                     Recorder.Attempt.Clear();
                     Refresh(T("No lo he entendido. Prueba con toques, o con movimientos rectos o en círculo."));
+                    break;
+                case StepEventKind.Scribble:
+                    if (Recorder.Attempt.Count == 0) Refresh(T("Con un dedo solo valen estos dibujos, grandes y de una vez:") + "\n" + Symbols.Signs);
                     break;
             }
             if (Recorder.Attempt.Count > 0) _waiting.Start();
@@ -277,7 +293,12 @@ namespace CordaWin
             _waiting.Stop();
             _pad.Trails.Clear();
             GestureRecorder.Outcome outcome = Recorder.Settle();
-            Refresh(outcome == GestureRecorder.Outcome.Different ? T("No ha salido igual las dos veces. Empieza de nuevo.") : null);
+            Refresh(outcome switch
+            {
+                GestureRecorder.Outcome.Different => T("No ha salido igual las dos veces. Empieza de nuevo."),
+                GestureRecorder.Outcome.Everyday => T("Con dos dedos, eso ya lo haces al usar el equipo y saltaría sin querer. Encadena dos pasos o más, y que alguno sea un toque, mantener o un círculo."),
+                _ => null
+            });
             if (outcome == GestureRecorder.Outcome.Confirmed) Listening?.Invoke(false);
         }
 
@@ -408,7 +429,7 @@ namespace CordaWin
         {
             bool done = Recorder.Now == GestureRecorder.Stage.Done;
             _heading.Text = done ? T("Gesto grabado. ¿Qué hace?") : Recorder.Now == GestureRecorder.Stage.Again ? T("Repítelo para confirmarlo") : T("Haz el gesto en el panel táctil");
-            _pad.Hint = T("Con tres, cuatro o cinco dedos");
+            _pad.Hint = T("Con tres, cuatro o cinco dedos,\nencadenando pasos con dos\no dibujando con uno:") + "  " + Symbols.Signs;
             _pad.Steps = done ? Recorder.Steps : Array.Empty<GestureStep>();
             _pad.InvalidateVisual();
             _steps.Text = GestureStep.TitleOf(Recorder.Attempt.Count > 0 ? Recorder.Attempt : Recorder.Steps);
@@ -434,6 +455,10 @@ namespace CordaWin
             if (!done) return T("Un toque, mantener y soltar, deslizar, hacer un círculo, juntar o separar los dedos. Puedes encadenar hasta cuatro.");
             string steps = string.Join(" ", Recorder.Steps);
             if (_known.Find(g => g.Steps == steps && g.Id != _gesture?.Id && g.IsKnown()) is CustomGesture other) return T("Ya lo usas para: {0}. Si guardas, lo sustituye.", other.Summary());
+            if (Chosen == GestureAction.EmptyBin) return T("Siempre preguntará antes de borrar.");
+            if (Recorder.Steps.Any(s => s.Fingers == 1)) return T("Dibújalo grande y de una vez. Mientras dibujas, el puntero también se mueve.");
+            if (SystemGestures.Clash(Recorder.Steps.Where(s => s.Fingers == StepReader.Pair)))
+                return T("Con dos dedos, Windows hará además lo suyo: cada toque es un clic derecho, y al deslizar se desplaza lo de debajo. Con cinco no pasa.");
             return SystemGestures.Clash(Recorder.Steps)
                 ? T("Windows ya usa un gesto así, y ocurrirían las dos cosas. Puedes quitárselo en Configuración › Bluetooth y dispositivos › Panel táctil, o grabar uno con cinco dedos.")
                 : "";

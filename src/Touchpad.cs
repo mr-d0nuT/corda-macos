@@ -41,6 +41,7 @@ namespace CordaWin
         private HwndSource _window;
         private EdgeSettings _settings = new EdgeSettings();
         private bool _wantsSteps, _wantsFingers;
+        private int _fewest = 3;
         private double _typedAt = double.NegativeInfinity;
 
         /// <summary>Para los gestos grabados.</summary>
@@ -82,11 +83,18 @@ namespace CordaWin
         // ---------------------------------------------------------------- encender y apagar
 
         /// <param name="steps">Hay gestos grabados que reconocer.</param>
+        /// <param name="fewest">Los dedos a partir de los que hay que mirar.</param>
         /// <param name="fingers">Se está grabando uno.</param>
-        public void Apply(EdgeSettings settings, bool steps, bool fingers)
+        public void Apply(EdgeSettings settings, bool steps, int fewest, bool fingers)
         {
             (_settings, _wantsSteps, _wantsFingers) = (settings, steps || fingers, fingers);
-            foreach (Pad pad in _pads.Values) pad?.Gestures.Use(settings);
+            _fewest = fingers ? 1 : fewest;
+            foreach (Pad pad in _pads.Values)
+            {
+                if (pad == null) continue;
+                pad.Gestures.Use(settings);
+                pad.Steps.Fewest = _fewest;
+            }
             bool needed = settings.Enabled || steps || fingers;
             if (needed && _window == null) Listen();
             else if (!needed) Dispose();
@@ -147,9 +155,8 @@ namespace CordaWin
                 List<Finger> fingers = Fingers(pad, report);
                 if (fingers == null) continue;
                 foreach (EdgeEvent e in pad.Gestures.Feed(fingers, _clock.Elapsed.TotalSeconds)) _onEvent(e);
+                if (_wantsSteps) foreach (StepEvent e in pad.Steps.Feed(fingers, _clock.Elapsed.TotalSeconds)) StepRead?.Invoke(e);
                 if (_wantsFingers) FingersMoved?.Invoke(fingers, pad.Width, pad.Height);
-                if (!_wantsSteps) continue;
-                foreach (StepEvent e in pad.Steps.Feed(fingers, _clock.Elapsed.TotalSeconds)) StepRead?.Invoke(e);
             }
         }
 
@@ -214,7 +221,7 @@ namespace CordaWin
             }
             if (pad.FingerSlots.Count == 0 || pad.SpanY == 0) return null;
             pad.Gestures = new EdgeGestures(_settings, pad.Width, pad.Height) { IsBusy = () => IsBusy() || _settings.NeedsKey && GetAsyncKeyState(Shift) >= 0 };
-            pad.Steps = new StepReader { IsBusy = IsBusy };
+            pad.Steps = new StepReader { IsBusy = IsBusy, Fewest = _fewest };
             return pad;
         }
 

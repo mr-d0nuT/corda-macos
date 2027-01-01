@@ -8,14 +8,14 @@ namespace CordaWin
 {
     /// <summary>
     /// Una parte de un gesto: lo que pasa desde que se apoyan los dedos hasta que se levantan todos. El
-    /// movimiento es una de las palabras de abajo o los tramos del camino, como «DR»: abajo y a la derecha.
+    /// movimiento es una de las palabras de abajo, uno de Symbols si es un solo dedo, o los tramos del camino, como «DR»: abajo y a la derecha.
     /// </summary>
     internal readonly record struct GestureStep(int Fingers, string Move)
     {
         public const string Tap = "tap", Hold = "hold", Clockwise = "cw", CounterClockwise = "ccw", Pinch = "pinch", Spread = "spread";
         private static readonly string[] Words = { Tap, Hold, Clockwise, CounterClockwise, Pinch, Spread };
 
-        public bool IsPath => Array.IndexOf(Words, Move) < 0;
+        public bool IsPath => Fingers > 1 && Array.IndexOf(Words, Move) < 0;
 
         public override string ToString() => Fingers + ":" + Move;
 
@@ -26,7 +26,8 @@ namespace CordaWin
             foreach (string code in (codes ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
                 string[] parts = code.Split(':');
-                if (parts.Length != 2 || !int.TryParse(parts[0], out int fingers) || fingers < StepReader.Fewest || fingers > StepReader.Most) return Array.Empty<GestureStep>();
+                if (parts.Length != 2 || !int.TryParse(parts[0], out int fingers) || fingers < 1 || fingers > StepReader.Most) return Array.Empty<GestureStep>();
+                if (fingers == 1 && Array.IndexOf(Symbols.All, parts[1]) < 0) return Array.Empty<GestureStep>();
                 GestureStep step = new GestureStep(fingers, parts[1]);
                 if (parts[1].Length == 0 || step.IsPath && parts[1].Any(c => "UDLR".IndexOf(c) < 0)) return Array.Empty<GestureStep>();
                 steps.Add(step);
@@ -34,7 +35,7 @@ namespace CordaWin
             return steps.ToArray();
         }
 
-        public string Title => Move switch
+        public string Title => Fingers == 1 ? Symbols.Sign(Move) : Move switch
         {
             Tap => T("toque"),
             Hold => T("mantener"),
@@ -53,7 +54,8 @@ namespace CordaWin
             foreach (GestureStep step in steps)
             {
                 if (text.Length > 0) text += " + ";
-                if (step.Fingers != fingers) text += T("{0} dedos: ", step.Fingers);
+                if (step.Fingers == 1) text += T("1 dedo: ");
+                else if (step.Fingers != fingers) text += T("{0} dedos: ", step.Fingers);
                 fingers = step.Fingers;
                 text += step.Title;
             }
@@ -66,26 +68,53 @@ namespace CordaWin
         /// <summary>Se ha apoyado algún dedo.</summary>
         Began,
         Step,
-        /// <summary>Uno o dos dedos: se está usando el equipo con normalidad.</summary>
+        /// <summary>Se está usando el equipo con normalidad.</summary>
         Other,
-        /// <summary>Con tres o más, pero no se entiende.</summary>
-        Unclear
+        /// <summary>Con dedos bastantes, pero no se entiende.</summary>
+        Unclear,
+        /// <summary>Con un dedo, algo que no es ningún dibujo conocido.</summary>
+        Scribble
     }
 
     internal readonly record struct StepEvent(StepEventKind Kind, GestureStep Step = default);
 
     /// <summary>
-    /// Convierte los dedos en pasos. No sabe qué hace cada gesto. Solo cuentan tres dedos o más: con uno se
-    /// mueve el puntero y con dos se desplaza, se amplía y se hace clic derecho, y ahí saltaría sin querer.
+    /// Convierte los dedos en pasos. No sabe qué hace cada gesto. Con uno se mueve el puntero: solo cuentan
+    /// los dibujos de Symbols, hechos de una vez. Con dos se desplaza, se amplía y se hace clic derecho: solo se
+    /// miran si hay algún gesto que los use, tienen que ser rápidos y han de ir encadenados (IsEveryday). Con tres o más no hay esas dudas.
     /// </summary>
     internal sealed class StepReader
     {
-        public const int Fewest = 3, Most = 5;
+        public const int Pair = 2, Most = 5;
         private const double TapTime = 0.35, HoldTime = 0.6;
         /// <summary>Milímetros. Hasta Still los dedos no se han movido.</summary>
         private const double Still = 6, Stretch = 7;
         /// <summary>Lo que se espera a que se apoyen todos los dedos antes de dar por hecho que no es un gesto.</summary>
         private const double Landing = 0.12;
+        /// <summary>Con dos dedos, más tiempo es estar desplazándose.</summary>
+        private const double Quick = 1.5;
+
+        /// <summary>Un dibujo: lo que puede durar y lo que se puede parar el dedo.</summary>
+        private const double ShortestDrawing = 0.25, LongestDrawing = 2.6, Rest = 0.25;
+        /// <summary>Lo que se puede tardar en hacer la segunda raya de una cruz, y lo que puede durar cada una.</summary>
+        public const double Between = 0.45;
+        private const double Line = 0.6;
+
+        /// <summary>Los dedos a partir de los que se mira: uno, dos o tres.</summary>
+        public int Fewest = 3;
+
+        /// <summary>Nunca más de tres: los de una mano no se apoyan todos a la vez.</summary>
+        public static int FewestFor(IEnumerable<GestureStep[]> gestures) => gestures.SelectMany(g => g).Select(s => s.Fingers).Append(3).Min();
+
+        /// <summary>
+        /// Lo que se hace con dos dedos a todas horas, y saltaría sin querer: un solo paso, o varios sin
+        /// ningún toque, pausa ni círculo, que es desplazarse y ampliar.
+        /// </summary>
+        public static bool IsEveryday(IReadOnlyCollection<GestureStep> steps)
+        {
+            if (steps.Any(s => s.Fingers != Pair)) return false;
+            return steps.Count < 2 || steps.All(s => s.IsPath || s.Move == GestureStep.Pinch || s.Move == GestureStep.Spread);
+        }
 
         private sealed class Contact
         {
@@ -102,9 +131,17 @@ namespace CordaWin
             public readonly List<(double X, double Y)> Path = new List<(double, double)> { (0, 0) };
             /// <summary>Cuánto se han separado (o juntado) los dedos, y lo que más se ha movido uno.</summary>
             public double Opened, Farthest;
+            /// <summary>Dónde se apoyó el primero, cuándo avanzó por última vez y lo más que ha estado parado.</summary>
+            public (double X, double Y) Origin;
+            public double MovedAt, Rested;
+            /// <summary>Se estaba arrastrando algo o escribiendo.</summary>
+            public bool Busy;
         }
 
         private Contact _contact;
+        /// <summary>La primera raya de una cruz, y cuándo terminó.</summary>
+        private Stroke _line;
+        private double _lineEndedAt;
 
         /// <summary>Lo que solo sabe Windows: si se está escribiendo o hay un botón pulsado.</summary>
         public Func<bool> IsBusy = () => false;
@@ -115,8 +152,8 @@ namespace CordaWin
             if (_contact == null)
             {
                 if (fingers.Count == 0) return events;
-                _contact = new Contact { StartedAt = time };
-                Follow(_contact, fingers);
+                _contact = new Contact { StartedAt = time, MovedAt = time, Origin = (fingers[0].X, fingers[0].Y) };
+                Follow(_contact, fingers, time);
                 events.Add(new StepEvent(StepEventKind.Began));
                 return events;
             }
@@ -124,7 +161,13 @@ namespace CordaWin
             if (fingers.Count == 0)
             {
                 _contact = null;
-                if (now.Fingers < Fewest)
+                if (now.Fingers == 1 && now.Said && Fewest == 1)
+                {
+                    if (Draw(now, time) is StepEvent drawn) events.Add(drawn);
+                    return events;
+                }
+                _line = null;
+                if (now.Fingers < Math.Max(Fewest, Pair) || now.Fingers == Pair && now.Said)
                 {
                     if (!now.Said) events.Add(new StepEvent(StepEventKind.Other));
                     return events;
@@ -133,16 +176,43 @@ namespace CordaWin
                 events.Add(move == null ? new StepEvent(StepEventKind.Unclear) : new StepEvent(StepEventKind.Step, new GestureStep(now.Fingers, move)));
                 return events;
             }
-            Follow(now, fingers);
-            if (now.Fingers < Fewest && !now.Said && time - now.StartedAt > Landing)
+            Follow(now, fingers, time);
+            if (now.Fingers < Math.Max(Fewest, Pair) && !now.Said && time - now.StartedAt > Landing)
             {
                 now.Said = true;
                 events.Add(new StepEvent(StepEventKind.Other));
             }
+            else if (now.Fingers == Pair && !now.Said && time - now.StartedAt > Quick)
+            {
+                now.Said = true;
+                events.Add(new StepEvent(StepEventKind.Unclear));
+            }
             return events;
         }
 
-        private static void Follow(Contact now, List<Finger> fingers)
+        /// <summary>Un dedo solo: un dibujo de un trazo, o una de las dos rayas de una cruz. Null si no es nada.</summary>
+        private StepEvent? Draw(Contact now, double time)
+        {
+            Stroke before = _line;
+            double lasted = time - now.StartedAt;
+            _line = null;
+            if (now.Spoiled || now.Busy || Math.Max(now.Rested, time - now.MovedAt) >= Rest || lasted > LongestDrawing || IsBusy()) return null;
+            Stroke stroke = new Stroke(now.Path.Select(p => (now.Origin.X + p.X, now.Origin.Y + p.Y)));
+            string symbol = null;
+            if (lasted <= Line && stroke.IsLine)
+            {
+                if (before != null && now.StartedAt - _lineEndedAt <= Between) symbol = Stroke.Crossing(before, stroke);
+                if (symbol == null) (_line, _lineEndedAt) = (stroke, time);
+            }
+            else
+            {
+                if (lasted >= ShortestDrawing) symbol = stroke.Symbol();
+                if (symbol == null && stroke.IsScribble) return new StepEvent(StepEventKind.Scribble);
+            }
+            return symbol == null ? null : new StepEvent(StepEventKind.Step, new GestureStep(1, symbol));
+        }
+
+        private void Follow(Contact now, List<Finger> fingers, double time)
         {
             now.Fingers = Math.Max(now.Fingers, fingers.Count);
             if (fingers.Count > Most || fingers.Exists(f => f.Palm)) now.Spoiled = true;
@@ -166,7 +236,14 @@ namespace CordaWin
                 now.Farthest = Math.Max(now.Farthest, Length(finger.X - start.X, finger.Y - start.Y));
             }
             (double X, double Y) last = now.Path[^1];
-            if (Length(now.X - last.X, now.Y - last.Y) >= 1) now.Path.Add((now.X, now.Y));
+            if (Length(now.X - last.X, now.Y - last.Y) >= 1)
+            {
+                now.Path.Add((now.X, now.Y));
+                now.Rested = Math.Max(now.Rested, time - now.MovedAt);
+                now.MovedAt = time;
+                // El botón puede estar ya suelto cuando se levante el dedo.
+                if (Fewest == 1 && now.Fingers == 1 && !now.Busy) now.Busy = IsBusy();
+            }
             now.Last = new List<Finger>(fingers);
         }
 
@@ -242,14 +319,26 @@ namespace CordaWin
             _steps.Clear();
         }
 
-        /// <returns>Cuál de los gestos es, o None o Wait.</returns>
-        public int Add(GestureStep step)
+        /// <returns>
+        /// Cuál de los gestos es, o None o Wait. Son dos cosas, por orden, si el paso no continúa un gesto
+        /// que ya estaba completo.
+        /// </returns>
+        public List<int> Add(GestureStep step)
         {
+            List<int> found = new List<int>();
+            int ready = Array.FindIndex(_known, k => k.Length == _steps.Count && Starts(k));
             _steps.Add(step);
+            if (ready >= 0 && !_known.Any(Starts))
+            {
+                found.Add(ready);
+                _steps.Clear();
+                _steps.Add(step);
+            }
             // Lo de antes podía no tener que ver: vale el final más largo que encaje con alguno.
             while (_steps.Count > 0 && !_known.Any(Starts)) _steps.RemoveAt(0);
-            if (_steps.Count == 0) return None;
-            return _known.Any(k => k.Length > _steps.Count && Starts(k)) ? Wait : Settle();
+            if (_steps.Count == 0) found.Add(None);
+            else found.Add(_known.Any(k => k.Length > _steps.Count && Starts(k)) ? Wait : Settle());
+            return found;
         }
 
         /// <summary>No va a llegar ningún paso más.</summary>
@@ -267,7 +356,8 @@ namespace CordaWin
     internal sealed class GestureRecorder
     {
         public enum Stage { First, Again, Done }
-        public enum Outcome { Nothing, Heard, Confirmed, Different }
+        /// <summary>Everyday: se hace a todas horas con dos dedos, y no vale.</summary>
+        public enum Outcome { Nothing, Heard, Confirmed, Different, Everyday }
 
         public const int Longest = 4;
         /// <summary>Con más calma que al usarlo, para no cortar a quien aún lo está pensando.</summary>
@@ -288,7 +378,10 @@ namespace CordaWin
 
         public void Add(GestureStep step)
         {
-            if (Now != Stage.Done && Attempt.Count < Longest) Attempt.Add(step);
+            if (Now == Stage.Done) return;
+            // Un dibujo de un dedo va siempre solo.
+            if (step.Fingers == 1 || Attempt.Exists(s => s.Fingers == 1)) Attempt.Clear();
+            if (Attempt.Count < Longest) Attempt.Add(step);
         }
 
         /// <summary>Ha pasado la pausa: el intento ha terminado.</summary>
@@ -299,6 +392,7 @@ namespace CordaWin
             Attempt.Clear();
             if (Now == Stage.First)
             {
+                if (StepReader.IsEveryday(made)) return Outcome.Everyday;
                 Steps = made;
                 Now = Stage.Again;
                 return Outcome.Heard;
@@ -363,7 +457,9 @@ namespace CordaWin
             bool On(string name) => setting(name) != 0;    // de fábrica, todos hacen algo
             return steps.Any(step =>
             {
-                if (step.Fingers > 4) return false;
+                if (step.Fingers == 1 || step.Fingers > 4) return false;
+                // Con dos, cada toque es un clic derecho, y lo demás desplaza o amplía lo de debajo.
+                if (step.Fingers == StepReader.Pair) return step.Move == GestureStep.Tap ? On("TwoFingerTapEnabled") : step.Move != GestureStep.Hold;
                 string fingers = step.Fingers == 3 ? "ThreeFinger" : "FourFinger";
                 if (step.Move == GestureStep.Tap) return On(fingers + "TapEnabled");
                 return (step.IsPath || step.Move == GestureStep.Clockwise || step.Move == GestureStep.CounterClockwise) && On(fingers + "SlideEnabled");

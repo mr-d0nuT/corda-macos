@@ -8,7 +8,7 @@ namespace CordaWin
     {
         ShowDesktop, StartMenu, MinimizeWindow, MinimizeOthers, CloseWindow,
         OpenApp, OpenItem, OpenWeb, PressKeys,
-        ScreenshotTools, DarkMode, QuickSettings, KeepAwake, Sleep, Wifi, EjectDisks, TimeAndBattery, Timer,
+        ScreenshotTools, DarkMode, QuickSettings, KeepAwake, Sleep, Wifi, EjectDisks, EmptyBin, TimeAndBattery, Timer,
         MuteMic, NextOutput, SpeakClipboard,
         PlainText, CopyColor, CopyNewest, FloatNewest, NewNote
     }
@@ -25,7 +25,7 @@ namespace CordaWin
             {
                 (T("Ventanas"), new[] { GestureAction.ShowDesktop, GestureAction.StartMenu, GestureAction.MinimizeWindow, GestureAction.MinimizeOthers, GestureAction.CloseWindow }),
                 (T("Abrir y teclear"), new[] { GestureAction.OpenApp, GestureAction.OpenItem, GestureAction.OpenWeb, GestureAction.PressKeys }),
-                (T("El equipo"), new[] { GestureAction.ScreenshotTools, GestureAction.DarkMode, GestureAction.QuickSettings, GestureAction.KeepAwake, GestureAction.Sleep, GestureAction.Wifi, GestureAction.EjectDisks, GestureAction.TimeAndBattery, GestureAction.Timer }),
+                (T("El equipo"), new[] { GestureAction.ScreenshotTools, GestureAction.DarkMode, GestureAction.QuickSettings, GestureAction.KeepAwake, GestureAction.Sleep, GestureAction.Wifi, GestureAction.EjectDisks, GestureAction.EmptyBin, GestureAction.TimeAndBattery, GestureAction.Timer }),
                 (T("Sonido"), new[] { GestureAction.MuteMic, GestureAction.NextOutput, GestureAction.SpeakClipboard }),
                 (T("Portapapeles y cuerda"), new[] { GestureAction.PlainText, GestureAction.CopyColor, GestureAction.CopyNewest, GestureAction.FloatNewest, GestureAction.NewNote })
             };
@@ -59,6 +59,7 @@ namespace CordaWin
             GestureAction.Sleep => T("Suspender el equipo"),
             GestureAction.Wifi => T("Activar o quitar el wifi"),
             GestureAction.EjectDisks => T("Expulsar las memorias USB"),
+            GestureAction.EmptyBin => T("Vaciar la papelera de reciclaje"),
             GestureAction.TimeAndBattery => T("Ver la hora y la batería"),
             GestureAction.Timer => T("Poner un temporizador…"),
             GestureAction.MuteMic => T("Silenciar el micrófono"),

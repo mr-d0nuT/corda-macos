@@ -24,10 +24,10 @@ namespace CordaWin
     {
         // Iconos de Windows
         private const string Warning = "\uE7BA", Mic = "\uE720", MicOff = "\uEC54", Clock = "\uE823", Stopwatch = "\uE916", Bell = "\uEA8F",
-            WifiSign = "\uE701", Cup = "\uEC32", Moon = "\uE708", Usb = "\uE88E", Paper = "\uE8C8", Dropper = "\uEF3C", Battery = "\uE83F";
+            WifiSign = "\uE701", Cup = "\uEC32", Moon = "\uE708", Usb = "\uE88E", Paper = "\uE8C8", Dropper = "\uEF3C", BinSign = "\uE74D", Battery = "\uE83F";
 
         private readonly DispatcherTimer _countdown = new DispatcherTimer();
-        private bool _awake;
+        private bool _awake, _emptying;
         private string _minutes;
         private object _voice;
 
@@ -35,6 +35,9 @@ namespace CordaWin
         public event Action<LevelNotice, double> Noticed;
         /// <summary>Lo que depende de la cuerda: las tres últimas de la lista.</summary>
         public event Action<GestureAction> LineRequested;
+
+        /// <summary>Se cambia en las pruebas, para no vaciar la de verdad.</summary>
+        internal RecycleBin Bin = new RecycleBin();
 
         public GestureRunner() => _countdown.Tick += (s, e) => TimeIsUp();
 
@@ -71,6 +74,7 @@ namespace CordaWin
                 case GestureAction.Sleep: await Task.Run(() => Forms.Application.SetSuspendState(Forms.PowerState.Suspend, false, false)); break;
                 case GestureAction.Wifi: await SwitchWifi(); break;
                 case GestureAction.EjectDisks: await EjectDisks(); break;
+                case GestureAction.EmptyBin: await EmptyBin(); break;
                 case GestureAction.TimeAndBattery: SayTime(); break;
                 case GestureAction.Timer: SwitchTimer(detail); break;
                 case GestureAction.MuteMic: SwitchMicrophone(); break;
@@ -186,6 +190,24 @@ namespace CordaWin
             string[] stuck = Disks().Intersect(disks).ToArray();
             if (stuck.Length == 0) Say(Usb, T("Ya puedes desconectarlas"), 2);
             else Cannot(T("Se está usando: {0}", string.Join(", ", stuck)));
+        }
+
+        private async Task EmptyBin()
+        {
+            if (_emptying) return;
+            _emptying = true;
+            try
+            {
+                long count = await Task.Run(() => Bin.Count());
+                if (count == 0) Say(BinSign, T("La papelera ya está vacía"));
+                else if (Bin.Confirm(count))
+                {
+                    Say(BinSign, T("Vaciando la papelera…"));
+                    await Task.Run(() => Bin.Empty());
+                    Say(BinSign, T("Papelera vacía"), 1.6);
+                }
+            }
+            finally { _emptying = false; }
         }
 
         private void SayTime()
