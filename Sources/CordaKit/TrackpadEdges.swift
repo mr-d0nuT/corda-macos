@@ -41,7 +41,7 @@ final class TrackpadEdges {
     }
 
     private func update() {
-        trackpad?.apply(Trackpad.Wishes(edges: settings, gestures: !gestures.isEmpty, fingers: recording != nil))
+        trackpad?.apply(Trackpad.Wishes(edges: settings, gestures: !gestures.isEmpty, fewest: StepReader.fewest(for: gestures.map(\.steps)), fingers: recording != nil))
     }
 
     func stop() {
@@ -65,9 +65,9 @@ final class TrackpadEdges {
         waiting?.cancel()
         waiting = nil
         switch event {
-        case .began: break   // quizá siga la cadena: se sabrá al levantar los dedos, o enseguida si son uno o dos
-        case .step(let step): finish(chain.add(step))
-        case .other, .unclear: finish(chain.settle())
+        case .began: break   // quizá siga la cadena: se sabrá al levantar los dedos, o enseguida si no es nada
+        case .step(let step): chain.add(step).forEach(finish)
+        case .other, .unclear, .scribble: finish(chain.settle())
         }
     }
 

@@ -9,6 +9,8 @@ struct GestureStep: Hashable {
         case path([Direction])
         case circle(clockwise: Bool)
         case pinch, spread
+        /// Con un solo dedo. Va siempre solo, sin encadenar.
+        case symbol(Symbol)
     }
 
     var fingers: Int
@@ -25,6 +27,7 @@ extension GestureStep: Codable {
         case .circle(let clockwise): return "\(fingers):" + (clockwise ? "cw" : "ccw")
         case .pinch: return "\(fingers):pinch"
         case .spread: return "\(fingers):spread"
+        case .symbol(let symbol): return "\(fingers):\(symbol.rawValue)"
         }
     }
 
@@ -32,6 +35,11 @@ extension GestureStep: Codable {
         let parts = code.split(separator: ":")
         guard parts.count == 2, let fingers = Int(parts[0]), StepReader.fingers.contains(fingers) else { return nil }
         self.fingers = fingers
+        guard fingers > 1 else {
+            guard let symbol = Symbol(rawValue: String(parts[1])) else { return nil }
+            move = .symbol(symbol)
+            return
+        }
         switch parts[1] {
         case "tap": move = .tap
         case "hold": move = .hold
@@ -62,30 +70,57 @@ extension GestureStep: Codable {
 
 /// Convierte los dedos en pasos. No sabe qué hace cada gesto.
 ///
-/// Solo cuentan tres dedos o más: con uno se mueve el puntero y con dos se desplaza, se amplía y se
-/// hace clic derecho, y ahí cualquier gesto saltaría sin querer.
+/// Con uno se mueve el puntero: solo cuentan los dibujos de `Symbol`, hechos de una vez. Con dos se desplaza, se amplía y se hace clic derecho:
+/// solo se miran si hay algún gesto que los use, tienen que ser rápidos y han de ir encadenados
+/// (`isEveryday`). Con tres o más no hay esas dudas.
 struct StepReader {
     enum Event: Equatable {
         /// Se ha apoyado algún dedo.
         case began
         case step(GestureStep)
-        /// Uno o dos dedos: se está usando el Mac con normalidad.
+        /// Se está usando el Mac con normalidad.
         case other
-        /// Con tres o más, pero no se entiende.
+        /// Con dedos bastantes, pero no se entiende.
         case unclear
+        /// Con un dedo, algo que no es ningún dibujo conocido.
+        case scribble
     }
 
-    static let fingers = 3...5
+    static let fingers = 1...5
     static let tapTime = 0.35, holdTime = 0.6
     /// Milímetros. Hasta `still` los dedos no se han movido.
     static let still = 6.0, stretch = 7.0
     /// Lo que se espera a que se apoyen todos los dedos antes de dar por hecho que no es un gesto.
     static let landing = 0.12
+    /// Con dos dedos, más tiempo es estar desplazándose.
+    static let quick = 1.5
+    /// Un dibujo: lo que puede durar, lo que se puede parar el dedo y lo que se puede tardar en hacer la segunda raya de una cruz.
+    static let drawing = 0.25...2.6, rest = 0.25, between = 0.45
+    /// Lo que puede durar cada raya de una cruz.
+    static let line = 0.6
     /// Más que en los bordes: aquí también se apoya el pulgar, que es ancho.
     static let palm = 24.0
 
     /// Lo que solo sabe el sistema: si se está escribiendo o hay un botón pulsado.
     var isBusy: () -> Bool = { false }
+
+    /// Los dedos a partir de los que se mira: uno, dos o tres.
+    var fewest = 3
+
+    /// Nunca más de tres: los de una mano no se apoyan todos a la vez.
+    static func fewest(for gestures: [[GestureStep]]) -> Int { min(3, gestures.joined().map(\.fingers).min() ?? 3) }
+
+    /// Lo que se hace con dos dedos a todas horas, y saltaría sin querer: un solo paso, o varios sin
+    /// ningún toque, pausa ni círculo, que es desplazarse y ampliar.
+    static func isEveryday(_ steps: [GestureStep]) -> Bool {
+        guard steps.allSatisfy({ $0.fingers == 2 }) else { return false }
+        return steps.count < 2 || !steps.contains {
+            switch $0.move {
+            case .tap, .hold, .circle, .symbol: return true
+            case .path, .pinch, .spread: return false
+            }
+        }
+    }
 
     private struct Contact {
         var startedAt: Double
@@ -101,51 +136,92 @@ struct StepReader {
         /// Cuánto se han separado (o juntado) los dedos.
         var opened = 0.0
         var farthest = 0.0
+        /// Dónde se apoyó el primero, cuándo avanzó por última vez y lo más que ha estado parado.
+        var origin = (x: 0.0, y: 0.0)
+        var movedAt: Double
+        var rested = 0.0
+        /// Se estaba arrastrando algo o escribiendo.
+        var busy = false
+
+        init(at time: Double) { (startedAt, movedAt) = (time, time) }
     }
 
     private var contact: Contact?
+    /// La primera raya de una cruz.
+    private var line: (stroke: Stroke, endedAt: Double)?
 
     init() {}
 
     mutating func feed(_ touches: [Touch], at time: Double) -> [Event] {
         guard var now = contact else {
             guard !touches.isEmpty else { return [] }
-            var fresh = Contact(startedAt: time)
-            Self.follow(&fresh, touches)
+            var fresh = Contact(at: time)
+            fresh.origin = (touches[0].x, touches[0].y)
+            follow(&fresh, touches, at: time)
             contact = fresh
             return [.began]
         }
         guard !touches.isEmpty else {
             contact = nil
-            guard now.fingers >= Self.fingers.lowerBound else { return now.said ? [] : [.other] }
+            if now.fingers == 1, now.said, fewest == 1 { return draw(now, at: time) }
+            line = nil
+            guard now.fingers >= max(fewest, 2), now.fingers > 2 || !now.said else { return now.said ? [] : [.other] }
             guard !now.spoiled, !isBusy(), let move = Self.understand(now, lasting: time - now.startedAt) else { return [.unclear] }
             return [.step(GestureStep(fingers: now.fingers, move: move))]
         }
-        Self.follow(&now, touches)
+        follow(&now, touches, at: time)
         defer { contact = now }
-        if now.fingers < Self.fingers.lowerBound, !now.said, time - now.startedAt > Self.landing {
+        guard !now.said else { return [] }
+        if now.fingers < max(fewest, 2), time - now.startedAt > Self.landing {
             now.said = true
             return [.other]
+        }
+        if now.fingers == 2, time - now.startedAt > Self.quick {
+            now.said = true
+            return [.unclear]
         }
         return []
     }
 
-    private static func follow(_ now: inout Contact, _ touches: [Touch]) {
+    /// Un dedo solo: un dibujo de un trazo, o una de las dos rayas de una cruz.
+    private mutating func draw(_ now: Contact, at time: Double) -> [Event] {
+        let before = line, lasted = time - now.startedAt
+        line = nil
+        guard !now.spoiled, !now.busy, max(now.rested, time - now.movedAt) < Self.rest, Self.drawing.upperBound >= lasted, !isBusy() else { return [] }
+        let stroke = Stroke(now.path.map { (now.origin.x + $0.x, now.origin.y + $0.y) })
+        if lasted <= Self.line, stroke.isLine {
+            if let before, now.startedAt - before.endedAt <= Self.between, let symbol = Stroke.crossing(before.stroke, stroke) {
+                return [.step(GestureStep(fingers: 1, move: .symbol(symbol)))]
+            }
+            line = (stroke, time)
+            return []
+        }
+        if lasted >= Self.drawing.lowerBound, let symbol = stroke.symbol { return [.step(GestureStep(fingers: 1, move: .symbol(symbol)))] }
+        return stroke.isScribble ? [.scribble] : []
+    }
+
+    private func follow(_ now: inout Contact, _ touches: [Touch], at time: Double) {
         now.fingers = max(now.fingers, touches.count)
-        if touches.count > fingers.upperBound || touches.contains(where: { $0.size >= Self.palm }) { now.spoiled = true }
+        if touches.count > Self.fingers.upperBound || touches.contains(where: { $0.size >= Self.palm }) { now.spoiled = true }
         let pairs = touches.compactMap { touch in now.last.first { $0.id == touch.id }.map { (old: $0, new: touch) } }
         if !pairs.isEmpty {
             let count = Double(pairs.count)
             now.place.x += pairs.reduce(0) { $0 + $1.new.x - $1.old.x } / count
             now.place.y += pairs.reduce(0) { $0 + $1.new.y - $1.old.y } / count
-            if pairs.count > 1 { now.opened += opening(pairs.map(\.new)) - opening(pairs.map(\.old)) }
+            if pairs.count > 1 { now.opened += Self.opening(pairs.map(\.new)) - Self.opening(pairs.map(\.old)) }
         }
         for touch in touches {
             let start = now.landed[touch.id] ?? (touch.x, touch.y)
             now.landed[touch.id] = start
             now.farthest = max(now.farthest, hypot(touch.x - start.x, touch.y - start.y))
         }
-        if let last = now.path.last, hypot(now.place.x - last.x, now.place.y - last.y) >= 1 { now.path.append(now.place) }
+        if let last = now.path.last, hypot(now.place.x - last.x, now.place.y - last.y) >= 1 {
+            now.path.append(now.place)
+            now.rested = max(now.rested, time - now.movedAt)
+            now.movedAt = time
+            // El botón puede estar ya suelto cuando se levante el dedo.
+            if fewest == 1, now.fingers == 1, !now.busy { now.busy = isBusy() }
+        }
         now.last = touches
     }
 
@@ -209,13 +285,19 @@ struct GestureChain {
 
     init(_ known: [[GestureStep]] = []) { self.known = known }
 
-    mutating func add(_ step: GestureStep) -> Outcome {
-        steps.append(step)
+    /// - Returns: lo que ha pasado, por orden. Son dos cosas si el paso no continúa un gesto que ya estaba completo.
+    mutating func add(_ step: GestureStep) -> [Outcome] {
+        let longer = steps + [step]
+        if let ready = known.firstIndex(of: steps), !known.contains(where: { $0.starts(with: longer) }) {
+            steps = []
+            return [.found(ready)] + add(step)
+        }
+        steps = longer
         // Lo de antes podía no tener que ver: vale el final más largo que encaje con alguno.
         while !steps.isEmpty, !known.contains(where: { $0.starts(with: steps) }) { steps.removeFirst() }
-        guard !steps.isEmpty else { return .none }
-        if known.contains(where: { $0.count > steps.count && $0.starts(with: steps) }) { return .wait }
-        return settle()
+        guard !steps.isEmpty else { return [.none] }
+        if known.contains(where: { $0.count > steps.count && $0.starts(with: steps) }) { return [.wait] }
+        return [settle()]
     }
 
     /// No va a llegar ningún paso más.
@@ -228,7 +310,11 @@ struct GestureChain {
 /// Graba un gesto: hay que hacerlo dos veces igual para darlo por bueno.
 struct GestureRecorder {
     enum Stage { case first, again, done }
-    enum Outcome { case nothing, heard, confirmed, different }
+    enum Outcome {
+        case nothing, heard, confirmed, different
+        /// Se hace a todas horas con dos dedos: no vale.
+        case everyday
+    }
 
     static let longest = 4
     /// Con más calma que al usarlo, para no cortar a quien aún lo está pensando.
@@ -248,7 +334,8 @@ struct GestureRecorder {
     }
 
     mutating func add(_ step: GestureStep) {
-        if stage != .done, attempt.count < Self.longest { attempt.append(step) }
+        guard stage != .done else { return }
+        if (attempt + [step]).contains(where: { $0.fingers == 1 }) { attempt = [step] } else if attempt.count < Self.longest { attempt.append(step) }
     }
 
     /// Ha pasado la pausa: el intento ha terminado.
@@ -256,6 +343,7 @@ struct GestureRecorder {
         guard !attempt.isEmpty, stage != .done else { return .nothing }
         defer { attempt = [] }
         if stage == .first {
+            guard !StepReader.isEveryday(attempt) else { return .everyday }
             steps = attempt
             stage = .again
             return .heard
@@ -321,6 +409,7 @@ extension GestureStep {
         case .circle(let clockwise): return clockwise ? "↻" : "↺"
         case .pinch: return t("juntar", "ajuntar", "pinch")
         case .spread: return t("separar", "separar", "spread")
+        case .symbol(let symbol): return symbol.sign
         }
     }
 
@@ -329,7 +418,7 @@ extension GestureStep {
         var text = "", fingers = 0
         for step in steps {
             if !text.isEmpty { text += " + " }
-            if step.fingers != fingers { text += t("\(step.fingers) dedos: ", "\(step.fingers) dits: ", "\(step.fingers) fingers: ") }
+            if step.fingers == 1 { text += t("1 dedo: ", "1 dit: ", "1 finger: ") } else if step.fingers != fingers { text += t("\(step.fingers) dedos: ", "\(step.fingers) dits: ", "\(step.fingers) fingers: ") }
             fingers = step.fingers
             text += step.title
         }
@@ -343,9 +432,11 @@ enum SystemGestures {
         func on(_ key: String, _ factory: Int) -> Bool { (value("Trackpad" + key) ?? factory) != 0 }
         return steps.contains { step in
             let three = step.fingers == 3
+            // Con dos, cada toque es un clic derecho, y lo demás desplaza o amplía lo de debajo.
+            if step.fingers == 2 { return step.move == .tap ? on("RightClick", 1) : step.move != .hold }
             switch step.move {
             case .tap: return three && on("ThreeFingerTapGesture", 0)
-            case .hold: return false
+            case .hold, .symbol: return false
             case .pinch, .spread: return !three && on(step.fingers == 4 ? "FourFingerPinchGesture" : "FiveFingerPinchGesture", 2)
             case .path(let path):
                 // Al empezar ya está decidido para macOS, aunque luego se tuerza.

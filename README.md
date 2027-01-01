@@ -89,11 +89,15 @@ En el menú de Corda, **Gestos propios › Grabar un gesto…**. Haz el gesto en
 | :--- | :--- |
 | Ventanas y aplicaciones | Apartar las ventanas y ver el escritorio, ver todas las aplicaciones, ocultar la de delante o las demás, salir de ella |
 | Abrir | La aplicación, el archivo, la carpeta o la página web que elijas, o un atajo de la app Atajos |
-| El Mac | Herramientas de captura, claro u oscuro, Night Shift, mantenerlo despierto, reposo, wifi, expulsar discos, hora y batería, temporizador |
+| El Mac | Herramientas de captura, claro u oscuro, Night Shift, mantenerlo despierto, reposo, wifi, expulsar discos, vaciar la papelera, hora y batería, temporizador |
 | Sonido | Silenciar el micrófono, cambiar de altavoz o auriculares, leer en voz alta lo copiado |
 | Portapapeles y cuerda | Quitar el formato, copiar un color de la pantalla, copiar o dejar flotando lo último colgado, escribir una nota |
 
-Con uno o dos dedos no se puede, porque saltaría al usar el Mac con normalidad. Tampoco cuenta mientras escribes, con un botón pulsado o con la palma apoyada. Si macOS ya usa un gesto igual, la ventana te avisa: los toques con cuatro o cinco dedos están siempre libres. Ninguna función pide permisos.
+Con dos dedos también se puede, pero solo **encadenando**: por ejemplo, dos toques, o un toque y deslizar hacia abajo. Alguno de los pasos tiene que ser un toque, mantener o un círculo, y cada uno ha de durar menos de un segundo y medio; si no, saltaría al desplazarte o ampliar. Ten en cuenta que macOS hace además lo suyo: cada toque con dos dedos es un clic derecho, y al deslizar se desplaza lo de debajo.
+
+**Con un dedo** puedes dibujar un símbolo: ∞ + ✕ △ □ ☆ ♡. Hazlo grande, de una vez y en menos de dos segundos y medio; la cruz y el aspa, con dos rayas seguidas. Va siempre solo, sin encadenar, y no cuenta si estás arrastrando algo. Mientras dibujas, el puntero también se mueve.
+
+Ningún gesto cuenta mientras escribes, con un botón pulsado o con la palma apoyada. Si macOS ya usa un gesto igual, la ventana te avisa: los toques con cuatro o cinco dedos están siempre libres. Solo una función pide permiso: para vaciar la papelera, macOS te preguntará la primera vez si Corda puede usar el Finder, y quizá otra vez después de actualizar. Además, Corda pregunta siempre antes de borrar.
 
 ## Qué se guarda y qué no
 

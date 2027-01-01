@@ -137,17 +137,21 @@ final class LongLineTests: XCTestCase {
 
     /// Dibujarla llena cuesta casi lo mismo que con las que caben: las demás no se pintan.
     func testDibujarLaCuerdaLlenaNoCuestaMas() {
-        func cost(_ scene: LineScene) -> TimeInterval {
-            let image = CGContext(data: nil, width: 2400, height: 400, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            scene.render(in: image)
-            return (0..<3).map { _ in
-                let start = Date()
-                for _ in 0..<20 { scene.advance(0.012); scene.render(in: image) }
-                return Date().timeIntervalSince(start)
-            }.min()!
+        func cost(_ scene: LineScene, _ image: CGContext) -> TimeInterval {
+            let start = Date()
+            for _ in 0..<20 { scene.advance(0.012); scene.render(in: image) }
+            return Date().timeIntervalSince(start)
         }
-        XCTAssertLessThan(cost(scene(40)), cost(scene(7)) * 2.5)
+        let scenes = [scene(40), scene(7)]
+        let images = scenes.map { _ in
+            CGContext(data: nil, width: 2400, height: 400, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        }
+        for (scene, image) in zip(scenes, images) { scene.render(in: image) }
+        // Por turnos y quedándose con lo mejor: si la máquina va cargada, les toca a las dos.
+        var best = [TimeInterval.infinity, .infinity]
+        for _ in 0..<5 { for index in 0..<2 { best[index] = min(best[index], cost(scenes[index], images[index])) } }
+        XCTAssertLessThan(best[0], best[1] * 2.5)
     }
 
     // MARK: Memoria

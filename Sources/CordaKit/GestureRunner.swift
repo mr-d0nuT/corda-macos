@@ -11,6 +11,10 @@ final class GestureRunner {
     /// Lo que depende de la cuerda: las tres últimas de la lista.
     var onLine: (GestureAction) -> Void = { _ in }
 
+    var trash = Trash.finder
+    var confirm: (_ count: Int) -> Bool = GestureRunner.confirmEmptying
+
+    private var emptying = false
     private var awake: IOPMAssertionID?
     private var countdown: Timer?
     private let voice = NSSpeechSynthesizer()
@@ -37,6 +41,7 @@ final class GestureRunner {
         case .sleepMac: Self.launch("/usr/bin/pmset", ["sleepnow"])
         case .wifi: switchWifi()
         case .ejectDisks: ejectDisks()
+        case .emptyTrash: emptyTrash()
         case .timeAndBattery: sayTime()
         case .timer: switchTimer(minutes: Double(detail) ?? 5)
         case .muteMic: switchMicrophone()
@@ -209,6 +214,66 @@ final class GestureRunner {
                 }
             }
         }
+    }
+
+    /// Lo borrado así no se recupera: se pregunta siempre, aunque el Finder esté puesto para no hacerlo.
+    private func emptyTrash() {
+        guard !emptying else { return }
+        emptying = true
+        let trash = trash
+        inBackground({ (count: try trash.count(), warns: try trash.warns()) }) { [weak self] found in
+            guard let self else { return }
+            guard case .success(let found) = found, found.count > 0, confirm(found.count) else {
+                emptying = false
+                switch found {
+                case .failure(let problem): trashFailed(problem)
+                case .success(let found): if found.count == 0 { say("trash", t("La papelera ya está vacía", "La paperera ja és buida", "The Trash is already empty")) }
+                }
+                return
+            }
+            // Si el Finder también pregunta, que se vea.
+            if found.warns { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate(options: .activateIgnoringOtherApps) }
+            say("trash", t("Vaciando la papelera…", "S’està buidant la paperera…", "Emptying the Trash…"))
+            inBackground({ try trash.empty() }) { [weak self] done in
+                guard let self else { return }
+                emptying = false
+                switch done {
+                case .success: say("trash", t("Papelera vacía", "Paperera buida", "Trash emptied"), for: 1.6)
+                case .failure(let problem): trashFailed(problem)
+                }
+            }
+        }
+    }
+
+    private func inBackground<Answer>(_ work: @escaping () throws -> Answer, then: @escaping @MainActor (Result<Answer, Error>) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let answer = Result { try work() }
+            DispatchQueue.main.async { MainActor.assumeIsolated { then(answer) } }
+        }
+    }
+
+    private func trashFailed(_ problem: Error) {
+        switch problem as? Trash.Failure {
+        case .cancelled: break
+        case .denied:
+            cannot(t("Deja que Corda use el Finder, en Automatización", "Deixa que Corda faci servir el Finder, a Automatització", "Allow Corda to use the Finder, under Automation"))
+            if let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") { NSWorkspace.shared.open(settings) }
+        default: cannot(t("El Finder no ha podido vaciar la papelera", "El Finder no ha pogut buidar la paperera", "The Finder couldn’t empty the Trash"))
+        }
+    }
+
+    private static func confirmEmptying(_ count: Int) -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = t("¿Vaciar la papelera?", "Vols buidar la paperera?", "Empty the Trash?")
+        alert.informativeText = count == 1 ? t("Se borrará 1 elemento para siempre. No se puede deshacer.", "S’esborrarà 1 element per sempre. No es pot desfer.", "1 item will be deleted forever. You can’t undo this.")
+            : t("Se borrarán \(count) elementos para siempre. No se puede deshacer.", "S’esborraran \(count) elements per sempre. No es pot desfer.", "\(count) items will be deleted forever. You can’t undo this.")
+        // El primero es el que responde a la tecla Intro: el que no borra nada.
+        alert.addButton(withTitle: t("Cancelar", "Cancel·la", "Cancel"))
+        alert.addButton(withTitle: t("Vaciar la papelera", "Buida la paperera", "Empty the Trash")).hasDestructiveAction = true
+        alert.window.level = .floating
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     private func sayTime() {

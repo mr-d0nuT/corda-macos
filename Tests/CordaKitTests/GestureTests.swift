@@ -48,6 +48,7 @@ final class GestureTests: XCTestCase {
                 case .step(let step): return step.code
                 case .other: return "otra cosa"
                 case .unclear: return "?"
+                case .scribble: return "garabato"
                 }
             }
         }
@@ -117,19 +118,147 @@ final class GestureTests: XCTestCase {
     func testCadenas() {
         let tap = steps("4:tap")[0], down = steps("3:D")[0], other = steps("5:hold")[0]
         var chain = GestureChain([steps("4:tap"), steps("4:tap 4:tap"), steps("4:tap 3:D"), steps("5:hold 3:D")])
-        XCTAssertEqual(chain.add(tap), .wait, "podría ser el doble")
+        XCTAssertEqual(chain.add(tap), [.wait], "podría ser el doble")
         XCTAssertEqual(chain.settle(), .found(0))
         XCTAssertEqual(chain.settle(), .none)
-        XCTAssertEqual(chain.add(tap), .wait)
-        XCTAssertEqual(chain.add(tap), .found(1), "nada más largo: no hay que esperar")
-        XCTAssertEqual(chain.add(tap), .wait)
-        XCTAssertEqual(chain.add(down), .found(2))
-        XCTAssertEqual(chain.add(down), .none)
-        XCTAssertEqual(chain.add(other), .wait)
+        XCTAssertEqual(chain.add(tap), [.wait])
+        XCTAssertEqual(chain.add(tap), [.found(1)], "nada más largo: no hay que esperar")
+        XCTAssertEqual(chain.add(tap), [.wait])
+        XCTAssertEqual(chain.add(down), [.found(2)])
+        XCTAssertEqual(chain.add(down), [.none])
+        XCTAssertEqual(chain.add(other), [.wait])
         XCTAssertEqual(chain.settle(), .none, "a medias no es nada")
-        XCTAssertEqual(chain.add(other), .wait)
-        XCTAssertEqual(chain.add(tap), .wait, "lo de antes no encajaba, pero esto empieza otro")
-        XCTAssertEqual(chain.add(down), .found(2))
+        XCTAssertEqual(chain.add(other), [.wait])
+        XCTAssertEqual(chain.add(tap), [.wait], "lo de antes no encajaba, pero esto empieza otro")
+        XCTAssertEqual(chain.add(down), [.found(2)])
+
+        // Uno ya completo no se pierde porque detrás venga otra cosa.
+        chain = GestureChain([steps("4:tap"), steps("4:tap 4:tap"), steps("3:D")])
+        XCTAssertEqual(chain.add(tap), [.wait])
+        XCTAssertEqual(chain.add(other), [.found(0), .none])
+        XCTAssertEqual(chain.add(tap), [.wait])
+        XCTAssertEqual(chain.add(down), [.found(0), .found(2)])
+    }
+
+    func testConDosDedosSoloRapidoYSiHaceFalta() {
+        var hand = Hand()
+        hand.reader.fewest = 2
+        hand.tap(1)
+        hand.move(1, [(20, 20), (80, 60)], lasting: 0.5)
+        XCTAssertEqual(hand.said(), ["otra cosa", "otra cosa"], "con uno, nunca")
+        hand.tap(2)
+        hand.move(2, [(40, 60), (40, 25)], lasting: 0.3)
+        hand.move(2, [(40, 40)], lasting: 0.9)
+        hand.move(2, Self.circle(1), lasting: 0.8)
+        hand.move(2, [(40, 62), (40, 30), (70, 30)], lasting: 0.6)
+        XCTAssertEqual(hand.said(), ["2:tap", "2:D", "2:hold", "2:ccw", "2:DR"])
+        hand.move(2, [(40, 60), (40, 20), (40, 60)], lasting: 2.5)
+        XCTAssertEqual(hand.said(), ["?"], "un desplazamiento largo no es un gesto")
+        // El puntero ya se estaba moviendo cuando se apoya el segundo.
+        for frame in 0..<20 { hand.feed([Touch(id: 1, x: 40 + Double(frame), y: 40)]) }
+        for frame in 0..<20 { hand.feed([Touch(id: 1, x: 60, y: 40 - Double(frame)), Touch(id: 2, x: 75, y: 44 - Double(frame))]) }
+        hand.feed([])
+        XCTAssertEqual(hand.said(), ["otra cosa"])
+        hand.tap(4)
+        XCTAssertEqual(hand.said(), ["4:tap"])
+    }
+
+    func testLoDeTodosLosDiasConDosDedosNoSePuedeGrabar() {
+        for everyday in ["2:tap", "2:cw", "2:D", "2:D 2:D", "2:U 2:D 2:U", "2:pinch 2:spread", "2:DR 2:L"] {
+            XCTAssertTrue(StepReader.isEveryday(steps(everyday)), everyday)
+            var recorder = GestureRecorder()
+            steps(everyday).forEach { recorder.add($0) }
+            XCTAssertEqual(recorder.settle(), .everyday)
+            XCTAssertEqual(recorder.stage, .first)
+            XCTAssertEqual(recorder.steps, [])
+        }
+        for good in ["2:tap 2:tap", "2:tap 2:D", "2:hold 2:R", "2:cw 2:cw", "3:tap 2:D", "3:tap", "4:D"] { XCTAssertFalse(StepReader.isEveryday(steps(good)), good) }
+    }
+
+    func testSeDibujaConUnDedo() {
+        for symbol in Symbol.allCases {
+            var finger = Finger(seed: 40), good = 0
+            for _ in 0..<40 {
+                finger.draw(symbol)
+                let said = finger.said()
+                XCTAssertTrue(said.isEmpty || said == [symbol], "nunca se toma uno por otro: \(symbol), \(said)")
+                if said == [symbol] { good += 1 }
+            }
+            XCTAssertGreaterThanOrEqual(good, 37, symbol.rawValue)
+        }
+    }
+
+    func testMoverElPunteroNoDibujaNada() {
+        for habit in Finger.Habit.allCases {
+            var finger = Finger(seed: 90), loose = 0
+            for _ in 0..<150 { finger.live(habit); loose += finger.said().count }
+            XCTAssertLessThanOrEqual(loose, 1, "\(habit)")
+        }
+    }
+
+    func testUnDibujoVaDeUnaVezYSinArrastrarNada() {
+        let square: [(Double, Double)] = [(40, 20), (80, 20), (80, 60), (40, 60), (40, 20)]
+        func read(_ path: [(Double, Double)], _ lasting: Double, _ prepare: (inout Finger) -> Void = { _ in }) -> [Symbol] {
+            var finger = Finger(seed: 1)
+            prepare(&finger)
+            finger.follow(path, lasting: lasting)
+            return finger.said()
+        }
+        XCTAssertEqual(read(square, 1), [.square])
+        XCTAssertEqual(read(square, 3.5), [], "demasiado despacio")
+        XCTAssertEqual(read(square.map { ($0.0 / 4, $0.1 / 4) }, 1), [], "demasiado pequeño")
+        XCTAssertEqual(read(Array(square.dropLast()), 1), [], "sin cerrar")
+        XCTAssertEqual(read(square, 1) { $0.reader.fewest = 2 }, [], "si no hay ninguno grabado, no se mira")
+        var calls = 0
+        XCTAssertEqual(read(square, 1) { $0.reader.isBusy = { calls += 1; return calls == 20 } }, [], "con el botón pulsado a medias se está arrastrando")
+
+        // La segunda raya de una cruz ha de llegar enseguida, y cruzarse por el medio.
+        func cross(_ wait: Double, _ second: [(Double, Double)]) -> [Symbol] {
+            var finger = Finger(seed: 2)
+            finger.follow([(40, 40), (80, 40)], lasting: 0.25)
+            finger.rest(wait)
+            finger.follow(second, lasting: 0.25)
+            return finger.said()
+        }
+        XCTAssertEqual(cross(0.2, [(60, 60), (60, 20)]), [.cross])
+        XCTAssertEqual(cross(0.8, [(60, 60), (60, 20)]), [])
+        XCTAssertEqual(cross(0.2, [(80, 60), (80, 20)]), [], "una esquina no es una cruz")
+        XCTAssertEqual(cross(0.2, [(40, 42), (80, 42)]), [], "dos pasadas del puntero")
+    }
+
+    /// Mover el puntero no retrasa un gesto ya hecho, y un garabato se dice para poder explicarlo.
+    func testUnDedoNoHaceEsperar() {
+        var reader = StepReader(), events: [StepReader.Event] = []
+        reader.fewest = 1
+        for frame in 0..<14 { events += reader.feed([Touch(id: 1, x: 40 + Double(frame), y: 40)], at: Double(frame) / 100) }
+        XCTAssertEqual(events, [.began, .other])
+        for frame in 14..<134 {
+            let angle = Double(frame) / 120 * 4 * .pi
+            events += reader.feed([Touch(id: 1, x: 50 + 15 * cos(angle), y: 40 + 15 * sin(angle))], at: Double(frame) / 100)
+        }
+        events += reader.feed([], at: 1.34)
+        XCTAssertEqual(events, [.began, .other, .scribble])
+    }
+
+    func testSoloSeMiraLoQueHaceFalta() {
+        XCTAssertEqual(StepReader.fewest(for: []), 3)
+        XCTAssertEqual(StepReader.fewest(for: [steps("5:tap 5:tap")]), 3, "los cinco no se apoyan a la vez")
+        XCTAssertEqual(StepReader.fewest(for: [steps("5:tap"), steps("3:tap 2:D")]), 2)
+        XCTAssertEqual(StepReader.fewest(for: [steps("5:tap"), steps("1:x")]), 1)
+    }
+
+    func testLosDibujosVanSolos() {
+        XCTAssertEqual(steps("1:infinity 1:cross 1:x 1:triangle 1:square 1:star 1:heart").map(\.code.count).count, Symbol.allCases.count)
+        XCTAssertNil(GestureStep(code: "2:star"))
+        var recorder = GestureRecorder()
+        steps("4:tap 1:star").forEach { recorder.add($0) }
+        XCTAssertEqual(recorder.attempt, steps("1:star"))
+        recorder.add(steps("3:tap")[0])
+        XCTAssertEqual(recorder.attempt, steps("3:tap"))
+        XCTAssertFalse(StepReader.isEveryday(steps("1:star")))
+        XCTAssertFalse(SystemGestures.clash(steps("1:star")) { _ in 2 })
+        XCTAssertTrue(GestureStep.title(steps("1:infinity")).hasPrefix("1 "))
+        XCTAssertEqual(Set(Symbol.allCases.map(\.sign)).count, Symbol.allCases.count)
     }
 
     func testGrabarPideRepetirlo() {
@@ -165,7 +294,8 @@ final class GestureTests: XCTestCase {
         let future = try XCTUnwrap(String(data: data, encoding: .utf8)).replacingOccurrences(of: "showDesktop", with: "volar")
         XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: Data(future.utf8)).gestures.all, [settings.gestures.all[1]])
         XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: Data("{}".utf8)).gestures.all, [])
-        XCTAssertNil(GestureStep(code: "2:tap"))
+        XCTAssertNil(GestureStep(code: "1:tap"))
+        XCTAssertNil(GestureStep(code: "6:tap"))
         XCTAssertNil(GestureStep(code: "3:DX"))
 
         // El mismo gesto no puede hacer dos cosas.
@@ -188,6 +318,10 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(clash("4:pinch"))
         XCTAssertFalse(clash("3:pinch"))
         XCTAssertTrue(SystemGestures.clash(steps("3:tap")) { _ in 2 })
+        XCTAssertTrue(clash("2:tap 2:tap"), "el clic derecho")
+        XCTAssertTrue(clash("2:hold 2:D"), "desplaza")
+        XCTAssertFalse(clash("2:hold 2:hold"))
+        XCTAssertFalse(SystemGestures.clash(steps("2:tap 2:hold")) { _ in 0 })
     }
 
     func testTodasLasFuncionesSePuedenElegir() {
@@ -204,6 +338,53 @@ final class GestureTests: XCTestCase {
         XCTAssertEqual(CustomGesture.webAddress("http://localhost:8080")?.absoluteString, "http://localhost:8080")
         for bad in ["", "hola", "file:///etc/hosts", "javascript:alert(1)", "dos palabras.com"] { XCTAssertNil(CustomGesture.webAddress(bad), bad) }
         XCTAssertEqual(GestureRunner.hex(NSColor(srgbRed: 1, green: 0.5, blue: 0, alpha: 1)), "#FF8000")
+    }
+
+    /// Lo que se borra de la papelera no vuelve: sin un sí, no se toca.
+    @MainActor
+    func testVaciarLaPapeleraPreguntaSiempre() {
+        final class Can: @unchecked Sendable { var count = 3, emptied = 0, problem: Trash.Failure? }
+        let can = Can(), runner = GestureRunner()
+        var asked: [Int] = [], said: [String] = [], answer = false
+        runner.trash = Trash(count: { if let problem = can.problem { throw problem }; return can.count }, warns: { false }, empty: { can.emptied += 1 })
+        runner.confirm = { asked.append($0); return answer }
+        runner.onNotice = { notice, _ in said.append(notice.symbol) }
+        func go() {
+            runner.run(CustomGesture(steps: steps("1:x"), action: .emptyTrash))
+            runner.run(CustomGesture(steps: steps("1:x"), action: .emptyTrash))   // repetido enseguida, no pregunta dos veces
+            RunLoop.main.run(until: Date() + 0.2)
+        }
+        go()
+        XCTAssertEqual(asked, [3])
+        XCTAssertEqual(can.emptied, 0, "ha dicho que no")
+        XCTAssertEqual(said, [])
+        answer = true
+        go()
+        XCTAssertEqual(asked, [3, 3])
+        XCTAssertEqual(can.emptied, 1)
+        can.count = 0
+        go()
+        XCTAssertEqual(asked.count, 2, "vacía, no hay nada que preguntar")
+        XCTAssertEqual(can.emptied, 1)
+        can.problem = .other(-1712)
+        go()
+        XCTAssertEqual(asked.count, 2)
+        XCTAssertEqual(said.last, "exclamationmark.triangle.fill")
+        XCTAssertEqual(Trash.Failure(code: -1743), .denied)
+        XCTAssertEqual(Trash.Failure(code: -128), .cancelled)
+    }
+
+    /// Con la papelera de verdad, solo en la máquina de GitHub y si deja usar el Finder.
+    func testVaciaLaPapeleraDeVerdad() throws {
+        guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else { return }
+        guard Trash.isAllowed else { return print("papelera: aquí no se puede usar el Finder") }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("corda-\(UUID().uuidString).txt")
+        try Data("prueba".utf8).write(to: file)
+        try FileManager.default.trashItem(at: file, resultingItemURL: nil)
+        XCTAssertGreaterThan(try Trash.finder.count(), 0)
+        guard try !Trash.finder.warns() else { return print("papelera: el Finder también pregunta") }
+        try Trash.finder.empty()
+        XCTAssertEqual(try Trash.finder.count(), 0)
     }
 
     /// Del dedo a la ventana y de la ventana a los ajustes.

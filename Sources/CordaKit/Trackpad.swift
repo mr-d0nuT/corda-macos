@@ -18,6 +18,8 @@ final class Trackpad: @unchecked Sendable {
     struct Wishes: Equatable {
         var edges = EdgeSettings()
         var gestures = false
+        /// Los dedos a partir de los que hay que mirar.
+        var fewest = 3
         /// Se está grabando un gesto.
         var fingers = false
         var any: Bool { edges.enabled || gestures || fingers }
@@ -93,6 +95,7 @@ final class Trackpad: @unchecked Sendable {
         lock.lock()
         self.wishes = wishes
         for device in gestures.keys { gestures[device]?.settings = wishes.edges }
+        for device in readers.keys { readers[device]?.fewest = wishes.fingers ? 1 : wishes.fewest }
         lock.unlock()
         if wishes.any && !wasOn { start() }
         if !wishes.any && wasOn { stop() }
@@ -125,6 +128,7 @@ final class Trackpad: @unchecked Sendable {
             recognizer.isBusy = { [weak self] in self?.isBusyForEdges() ?? true }
             var reader = StepReader()
             reader.isBusy = { Self.isBusy() }
+            reader.fewest = wishes.fingers ? 1 : wishes.fewest
             var id: UInt64 = 0
             _ = Self.number?(device, &id)
             let actuator = Self.createActuator?(id)?.takeRetainedValue()

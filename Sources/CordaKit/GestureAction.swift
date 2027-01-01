@@ -1,13 +1,13 @@
 import Foundation
 
-/// Lo que puede hacer un gesto grabado. Ninguna pide permisos a macOS. Se guardan por su nombre.
+/// Lo que puede hacer un gesto grabado. Solo vaciar la papelera pide un permiso a macOS. Se guardan por su nombre.
 enum GestureAction: String, Codable, CaseIterable {
     // Ventanas y aplicaciones
     case showDesktop, allApps, hideApp, hideOthers, quitApp
     // Abrir
     case openApp, openItem, openWeb, runShortcut
     // El Mac
-    case screenshotTools, darkMode, nightShift, keepAwake, sleepMac, wifi, ejectDisks, timeAndBattery, timer
+    case screenshotTools, darkMode, nightShift, keepAwake, sleepMac, wifi, ejectDisks, emptyTrash, timeAndBattery, timer
     // Sonido
     case muteMic, nextOutput, speakClipboard
     // Portapapeles y cuerda
@@ -30,7 +30,7 @@ enum GestureAction: String, Codable, CaseIterable {
     static var groups: [(title: String, actions: [GestureAction])] {
         [(t("Ventanas y aplicaciones", "Finestres i aplicacions", "Windows and Apps"), [.showDesktop, .allApps, .hideApp, .hideOthers, .quitApp]),
          (t("Abrir", "Obrir", "Open"), [.openApp, .openItem, .openWeb, .runShortcut]),
-         (t("El Mac", "El Mac", "The Mac"), [.screenshotTools, .darkMode, .nightShift, .keepAwake, .sleepMac, .wifi, .ejectDisks, .timeAndBattery, .timer]),
+         (t("El Mac", "El Mac", "The Mac"), [.screenshotTools, .darkMode, .nightShift, .keepAwake, .sleepMac, .wifi, .ejectDisks, .emptyTrash, .timeAndBattery, .timer]),
          (t("Sonido", "So", "Sound"), [.muteMic, .nextOutput, .speakClipboard]),
          (t("Portapapeles y cuerda", "Porta-retalls i corda", "Clipboard and Line"), [.plainText, .pickColor, .copyNewest, .floatNewest, .newNote])]
     }
@@ -53,6 +53,7 @@ enum GestureAction: String, Codable, CaseIterable {
         case .sleepMac: return t("Poner el Mac en reposo", "Posa el Mac en repòs", "Put the Mac to Sleep")
         case .wifi: return t("Activar o quitar el wifi", "Activa o treu el wifi", "Turn Wi-Fi On or Off")
         case .ejectDisks: return t("Expulsar los discos externos", "Expulsa els discos externs", "Eject External Disks")
+        case .emptyTrash: return t("Vaciar la papelera", "Buida la paperera", "Empty the Trash")
         case .timeAndBattery: return t("Ver la hora y la batería", "Mostra l’hora i la bateria", "Show the Time and Battery")
         case .timer: return t("Poner un temporizador…", "Posa un temporitzador…", "Start a Timer…")
         case .muteMic: return t("Silenciar el micrófono", "Silencia el micròfon", "Mute the Microphone")

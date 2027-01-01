@@ -18,6 +18,7 @@
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>© 2026 mr-d0nuT. Licencia MIT.</string>
+    <key>NSAppleEventsUsageDescription</key><string>One of your gestures empties the Trash, and only the Finder can do that. Corda always asks first.</string>
     <key>NSDesktopFolderUsageDescription</key><string>macOS saves screenshots there, and Corda hangs them as you take them.</string>
     <key>NSDocumentsFolderUsageDescription</key><string>You chose this folder for screenshots, and Corda hangs them as you take them.</string>
     <key>NSDownloadsFolderUsageDescription</key><string>You chose this folder for screenshots, and Corda hangs them as you take them.</string>

@@ -19,8 +19,9 @@ sed "s/__VERSION__/$version/g" instalador/Info.plist > "$app/Contents/Info.plist
 plutil -lint "$app/Contents/Info.plist"
 cp -R instalador/*.lproj "$app/Contents/Resources/"
 
+# Sin este permiso macOS ni siquiera preguntaría si Corda puede pedirle al Finder que vacíe la papelera.
 # Firma local, sin cuenta de desarrollador de Apple. Con un certificado, ponlo en FIRMA.
-codesign --force --options runtime --sign "${FIRMA:--}" "$app"
+codesign --force --options runtime --entitlements instalador/Corda.entitlements --sign "${FIRMA:--}" "$app"
 codesign --verify --strict "$app"
 
 ditto -c -k --norsrc --noextattr --keepParent "$app" dist/Corda.zip

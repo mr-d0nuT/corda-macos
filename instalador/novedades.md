@@ -1,12 +1,18 @@
-- **Graba tus propios gestos.** En «Gestos propios», haz un gesto en el trackpad con tres, cuatro o cinco dedos, o una cadena de hasta cuatro, repítelo y elige qué hace.
-- **Veintiséis funciones.** Ver el escritorio, abrir la aplicación, el archivo o la página que elijas, ejecutar un atajo, silenciar el micrófono, cambiar de altavoz, mantener el Mac despierto, poner un temporizador… Sin pedir permisos.
+- **Gestos propios también con dos dedos.** Encadena dos pasos o más: por ejemplo, dos toques, o un toque y deslizar hacia abajo. Alguno tiene que ser un toque, mantener o un círculo, para que no salte al desplazarte.
+- **Dibuja con un dedo.** Graba un símbolo como activador: ∞ + ✕ △ □ ☆ ♡.
+- **Vaciar la papelera,** una función nueva para tus gestos. Pregunta siempre antes de borrar y, la primera vez, macOS te pedirá que dejes a Corda usar el Finder.
+- **Las cadenas responden mejor.** Un gesto ya hecho no se pierde si enseguida haces otro.
 
 ## En català
 
-- **Grava els teus gestos.** A «Gestos propis», fes un gest al trackpad amb tres, quatre o cinc dits, o una cadena de fins a quatre, repeteix-lo i tria què fa.
-- **Vint-i-sis funcions.** Mostrar l’escriptori, obrir l’aplicació, el fitxer o la pàgina que triïs, executar una drecera, silenciar el micròfon, canviar d’altaveu, mantenir el Mac despert, posar un temporitzador… Sense demanar permisos.
+- **Gestos propis també amb dos dits.** Encadena dos passos o més: per exemple, dos tocs, o un toc i lliscar cap avall. Algun ha de ser un toc, mantenir o un cercle, perquè no salti en desplaçar-te.
+- **Dibuixa amb un dit.** Grava un símbol com a activador: ∞ + ✕ △ □ ☆ ♡.
+- **Buidar la paperera,** una funció nova per als teus gestos. Sempre pregunta abans d’esborrar i, la primera vegada, macOS et demanarà que deixis que Corda faci servir el Finder.
+- **Les cadenes responen millor.** Un gest ja fet no es perd si de seguida en fas un altre.
 
 ## In English
 
-- **Record your own gestures.** In “My Gestures”, make a gesture on the trackpad with three, four or five fingers, or a chain of up to four, repeat it and choose what it does.
-- **Twenty-six actions.** Show the desktop, open the app, file or page you choose, run a shortcut, mute the microphone, switch speakers, keep the Mac awake, start a timer… No permissions needed.
+- **Your own gestures with two fingers too.** Chain two or more steps: two taps, for example, or a tap and a swipe down. At least one has to be a tap, hold or circle, so it won’t go off while you scroll.
+- **Draw with one finger.** Record a symbol as the trigger: ∞ + ✕ △ □ ☆ ♡.
+- **Empty the Trash,** a new action for your gestures. It always asks before deleting and, the first time, macOS will ask you to let Corda use the Finder.
+- **Chains respond better.** A finished gesture is no longer lost if you make another one right after it.

@@ -32,7 +32,7 @@ struct PadArt {
         }
         context.restoreGState()
         guard fingers.isEmpty, trails.isEmpty, !hint.isEmpty else { return }
-        let text = Lettering(hint, .systemFont(ofSize: 13), theme.ink.copy(alpha: 0.55) ?? theme.ink, fitting: CGSize(width: pad.width - 60, height: 60))
+        let text = Lettering(hint, .systemFont(ofSize: 13), theme.ink.copy(alpha: 0.55) ?? theme.ink, fitting: CGSize(width: pad.width - 60, height: 80))
         text.draw(at: CGPoint(x: pad.midX - text.size.width / 2, y: pad.midY - text.size.height / 2))
     }
 
@@ -91,7 +91,10 @@ final class GestureWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var gesture: CustomGesture?
     private(set) var recorder: GestureRecorder
     private var detail: String?
-    private var trails: [Int32: [CGPoint]] = [:]
+    /// Por el orden en que se apoyaron los dedos y el número de cada uno.
+    private var trails: [[Int]: [CGPoint]] = [:]
+    private var landings = 0
+    private var fading: DispatchWorkItem?
     private var waiting: DispatchWorkItem?
     private var shortcutsLoaded = false
 
@@ -196,13 +199,21 @@ final class GestureWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         case .edge: break
         case .fingers(let fingers, let width, let height): draw(fingers, width, height)
         case .gesture(.began):
-            if waiting == nil { trails = [:] }
+            // Una cruz son dos rayas: la primera se queda un momento.
+            if waiting == nil, fading == nil { trails = [:] }
+            fading?.cancel()
+            fading = nil
+            landings += 1
             waiting?.cancel()
         case .gesture(.step(let step)):
             recorder.add(step)
             update()
             waitForMore()
         case .gesture(.other): waitForMore()
+        case .gesture(.scribble):
+            waitForMore()
+            guard recorder.attempt.isEmpty else { return }
+            update(t("Con un dedo solo valen estos dibujos, grandes y de una vez:\n\(Symbol.signs)", "Amb un dit només valen aquests dibuixos, grans i d’una tirada:\n\(Symbol.signs)", "With one finger only these drawings count, large and in one go:\n\(Symbol.signs)"))
         case .gesture(.unclear):
             waiting?.cancel()
             waiting = nil
@@ -214,9 +225,22 @@ final class GestureWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private func draw(_ fingers: [Touch], _ width: Double, _ height: Double) {
         pad.art.size = (width, height)
         pad.art.fingers = fingers
-        // Con uno o dos dedos se está moviendo el puntero por la ventana: no hace falta dejar rastro.
-        if fingers.count >= StepReader.fingers.lowerBound { for finger in fingers { trails[finger.id, default: []].append(CGPoint(x: finger.x, y: finger.y)) } }
+        for finger in fingers { trails[[landings, Int(finger.id)], default: []].append(CGPoint(x: finger.x, y: finger.y)) }
+        if fingers.isEmpty, waiting == nil, fading == nil, !trails.isEmpty { fade() }
         pad.art.trails = Array(trails.values)
+    }
+
+    private func fade() {
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.waiting == nil else { return }
+                self.fading = nil
+                self.trails = [:]
+                self.pad.art.trails = []
+            }
+        }
+        fading = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + StepReader.between + 0.1, execute: work)
     }
 
     private func waitForMore() {
@@ -235,6 +259,9 @@ final class GestureWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         case .nothing: break
         case .heard, .confirmed: update()
         case .different: update(t("No ha salido igual las dos veces. Empieza de nuevo.", "No ha sortit igual les dues vegades. Torna a començar.", "It wasn’t the same both times. Start over."))
+        case .everyday: update(t("Con dos dedos, eso ya lo haces al usar el Mac y saltaría sin querer. Encadena dos pasos o más, y que alguno sea un toque, mantener o un círculo.",
+                                 "Amb dos dits, això ja ho fas en fer servir el Mac i saltaria sense voler. Encadena dos passos o més, i que algun sigui un toc, mantenir o un cercle.",
+                                 "You already do that with two fingers all the time, so it would go off by accident. Chain two or more steps, with at least one tap, hold or circle."))
         }
         if recorder.stage == .done { onListen(false) }
     }
@@ -364,7 +391,7 @@ final class GestureWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         case .again: heading.stringValue = t("Repítelo para confirmarlo", "Repeteix-lo per confirmar-lo", "Repeat it to confirm")
         case .done: heading.stringValue = t("Gesto grabado. ¿Qué hace?", "Gest gravat. Què fa?", "Gesture recorded. What does it do?")
         }
-        pad.art.hint = recorder.stage == .done ? "" : t("Con tres, cuatro o cinco dedos", "Amb tres, quatre o cinc dits", "With three, four or five fingers")
+        pad.art.hint = recorder.stage == .done ? "" : t("Con tres, cuatro o cinco dedos,\nencadenando pasos con dos\no dibujando con uno:  \(Symbol.signs)", "Amb tres, quatre o cinc dits,\nencadenant passos amb dos\no dibuixant amb un:  \(Symbol.signs)", "With three, four or five fingers,\na chain of steps with two\nor a drawing with one:  \(Symbol.signs)")
         pad.art.steps = recorder.stage == .done ? recorder.steps : []
         if recorder.stage == .done { pad.art.fingers = [] }
         let shown = recorder.attempt.isEmpty ? recorder.steps : recorder.attempt
@@ -392,6 +419,19 @@ final class GestureWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         }
         if let other = known.first(where: { $0.steps == recorder.steps && $0.id != gesture?.id }) {
             return t("Ya lo usas para: \(other.summary). Si guardas, lo sustituye.", "Ja el fas servir per a: \(other.summary). Si deses, el substitueix.", "You already use it for: \(other.summary). Saving will replace it.")
+        }
+        if action == .emptyTrash {
+            return t("Siempre preguntará antes de borrar. La primera vez, macOS te pedirá además que dejes a Corda usar el Finder.",
+                     "Sempre preguntarà abans d’esborrar. La primera vegada, macOS et demanarà a més que deixis que Corda faci servir el Finder.",
+                     "It will always ask before deleting. The first time, macOS will also ask you to let Corda use the Finder.")
+        }
+        if recorder.steps.contains(where: { $0.fingers == 1 }) {
+            return t("Dibújalo grande y de una vez. Mientras dibujas, el puntero también se mueve.", "Dibuixa’l gran i d’una tirada. Mentre dibuixes, el punter també es mou.", "Draw it large and in one go. The pointer moves too while you draw.")
+        }
+        if SystemGestures.clash(recorder.steps.filter { $0.fingers == 2 }) {
+            return t("Con dos dedos, macOS hará además lo suyo: cada toque es un clic derecho, y al deslizar se desplaza lo de debajo. Los toques con cuatro o cinco están libres.",
+                     "Amb dos dits, macOS farà a més el que fa sempre: cada toc és un clic dret, i en lliscar es desplaça el que hi ha a sota. Els tocs amb quatre o cinc estan lliures.",
+                     "With two fingers, macOS will also do its usual thing: each tap is a right click, and swiping scrolls what’s below. Taps with four or five are free.")
         }
         if SystemGestures.clash(recorder.steps) {
             return t("macOS ya usa un gesto que empieza así, y ocurrirían las dos cosas. Los toques con cuatro o cinco dedos no chocan con nada.",
