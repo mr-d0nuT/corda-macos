@@ -22,6 +22,8 @@ namespace CordaWin
         public event Action QuitRequested;
         public event Action SettingsChanged;
         public event Action EdgesChanged;
+        /// <summary>Grabar un gesto, con null, o cambiar uno.</summary>
+        public event Action<CustomGesture> GestureRequested;
 
         public TrayIcon(Settings settings, StartupShortcut startup)
         {
@@ -52,14 +54,20 @@ namespace CordaWin
             menu.Opening += (s, e) => withWindows.Checked = startup.Enabled;
             menu.Items.Add(withWindows);
             ToolStripMenuItem edges = new ToolStripMenuItem();
-            EdgeMenu edgeMenu = new EdgeMenu(settings.Edges, () =>
+            void Changed()
             {
                 EdgesChanged?.Invoke();
                 SettingsChanged?.Invoke();
-            });
+            }
+            EdgeMenu edgeMenu = new EdgeMenu(settings.Edges, Changed);
             edgeMenu.Fill(edges, true);
             menu.Opening += (s, e) => edgeMenu.Fill(edges, Touchpad.IsPresent);
             menu.Items.Add(edges);
+            ToolStripMenuItem gestures = new ToolStripMenuItem();
+            GestureMenu gestureMenu = new GestureMenu(settings.Gestures, Changed, gesture => GestureRequested?.Invoke(gesture));
+            gestureMenu.Fill(gestures, true);
+            menu.Opening += (s, e) => gestureMenu.Fill(gestures, Touchpad.IsPresent);
+            menu.Items.Add(gestures);
             menu.Items.Add(LanguageMenu());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Item("Buscar actualizaciones", () => UpdateRequested?.Invoke()));

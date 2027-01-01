@@ -85,8 +85,26 @@ namespace CordaWin
             edges.LineRequested += window.Toggle;
             edges.LinePulled += window.Pull;
             edges.SearchRequested += () => window.OpenLine(true, true);
-            edges.Apply(settings.Edges);
-            tray.EdgesChanged += () => edges.Apply(settings.Edges);
+            edges.Runner.LineRequested += window.Run;
+            edges.Apply(settings.Edges, settings.Gestures);
+            tray.EdgesChanged += () => edges.Apply(settings.Edges, settings.Gestures);
+            GestureWindow recorder = null;
+            tray.GestureRequested += gesture =>
+            {
+                recorder?.Close();
+                Theme.Refresh();
+                GestureWindow opened = recorder = new GestureWindow(gesture, settings.Gestures);
+                opened.Listening += on => edges.Record(on ? opened : null);
+                opened.Saved += made =>
+                {
+                    CustomGesture.Save(settings.Gestures, made);
+                    edges.Apply(settings.Edges, settings.Gestures);
+                    storage.SaveSettings(settings);
+                };
+                opened.Closed += (s, e) => { if (recorder == opened) recorder = null; };
+                opened.Show();
+                opened.Activate();
+            };
             updates.SettingsChanged += () => storage.SaveSettings(settings);
             updates.InstallerStarted += app.Shutdown;
 

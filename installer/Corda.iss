@@ -1,7 +1,7 @@
 ﻿[Setup]
 AppId={{8E3C6C3A-4F92-4D90-9F5B-5B1E6E7D4A21}
 AppName=Corda
-AppVersion=2.5.0
+AppVersion=2.6.0
 AppPublisher=mr-d0nuT
 DefaultDirName={localappdata}\Programs\Corda
 DefaultGroupName=Corda

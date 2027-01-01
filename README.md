@@ -2,7 +2,7 @@
 
 **Tu portapapeles, tendido al sol.**
 
-Corda tiende en el borde superior de la pantalla las capturas que haces, los textos, enlaces, imágenes y archivos que copias, y los archivos que arrastras hasta ella. Acerca el ratón arriba y la cuerda baja; apártalo y se recoge. Para Windows 10 y 11, en castellano, catalán e inglés, y sin cuentas. Además, si quieres, convierte los bordes del panel táctil en mandos de volumen y luz, o en la forma de bajar y subir la cuerda.
+Corda tiende en el borde superior de la pantalla las capturas que haces, los textos, enlaces, imágenes y archivos que copias, y los archivos que arrastras hasta ella. Acerca el ratón arriba y la cuerda baja; apártalo y se recoge. Para Windows 10 y 11, en castellano, catalán e inglés, y sin cuentas. Además, si quieres, convierte los bordes del panel táctil en mandos de volumen y luz, o en la forma de bajar y subir la cuerda, y te deja grabar tus propios gestos para abrir una aplicación, ver el escritorio y dos docenas de cosas más.
 
 ![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
 
@@ -92,6 +92,20 @@ Para que no salte sin querer, solo cuenta un dedo solo, que empiece en la franja
 
 Hace falta un panel táctil de precisión, como el de casi todos los portátiles con Windows 10 u 11. La luz solo se regula en la pantalla del portátil. Si tu portátil ya trae gestos propios en los bordes, usa unos u otros.
 
+## Tus propios gestos
+
+En el menú del icono, «Gestos propios › Grabar un gesto…». Haz el gesto en el panel táctil, repítelo para confirmarlo y elige qué hace. Vale con tres, cuatro o cinco dedos: un toque, mantener y soltar, deslizar en cualquier dirección o con esquinas (abajo y a la derecha), un círculo, juntar o separar. Y puedes encadenar hasta cuatro: por ejemplo, dos toques con cinco dedos.
+
+| | |
+| :--- | :--- |
+| Ventanas | Minimizar todo y ver el escritorio, menú Inicio, minimizar la de delante o las demás, cerrarla |
+| Abrir y teclear | La aplicación, el archivo, la carpeta o la página web que elijas, o pulsar un atajo de teclado |
+| El equipo | Recortar la pantalla, claro u oscuro, ajustes rápidos, mantenerlo despierto, suspender, wifi, expulsar memorias USB, hora y batería, temporizador |
+| Sonido | Silenciar el micrófono, cambiar de altavoz o auriculares, leer en voz alta lo copiado |
+| Portapapeles y cuerda | Quitar el formato, copiar el color que hay bajo el puntero, copiar o dejar flotando lo último colgado, escribir una nota |
+
+Con uno o dos dedos no se puede, porque saltaría al usar el equipo con normalidad. Tampoco cuenta mientras escribes, con un botón pulsado o con la palma apoyada. Windows ya usa muchos gestos de tres y cuatro dedos: si coincide, la ventana te avisa. Los de cinco dedos están libres, si tu panel los distingue.
+
 ## Qué se guarda y qué no
 
 - **Todo lo que cuelga se queda** hasta que lo descuelgas, también al reiniciar, y no hay un máximo.
@@ -132,6 +146,9 @@ Cada cambio en `main` pasa las pruebas, genera el instalador, lo publica en Rele
 | `EdgeGestures.cs`, `EdgeSettings.cs` | Reconocer los gestos de los bordes del panel táctil y descartar lo demás |
 | `Touchpad.cs`, `SystemLevels.cs` | Leer los dedos; volumen, luz de la pantalla y órdenes de Windows |
 | `EdgeControls.cs`, `EdgeMenu.cs`, `LevelPanel.cs` | Qué cambia cada gesto, sus opciones y el aviso en pantalla |
+| `GestureSteps.cs` | Entender los gestos grabados, encadenarlos y guardarlos |
+| `GestureActions.cs`, `GestureRunner.cs` | Las funciones que puede hacer un gesto, y cómo se hacen |
+| `GestureWindow.cs`, `GestureMenu.cs` | La ventana para grabarlos y su menú |
 | `Storage.cs`, `TextRecognizer.cs`, `Pictures.cs` | Datos en disco, OCR e imágenes |
 | `Updater.cs`, `UpdateNotice.cs` | Buscar, comprobar e instalar versiones nuevas, y el aviso |
 | `Texts.cs` | Los textos en catalán y en inglés. Si falta uno, las pruebas fallan |

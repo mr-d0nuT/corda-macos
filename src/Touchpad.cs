@@ -7,7 +7,7 @@ using System.Windows.Interop;
 namespace CordaWin
 {
     /// <summary>
-    /// Lee los dedos de un panel táctil de precisión y avisa de los gestos de los bordes. Sin nadie
+    /// Lee los dedos de un panel táctil de precisión y avisa de los gestos de los bordes y de los grabados. Sin nadie
     /// tocándolo no gasta nada: es Windows quien avisa. Los paneles antiguos, que se presentan como un
     /// ratón, no dicen dónde están los dedos, y ahí no se puede.
     /// </summary>
@@ -31,6 +31,7 @@ namespace CordaWin
             public ushort CountSlot;
             public double MinX, MinY, SpanX, SpanY, Width, Height;
             public EdgeGestures Gestures;
+            public StepReader Steps;
             public readonly FingerFrames Frames = new FingerFrames();
         }
 
@@ -39,7 +40,13 @@ namespace CordaWin
         private readonly Stopwatch _clock = Stopwatch.StartNew();
         private HwndSource _window;
         private EdgeSettings _settings = new EdgeSettings();
+        private bool _wantsSteps, _wantsFingers;
         private double _typedAt = double.NegativeInfinity;
+
+        /// <summary>Para los gestos grabados.</summary>
+        public event Action<StepEvent> StepRead;
+        /// <summary>Dónde está cada dedo, para enseñarlo mientras se graba, y lo que mide el panel.</summary>
+        public event Action<List<Finger>, double, double> FingersMoved;
 
         public Touchpad(Action<EdgeEvent> onEvent) => _onEvent = onEvent;
 
@@ -74,12 +81,15 @@ namespace CordaWin
 
         // ---------------------------------------------------------------- encender y apagar
 
-        public void Apply(EdgeSettings settings)
+        /// <param name="steps">Hay gestos grabados que reconocer.</param>
+        /// <param name="fingers">Se está grabando uno.</param>
+        public void Apply(EdgeSettings settings, bool steps, bool fingers)
         {
-            _settings = settings;
+            (_settings, _wantsSteps, _wantsFingers) = (settings, steps || fingers, fingers);
             foreach (Pad pad in _pads.Values) pad?.Gestures.Use(settings);
-            if (settings.Enabled && _window == null) Listen();
-            else if (!settings.Enabled) Dispose();
+            bool needed = settings.Enabled || steps || fingers;
+            if (needed && _window == null) Listen();
+            else if (!needed) Dispose();
         }
 
         private void Listen()
@@ -137,6 +147,9 @@ namespace CordaWin
                 List<Finger> fingers = Fingers(pad, report);
                 if (fingers == null) continue;
                 foreach (EdgeEvent e in pad.Gestures.Feed(fingers, _clock.Elapsed.TotalSeconds)) _onEvent(e);
+                if (_wantsFingers) FingersMoved?.Invoke(fingers, pad.Width, pad.Height);
+                if (!_wantsSteps) continue;
+                foreach (StepEvent e in pad.Steps.Feed(fingers, _clock.Elapsed.TotalSeconds)) StepRead?.Invoke(e);
             }
         }
 
@@ -200,7 +213,8 @@ namespace CordaWin
                 else if (v.Usage == Y) (pad.MinY, pad.SpanY, pad.Height) = (v.LogicalMin, span, length > 0 ? length : 65);
             }
             if (pad.FingerSlots.Count == 0 || pad.SpanY == 0) return null;
-            pad.Gestures = new EdgeGestures(_settings, pad.Width, pad.Height) { IsBusy = IsBusy };
+            pad.Gestures = new EdgeGestures(_settings, pad.Width, pad.Height) { IsBusy = () => IsBusy() || _settings.NeedsKey && GetAsyncKeyState(Shift) >= 0 };
+            pad.Steps = new StepReader { IsBusy = IsBusy };
             return pad;
         }
 
@@ -235,11 +249,9 @@ namespace CordaWin
             }
         }
 
-        private bool IsBusy()
-        {
-            const int shift = 0x10;
-            return _clock.Elapsed.TotalSeconds - _typedAt < 0.4 || Native.IsMouseButtonDown() || _settings.NeedsKey && GetAsyncKeyState(shift) >= 0;
-        }
+        private const int Shift = 0x10;
+
+        private bool IsBusy() => _clock.Elapsed.TotalSeconds - _typedAt < 0.4 || Native.IsMouseButtonDown();
 
         // ---------------------------------------------------------------- Windows
 

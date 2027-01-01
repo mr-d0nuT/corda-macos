@@ -42,14 +42,30 @@ namespace CordaWin
             set => WithVolume(volume => { volume.SetMute(value == true, Guid.Empty); return (bool?)true; });
         }
 
+        /// <summary>Null si no hay micrófono.</summary>
+        public static bool? MicrophoneMuted
+        {
+            get => WithVolume(volume => { volume.GetMute(out bool muted); return (bool?)muted; }, 1);
+            set => WithVolume(volume => { volume.SetMute(value == true, Guid.Empty); return (bool?)true; }, 1);
+        }
+
+        /// <summary>Por dónde suena el equipo, también en las llamadas.</summary>
+        public static void UseOutput(string id)
+        {
+            object policy = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9"), true));
+            try { for (int role = 0; role < 3; role++) ((IPolicyConfig)policy).SetDefaultEndpoint(id, role); }
+            finally { Marshal.ReleaseComObject(policy); }
+        }
+
         /// <summary>Se pregunta cada vez por la salida de sonido: puede haberse conectado unos auriculares.</summary>
-        private static T? WithVolume<T>(Func<IAudioEndpointVolume, T?> use) where T : struct
+        /// <param name="flow">0 para lo que suena y 1 para lo que escucha.</param>
+        private static T? WithVolume<T>(Func<IAudioEndpointVolume, T?> use, int flow = 0) where T : struct
         {
             object enumerator = null, device = null, volume = null;
             try
             {
                 enumerator = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"), true));
-                ((IMMDeviceEnumerator)enumerator).GetDefaultAudioEndpoint(0, 1, out IMMDevice output);
+                ((IMMDeviceEnumerator)enumerator).GetDefaultAudioEndpoint(flow, 1, out IMMDevice output);
                 device = output;
                 output.Activate(typeof(IAudioEndpointVolume).GUID, 1, IntPtr.Zero, out volume);
                 return use((IAudioEndpointVolume)volume);
@@ -77,6 +93,23 @@ namespace CordaWin
         private interface IMMDevice
         {
             void Activate(in Guid id, int context, IntPtr parameters, [MarshalAs(UnmanagedType.IUnknown)] out object result);
+        }
+
+        /// <summary>Windows no publica cómo se cambia de salida; es lo que usa su propio panel de sonido.</summary>
+        [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IPolicyConfig
+        {
+            void GetMixFormat();
+            void GetDeviceFormat();
+            void ResetDeviceFormat();
+            void SetDeviceFormat();
+            void GetProcessingPeriod();
+            void SetProcessingPeriod();
+            void GetShareMode();
+            void SetShareMode();
+            void GetPropertyValue();
+            void SetPropertyValue();
+            void SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
         }
 
         [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -164,22 +197,30 @@ namespace CordaWin
     /// <summary>Órdenes que ya sabe hacer Windows.</summary>
     internal static class SystemCommand
     {
-        private const byte NextTrack = 0xB0, PreviousTrack = 0xB1, PlayPause = 0xB3, WindowsKey = 0x5B, Tab = 0x09;
-        private const uint KeyUp = 2, SysCommand = 0x0112;
+        private const byte NextTrack = 0xB0, PreviousTrack = 0xB1, PlayPause = 0xB3, WindowsKey = 0x5B, Tab = 0x09, Shift = 0x10, Home = 0x24;
+        private const uint Extended = 1, KeyUp = 2, SysCommand = 0x0112;
 
         public static void Next() => Press(NextTrack);
         public static void Previous() => Press(PreviousTrack);
         public static void TogglePlayback() => Press(PlayPause);
         public static void TaskView() => Press(WindowsKey, Tab);
+        public static void ShowDesktop() => Press(WindowsKey, (byte)'D');
+        public static void StartMenu() => Press(WindowsKey);
+        public static void MinimizeOthers() => Press(WindowsKey, Home);
+        public static void QuickSettings() => Press(WindowsKey, (byte)'A');
+        public static void Snip() => Press(WindowsKey, Shift, (byte)'S');
         public static void Lock() => LockWorkStation();
         public static void ScreenSaver() => DefWindowProc(GetDesktopWindow(), SysCommand, new IntPtr(0xF140), IntPtr.Zero);
         public static void SleepScreen() => DefWindowProc(GetDesktopWindow(), SysCommand, new IntPtr(0xF170), new IntPtr(2));
 
-        private static void Press(params byte[] keys)
+        public static void Press(params byte[] keys)
         {
-            foreach (byte key in keys) keybd_event(key, 0, 0, UIntPtr.Zero);
-            for (int i = keys.Length - 1; i >= 0; i--) keybd_event(keys[i], 0, KeyUp, UIntPtr.Zero);
+            foreach (byte key in keys) keybd_event(key, 0, Kind(key), UIntPtr.Zero);
+            for (int i = keys.Length - 1; i >= 0; i--) keybd_event(keys[i], 0, Kind(keys[i]) | KeyUp, UIntPtr.Zero);
         }
+
+        /// <summary>Las flechas y sus vecinas: sin esto, Windows las toma por las del teclado numérico.</summary>
+        private static uint Kind(byte key) => key >= 0x21 && key <= 0x2E || key == WindowsKey ? Extended : 0;
 
         [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
         [DllImport("user32.dll")] private static extern bool LockWorkStation();

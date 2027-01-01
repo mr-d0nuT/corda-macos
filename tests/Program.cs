@@ -74,6 +74,14 @@ namespace CordaWin.Tests
                 Run("Bajada con el panel, la cuerda se queda, también a pantalla completa", PulledLineStays);
                 Run("El menú de los bordes funciona entero en los tres idiomas", EdgeMenuWorks);
                 Run("El aviso de nivel se dibuja", LevelIsDrawn);
+                Run("Cada gesto de tres dedos o más se entiende", StepsAreUnderstood);
+                Run("Usar el panel táctil con normalidad no es un gesto", NormalUseIsNoGesture);
+                Run("Los gestos se encadenan, se graban dos veces y se guardan", GesturesChainAndSurvive);
+                Run("Avisa si Windows ya usa ese gesto", WarnsAboutWindowsGestures);
+                Run("Hay más de veinte funciones y todas se pueden elegir", ActionsAreComplete);
+                Run("La ventana graba un gesto y lo guarda", GestureWindowRecords);
+                Run("El menú de los gestos apaga, cambia y borra", GestureMenuWorks);
+                Run("Las funciones hacen lo suyo", ActionsRun);
                 Run("Arrancar con Windows se activa y se quita", StartsWithWindows);
                 Run("Una prenda se cambia de sitio, y al cruzar el nudo se fija", PlaceMovesGarment);
                 Run("Al arrastrar una prenda las demás le hacen sitio", CarryAlongTheLine);
@@ -844,17 +852,18 @@ namespace CordaWin.Tests
             }
         }
 
+        /// <summary>Deja trabajar a las ventanas un rato.</summary>
+        private static void Wait(double seconds)
+        {
+            System.Windows.Threading.DispatcherFrame frame = new System.Windows.Threading.DispatcherFrame();
+            System.Windows.Threading.DispatcherTimer timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
+            timer.Tick += (s, e) => { timer.Stop(); frame.Continue = false; };
+            timer.Start();
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
+        }
+
         private static void PulledLineStays()
         {
-            void Wait(double seconds)
-            {
-                System.Windows.Threading.DispatcherFrame frame = new System.Windows.Threading.DispatcherFrame();
-                System.Windows.Threading.DispatcherTimer timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
-                timer.Tick += (s, e) => { timer.Stop(); frame.Continue = false; };
-                timer.Start();
-                System.Windows.Threading.Dispatcher.PushFrame(frame);
-            }
-
             using SystemMessages messages = new SystemMessages();
             Clothesline line = new Clothesline();
             line.Hang(new Garment { Kind = GarmentKind.Note, Title = "nota", Text = "nota" }, null, null);
@@ -872,6 +881,295 @@ namespace CordaWin.Tests
             Wait(0.8);
             Equal(false, window.IsLineOpen || window.IsVisible);
             window.Close();
+        }
+
+        /// <summary>Una mano sobre un panel de 120 × 75 mm, a cien fotogramas por segundo.</summary>
+        private sealed class WholeHand
+        {
+            private static readonly (double X, double Y)[] Offsets = { (0, 0), (16, 5), (32, 3), (47, -6), (-14, -12) };
+            public readonly StepReader Reader = new StepReader();
+            private readonly List<StepEvent> _events = new List<StepEvent>();
+            private double _now = 10;
+
+            /// <param name="spread">Cuánto se separan al final, de 1 en adelante, o se juntan, de 1 hacia abajo.</param>
+            /// <returns>Lo entendido: el gesto, «otra cosa» o «?».</returns>
+            public string Move(int fingers, double time, double spread, bool palm, params (double X, double Y)[] route)
+            {
+                int frames = Math.Max(3, (int)(time * 100));
+                for (int frame = 0; frame <= frames; frame++)
+                {
+                    double part = (double)frame / frames * (route.Length - 1), scale = 1 + (spread - 1) * frame / frames;
+                    int leg = Math.Min((int)part, Math.Max(0, route.Length - 2)), next = Math.Min(leg + 1, route.Length - 1);
+                    double x = route[leg].X + (route[next].X - route[leg].X) * (part - leg), y = route[leg].Y + (route[next].Y - route[leg].Y) * (part - leg);
+                    // No se apoyan ni se levantan todos a la vez, y tiemblan un poco.
+                    int down = Math.Min(fingers, Math.Min(1 + frame, 1 + frames - frame));
+                    List<Finger> hand = new List<Finger>();
+                    for (int i = 0; i < down; i++)
+                        hand.Add(new Finger(i, x + 16 + (Offsets[i].X - 16) * scale + 0.15 * Math.Sin(_now * 90 + i), y + Offsets[i].Y * scale, palm && i == 0));
+                    Feed(hand);
+                }
+                Feed(new List<Finger>());
+                return Said();
+            }
+
+            public string Move(int fingers, double time, params (double X, double Y)[] route) => Move(fingers, time, 1, false, route);
+
+            public void Feed(List<Finger> fingers)
+            {
+                _now += 0.01;
+                _events.AddRange(Reader.Feed(fingers, _now));
+            }
+
+            public string Said()
+            {
+                string said = string.Join(" ", _events.Where(e => e.Kind != StepEventKind.Began)
+                    .Select(e => e.Kind == StepEventKind.Step ? e.Step.ToString() : e.Kind == StepEventKind.Other ? "otra cosa" : "?"));
+                _events.Clear();
+                return said;
+            }
+
+            public static (double, double)[] Circle(int sign) => Enumerable.Range(0, 25)
+                .Select(i => (45 + 14 * Math.Cos(sign * i / 24.0 * 2 * Math.PI), 40 + 14 * Math.Sin(sign * i / 24.0 * 2 * Math.PI))).ToArray();
+        }
+
+        private static void StepsAreUnderstood()
+        {
+            WholeHand hand = new WholeHand();
+            for (int fingers = 3; fingers <= 5; fingers++)
+            {
+                Equal(fingers + ":tap", hand.Move(fingers, 0.12, (40, 40)));
+                Equal(fingers + ":hold", hand.Move(fingers, 0.9, (40, 40)));
+                Equal(fingers + ":D", hand.Move(fingers, 0.3, (40, 60), (40, 25)));
+                Equal(fingers + ":R", hand.Move(fingers, 0.3, (30, 40), (62, 44)));    // un poco torcido también vale
+                Equal(fingers + ":DR", hand.Move(fingers, 0.6, (40, 62), (40, 30), (70, 30)));
+                Equal(fingers + ":UD", hand.Move(fingers, 0.6, (40, 30), (40, 60), (40, 30)));
+                Equal(fingers + ":ccw", hand.Move(fingers, 0.8, WholeHand.Circle(1)));
+                Equal(fingers + ":cw", hand.Move(fingers, 0.8, WholeHand.Circle(-1)));
+                Equal(fingers + ":spread", hand.Move(fingers, 0.5, 2.2, false, (40, 40)));
+                Equal(fingers + ":pinch", hand.Move(fingers, 0.5, 0.3, false, (40, 40)));
+            }
+        }
+
+        private static void NormalUseIsNoGesture()
+        {
+            WholeHand hand = new WholeHand();
+            Equal("otra cosa", hand.Move(1, 0.12, (40, 40)));
+            Equal("otra cosa", hand.Move(1, 0.5, (20, 20), (80, 60)));
+            Equal("otra cosa", hand.Move(2, 0.4, (40, 60), (40, 20)));
+            Equal("otra cosa", hand.Move(2, 1, WholeHand.Circle(1)));
+            Equal("?", hand.Move(4, 0.12, 1, true, (40, 40)));              // con la palma apoyada
+            Equal("?", hand.Move(3, 0.47, (40, 40)));                        // ni toque ni mantener
+            Equal("?", hand.Move(3, 0.3, (20, 20), (50, 50)));               // en diagonal no está claro
+            hand.Reader.IsBusy = () => true;
+            Equal("?", hand.Move(4, 0.12, (40, 40)));                        // escribiendo o con un botón pulsado
+            // Se dice enseguida, para no dejar esperando a un gesto ya hecho, y una sola vez.
+            for (int i = 0; i < 14; i++) hand.Feed(new List<Finger> { new Finger(1, 40, 40) });
+            Equal("otra cosa", hand.Said());
+            for (int i = 0; i < 50; i++) hand.Feed(new List<Finger> { new Finger(1, 40, 40) });
+            hand.Feed(new List<Finger>());
+            Equal("", hand.Said());
+        }
+
+        private static void GesturesChainAndSurvive()
+        {
+            GestureStep tap = GestureStep.Parse("4:tap")[0], down = GestureStep.Parse("3:D")[0], hold = GestureStep.Parse("5:hold")[0];
+            GestureChain chain = new GestureChain();
+            chain.Use(new[] { "4:tap", "4:tap 4:tap", "4:tap 3:D", "5:hold 3:D" }.Select(GestureStep.Parse));
+            Equal(GestureChain.Wait, chain.Add(tap));       // podría ser el doble
+            Equal(0, chain.Settle());
+            Equal(GestureChain.None, chain.Settle());
+            Equal(GestureChain.Wait, chain.Add(tap));
+            Equal(1, chain.Add(tap));                       // nada más largo: no hay que esperar
+            Equal(GestureChain.Wait, chain.Add(tap));
+            Equal(2, chain.Add(down));
+            Equal(GestureChain.None, chain.Add(down));
+            Equal(GestureChain.Wait, chain.Add(hold));
+            Equal(GestureChain.None, chain.Settle());       // a medias no es nada
+            Equal(GestureChain.Wait, chain.Add(hold));
+            Equal(GestureChain.Wait, chain.Add(tap));       // lo de antes no encajaba, pero esto empieza otro
+            Equal(2, chain.Add(down));
+
+            GestureRecorder recorder = new GestureRecorder();
+            Equal(GestureRecorder.Outcome.Nothing, recorder.Settle());
+            recorder.Add(tap);
+            recorder.Add(down);
+            Equal(GestureRecorder.Outcome.Heard, recorder.Settle());
+            recorder.Add(tap);
+            Equal(GestureRecorder.Outcome.Different, recorder.Settle());
+            Equal(GestureRecorder.Stage.First, recorder.Now);
+            for (int i = 0; i < 2; i++) { recorder.Add(tap); recorder.Add(down); recorder.Settle(); }
+            Equal(GestureRecorder.Stage.Done, recorder.Now);
+            Equal("4:tap 3:D", string.Join(" ", recorder.Steps));
+
+            foreach (string bad in new[] { null, "", "2:tap", "6:tap", "3:", "3:DX", "3", "4:tap 9:D" }) Equal(0, GestureStep.Parse(bad).Length);
+
+            Storage storage = new Storage(Path.Combine(_folder, "gestos"));
+            Settings settings = storage.LoadSettings();
+            CustomGesture.Save(settings.Gestures, new CustomGesture { Steps = "4:tap 4:tap", Action = "ShowDesktop" });
+            CustomGesture.Save(settings.Gestures, new CustomGesture { Steps = "5:DR", Action = "OpenWeb", Detail = "https://example.com/", Enabled = false });
+            CustomGesture.Save(settings.Gestures, new CustomGesture { Steps = "5:tap", Action = "Volar" });
+            storage.SaveSettings(settings);
+            List<CustomGesture> back = storage.LoadSettings().Gestures;
+            Equal(3, back.Count);
+            Equal("True,True,False", string.Join(",", back.Select(g => g.IsKnown())));   // lo de otra versión no estropea el resto
+            Equal("Abrir https://example.com/", back[1].Summary());
+            Equal(false, back[1].Enabled);
+            // El mismo gesto no puede hacer dos cosas.
+            CustomGesture.Save(back, new CustomGesture { Steps = "4:tap 4:tap", Action = "Wifi" });
+            Equal("OpenWeb,Volar,Wifi", string.Join(",", back.Select(g => g.Action)));
+        }
+
+        private static void WarnsAboutWindowsGestures()
+        {
+            bool Clash(string steps, int? setting) => SystemGestures.Clash(GestureStep.Parse(steps), _ => setting);
+            Equal(true, Clash("3:tap", null));
+            Equal(true, Clash("5:tap 4:D", 1));
+            Equal(false, Clash("3:tap 4:D", 0));
+            Equal(false, Clash("5:tap 5:DR 5:cw", null));
+            Equal(false, Clash("3:hold", null));
+        }
+
+        private static void ActionsAreComplete()
+        {
+            List<GestureAction> listed = GestureActions.Groups().SelectMany(g => g.Actions).ToList();
+            Equal(Enum.GetValues<GestureAction>().Length, listed.Distinct().Count());
+            Equal(listed.Count, listed.Distinct().Count());
+            Equal(true, listed.Count > 20);
+            Equal(listed.Count, listed.Select(GestureActions.Title).Distinct().Count());
+            Equal("https://example.com/a", GestureActions.WebAddress(" example.com/a "));
+            Equal("http://localhost:8080/", GestureActions.WebAddress("http://localhost:8080"));
+            foreach (string bad in new[] { null, "", "hola", "file:///c:/a.exe", "javascript:alert(1)", "dos palabras.com" }) Equal(null, GestureActions.WebAddress(bad));
+            Equal("#FF8000", GestureRunner.Hex(0x000080FF));
+            Equal("17,16,83", string.Join(",", GestureRunner.Keys("17,16,83")));
+            Equal("{0.0.0}.{abc}", GestureRunner.ShortId(@"\\?\SWD#MMDEVAPI#{0.0.0}.{abc}#{e6327cad}"));
+        }
+
+        private static void GestureWindowRecords()
+        {
+            // Como en la aplicación: lo que se espera termina en el hilo de las ventanas.
+            SynchronizationContext before = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+            List<bool> listening = new List<bool>();
+            CustomGesture saved = null;
+            GestureWindow window = new GestureWindow(null, new List<CustomGesture>());
+            window.Listening += listening.Add;
+            window.Saved += g => saved = g;
+            window.Show();
+            void DoIt()
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    window.Handle(new StepEvent(StepEventKind.Began));
+                    window.HandleFingers(new List<Finger> { new Finger(1, 40, 40), new Finger(2, 60, 42), new Finger(3, 80, 40) }, 120, 75);
+                    window.HandleFingers(new List<Finger> { new Finger(1, 45, 30), new Finger(2, 65, 32), new Finger(3, 85, 30) }, 120, 75);
+                    window.Handle(new StepEvent(StepEventKind.Step, new GestureStep(5, GestureStep.Tap)));
+                }
+                Wait(GestureRecorder.Pause + 0.4);
+            }
+            DoIt();
+            Equal(GestureRecorder.Stage.Again, window.Recorder.Now);
+            DoIt();
+            Equal(GestureRecorder.Stage.Done, window.Recorder.Now);
+            Equal("True,False", string.Join(",", listening));    // grabado, deja de escuchar
+            Equal(false, window.CanSave);                          // falta elegir qué hace
+            window.Choose(GestureAction.OpenWeb);
+            Equal(false, window.CanSave);                          // falta la dirección
+            window.Choose(GestureAction.PressKeys);
+            Equal(false, window.CanSave);
+            window.Choose(GestureAction.OpenApp);
+            Wait(0.3);
+            Equal(false, window.CanSave);
+            window.Choose(GestureAction.Timer);
+            Equal(true, window.CanSave);
+            window.Save();
+            Equal("5:tap 5:tap", saved.Steps);
+            Equal("Timer", saved.Action);
+            Equal("5", saved.Detail);
+            Equal(false, window.IsVisible);
+
+            // Al volver a abrirlo está todo como se dejó.
+            window = new GestureWindow(new CustomGesture { Id = saved.Id, Steps = "5:tap", Action = "PressKeys", Detail = "91,16,83", DetailName = "Win + Mayús + S" }, new List<CustomGesture> { saved });
+            window.Saved += g => saved = g;
+            window.Show();
+            Wait(0.1);
+            Equal(true, window.CanSave);
+            window.Save();
+            Equal("91,16,83 Win + Mayús + S", saved.Detail + " " + saved.DetailName);
+            SynchronizationContext.SetSynchronizationContext(before);
+        }
+
+        private static void GestureMenuWorks()
+        {
+            List<CustomGesture> gestures = new List<CustomGesture>
+            {
+                new CustomGesture { Steps = "5:tap", Action = "Wifi" }, new CustomGesture { Steps = "5:D", Action = "Volar" }, new CustomGesture { Steps = "4:tap", Action = "DarkMode" }
+            };
+            int changes = 0;
+            List<CustomGesture> edited = new List<CustomGesture>();
+            GestureMenu menu = new GestureMenu(gestures, () => changes++, edited.Add);
+            using (System.Windows.Forms.ToolStripMenuItem holder = new System.Windows.Forms.ToolStripMenuItem())
+            {
+                List<System.Windows.Forms.ToolStripMenuItem> Items(System.Windows.Forms.ToolStripMenuItem of) => of.DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().ToList();
+                menu.Fill(holder, false);
+                Equal(3, Items(holder).Count);                     // grabar y los dos que se entienden
+                Items(holder)[0].PerformClick();
+                Items(Items(holder)[1])[1].PerformClick();
+                Equal(true, edited.Count == 2 && edited[0] == null && edited[1] == gestures[0]);
+                Items(Items(holder)[1])[0].PerformClick();
+                Equal(false, gestures[0].Enabled);
+                Items(Items(holder)[1])[2].PerformClick();
+                Equal("Volar,DarkMode", string.Join(",", gestures.Select(g => g.Action)));
+                Equal(2, changes);
+                gestures.Clear();
+                menu.Fill(holder, false);
+                Equal(false, holder.Enabled);
+            }
+        }
+
+        /// <summary>Las que se pueden probar sin dejar el equipo de otra manera.</summary>
+        private static void ActionsRun()
+        {
+            List<string> notices = new List<string>();
+            List<GestureAction> forLine = new List<GestureAction>();
+            using (GestureRunner runner = new GestureRunner())
+            {
+                runner.Noticed += (notice, seconds) => notices.Add(notice.Text);
+                runner.LineRequested += forLine.Add;
+                string Do(GestureAction action, string detail = null, string name = null)
+                {
+                    notices.Clear();
+                    runner.Run(new CustomGesture { Steps = "5:tap", Action = action.ToString(), Detail = detail, DetailName = name });
+                    return string.Join("|", notices);
+                }
+                Equal(true, Do(GestureAction.TimeAndBattery).Length > 3);
+                Equal("El equipo no se dormirá. Repite el gesto para quitarlo.", Do(GestureAction.KeepAwake));
+                Equal("El equipo ya puede dormirse", Do(GestureAction.KeepAwake));
+                Equal("10 minutos", Do(GestureAction.Timer, "10"));
+                Equal("Temporizador quitado", Do(GestureAction.Timer, "10"));
+                Equal("Ya no está: informe.pdf", Do(GestureAction.OpenItem, @"Z:\no\informe.pdf", "informe.pdf"));
+                Equal(1, notices.Count);
+                Do(GestureAction.NewNote);
+                Equal(GestureAction.NewNote, forLine.Single());
+
+                System.Windows.Forms.DataObject rich = new System.Windows.Forms.DataObject();
+                rich.SetData(System.Windows.Forms.DataFormats.Rtf, @"{\rtf1 \b hola}");
+                rich.SetText("hola");
+                System.Windows.Forms.Clipboard.SetDataObject(rich, true, 5, 60);
+                Equal("Sin formato, listo para pegar", Do(GestureAction.PlainText));
+                Equal(false, System.Windows.Forms.Clipboard.ContainsText(System.Windows.Forms.TextDataFormat.Rtf));
+                Equal("hola", System.Windows.Forms.Clipboard.GetText());
+                Equal(true, Regex.IsMatch(Do(GestureAction.CopyColor), "^#[0-9A-F]{6}  copiado$"));
+
+                object Light() => Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) ?? 1;
+                object before = Light();
+                Do(GestureAction.DarkMode);
+                Equal(false, before.Equals(Light()));
+                Do(GestureAction.DarkMode);
+                Equal(before, Light());
+            }
+            Task<List<(string Name, string Id)>> apps = GestureRunner.InstalledApps();
+            Equal(true, apps.Wait(30000));
+            Equal(true, apps.Result.Count > 5 && apps.Result.All(a => a.Name.Length > 0 && a.Id.Length > 0));
         }
 
         private static void EdgeMenuWorks()

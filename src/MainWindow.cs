@@ -597,6 +597,30 @@ namespace CordaWin
             Native.Raise(new WindowInteropHelper(this).Handle);
         }
 
+        /// <summary>Lo que un gesto grabado hace con la cuerda.</summary>
+        public void Run(GestureAction action)
+        {
+            if (action == GestureAction.NewNote)
+            {
+                NoteEditor editor = new NoteEditor("");
+                if (editor.ShowDialog() != true || editor.EditedText.Trim().Length == 0) return;
+                string text = editor.EditedText.Trim();
+                Hang(new Garment { Kind = GarmentKind.Note, Title = Intake.FirstLine(text), Text = text });
+                OpenLine(false, false, 2.5);
+                return;
+            }
+            Garment newest = _line.Newest;
+            if (action == GestureAction.FloatNewest && newest != null && newest.Kind != GarmentKind.File)
+            {
+                new FloatingWindow(newest).Show();
+                return;
+            }
+            OpenLine(false, false, 2);    // que se vea de qué se trata
+            if (newest == null) _canvas.ShowMessage(T("No hay nada colgado"));
+            else if (action == GestureAction.CopyNewest) Copy(newest);
+            else _canvas.ShowMessage(T("Los archivos no pueden flotar"));
+        }
+
         /// <summary>Se puede cambiar en las pruebas para no poner nada a pantalla completa.</summary>
         internal Func<bool> IsCovered = Native.IsFullScreenBusy;
 

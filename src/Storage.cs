@@ -18,6 +18,7 @@ namespace CordaWin
         /// <summary>Las capturas no se quedan en su carpeta: el archivo se guarda en la de Corda.</summary>
         public bool ScreenshotsOnlyHere { get; set; }
         public EdgeSettings Edges { get; set; } = new EdgeSettings();
+        public List<CustomGesture> Gestures { get; set; } = new List<CustomGesture>();
         /// <summary>"es", "ca", "en" o null para seguir el idioma de Windows.</summary>
         public string Language { get; set; }
         public bool CheckUpdates { get; set; } = true;
@@ -70,6 +71,8 @@ namespace CordaWin
         {
             Settings settings = Load<Settings>(SettingsFile) ?? new Settings();
             settings.Edges ??= new EdgeSettings();
+            settings.Gestures ??= new List<CustomGesture>();
+            settings.Gestures.RemoveAll(g => g == null);
             return settings;
         }
 

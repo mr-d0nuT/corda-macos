@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using static CordaWin.Texts;
@@ -203,13 +205,21 @@ namespace CordaWin
         [DllImport("user32.dll")] private static extern bool GetClipCursor(out Area area);
     }
 
-    /// <summary>Une el panel táctil, lo que regula y el aviso en pantalla.</summary>
+    /// <summary>Une el panel táctil, lo que hacen sus bordes y los gestos grabados, y el aviso en pantalla.</summary>
     internal sealed class TouchpadEdges : IDisposable
     {
         private readonly EdgeControls _controls;
         private readonly Touchpad _touchpad;
         private readonly LevelPanel _panel = new LevelPanel();
         private readonly DispatcherTimer _watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+
+        private readonly GestureChain _chain = new GestureChain();
+        private readonly DispatcherTimer _waiting = new DispatcherTimer { Interval = TimeSpan.FromSeconds(GestureChain.Pause) };
+        private EdgeSettings _settings = new EdgeSettings();
+        private CustomGesture[] _gestures = Array.Empty<CustomGesture>();
+        private GestureWindow _recording;
+
+        public GestureRunner Runner { get; } = new GestureRunner();
 
         public event Action LineRequested;
         public event Action SearchRequested;
@@ -218,8 +228,20 @@ namespace CordaWin
         public TouchpadEdges()
         {
             _controls = new EdgeControls(new SystemLevels(), new PointerHold()) { WantsFine = () => Native.IsControlDown() };
-            _touchpad = new Touchpad(_controls.Handle);
-            _controls.Noticed += _panel.Show;
+            _touchpad = new Touchpad(e => { if (_recording == null) _controls.Handle(e); });
+            _controls.Noticed += notice => _panel.Show(notice);
+            Runner.Noticed += _panel.Show;
+            _touchpad.StepRead += e =>
+            {
+                if (_recording != null) _recording.Handle(e);
+                else Follow(e);
+            };
+            _touchpad.FingersMoved += (fingers, width, height) => _recording?.HandleFingers(fingers, width, height);
+            _waiting.Tick += (s, e) =>
+            {
+                _waiting.Stop();
+                Finish(_chain.Settle());
+            };
             _controls.TrackRequested += next => { if (next) SystemCommand.Next(); else SystemCommand.Previous(); };
             _controls.ActionRequested += Run;
             _controls.LinePulled += down => LinePulled?.Invoke(down);
@@ -228,13 +250,48 @@ namespace CordaWin
             _controls.Sliding += on => _watch.IsEnabled = on;
         }
 
-        public void Apply(EdgeSettings settings)
+        public void Apply(EdgeSettings settings, IEnumerable<CustomGesture> gestures)
         {
+            _settings = settings;
+            _gestures = gestures.Where(g => g.Enabled && g.IsKnown()).ToArray();
+            _chain.Use(_gestures.Select(g => g.Parsed()));
             _controls.Apply(settings);
-            _touchpad.Apply(settings);
+            Listen();
         }
 
-        public void Dispose() => Apply(new EdgeSettings());
+        private void Listen() => _touchpad.Apply(_settings, _gestures.Length > 0, _recording != null);
+
+        /// <summary>Mientras se graba un gesto, lo que pasa en el panel va a esa ventana y no hace nada más. Null al terminar.</summary>
+        public void Record(GestureWindow window)
+        {
+            _recording = window;
+            Listen();
+        }
+
+        public void Dispose()
+        {
+            _recording = null;
+            Apply(new EdgeSettings(), Array.Empty<CustomGesture>());
+            Runner.Dispose();
+        }
+
+        // ---------------------------------------------------------------- gestos grabados
+
+        private void Follow(StepEvent e)
+        {
+            _waiting.Stop();
+            // Al apoyar los dedos quizá siga la cadena: se sabrá al levantarlos, o enseguida si son uno o dos.
+            if (e.Kind == StepEventKind.Step) Finish(_chain.Add(e.Step));
+            else if (e.Kind != StepEventKind.Began) Finish(_chain.Settle());
+        }
+
+        private void Finish(int found)
+        {
+            if (found == GestureChain.Wait) _waiting.Start();
+            else if (found != GestureChain.None) Runner.Run(_gestures[found]);
+        }
+
+        // ---------------------------------------------------------------- bordes
 
         private void Run(EdgeAction action)
         {

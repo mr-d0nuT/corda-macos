@@ -144,7 +144,26 @@ namespace CordaWin
             }
         }
 
-        public void WriteText(string text)
+        /// <summary>El texto copiado, o null si no hay o si un gestor de contraseñas lo ha marcado como privado.</summary>
+        public static string ReadableText()
+        {
+            try
+            {
+                Forms.IDataObject data = Forms.Clipboard.GetDataObject();
+                if (data == null || IsPrivate(data) || !Forms.Clipboard.ContainsText()) return null;
+                string text = Forms.Clipboard.GetText();
+                return string.IsNullOrWhiteSpace(text) ? null : text;
+            }
+            catch (ExternalException)
+            {
+                return null;    // otro programa lo tiene abierto
+            }
+        }
+
+        public void WriteText(string text) => Put(text);
+
+        /// <summary>Copia un texto sin que se cuelgue. Lanza una excepción si el portapapeles no se deja escribir.</summary>
+        public static void Put(string text)
         {
             Forms.DataObject data = new Forms.DataObject();
             data.SetText(text);

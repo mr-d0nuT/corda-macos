@@ -21,12 +21,12 @@ namespace CordaWin
 
         private readonly DrawingVisual _plate = new DrawingVisual();
         private readonly PinVisual _pin = new PinVisual();
-        private readonly DispatcherTimer _hiding = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.1) };
+        private readonly DispatcherTimer _hiding = new DispatcherTimer();
         private Window _window;
 
         public LevelPanel() => _hiding.Tick += (s, e) => Hide();
 
-        public void Show(LevelNotice notice)
+        public void Show(LevelNotice notice, double seconds = 1.1)
         {
             if (_window == null) Create();
             if (!_hiding.IsEnabled)
@@ -39,6 +39,7 @@ namespace CordaWin
             _window.Opacity = 1;
             _window.Show();
             _hiding.Stop();
+            _hiding.Interval = TimeSpan.FromSeconds(seconds);
             _hiding.Start();
         }
 
