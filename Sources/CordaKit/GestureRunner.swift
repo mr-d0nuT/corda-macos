@@ -14,7 +14,7 @@ final class GestureRunner {
     var trash = Trash.finder
     var confirm: (_ count: Int) -> Bool = GestureRunner.confirmEmptying
 
-    private var emptying = false
+    private(set) var emptying = false
     private var awake: IOPMAssertionID?
     private var countdown: Timer?
     private let voice = NSSpeechSynthesizer()

@@ -352,7 +352,9 @@ final class GestureTests: XCTestCase {
         func go() {
             runner.run(CustomGesture(steps: steps("1:x"), action: .emptyTrash))
             runner.run(CustomGesture(steps: steps("1:x"), action: .emptyTrash))   // repetido enseguida, no pregunta dos veces
-            RunLoop.main.run(until: Date() + 0.2)
+            // Lo hace en segundo plano, y una máquina cargada puede tardar.
+            let limit = Date() + 30
+            while runner.emptying, Date() < limit { RunLoop.main.run(until: Date() + 0.02) }
         }
         go()
         XCTAssertEqual(asked, [3])
@@ -382,6 +384,9 @@ final class GestureTests: XCTestCase {
         try Data("prueba".utf8).write(to: file)
         try FileManager.default.trashItem(at: file, resultingItemURL: nil)
         XCTAssertGreaterThan(try Trash.finder.count(), 0)
+        // Allí no hay nadie para responder al Finder.
+        let quiet = try Process.run(URL(fileURLWithPath: "/usr/bin/osascript"), arguments: ["-e", "tell application \"Finder\" to set warns before emptying of trash to false"])
+        quiet.waitUntilExit()
         guard try !Trash.finder.warns() else { return print("papelera: el Finder también pregunta") }
         try Trash.finder.empty()
         XCTAssertEqual(try Trash.finder.count(), 0)
