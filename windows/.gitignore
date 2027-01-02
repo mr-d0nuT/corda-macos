@@ -1,0 +1,6 @@
+bin/
+obj/
+publish/
+dist/
+src/corda.ico
+.DS_Store
