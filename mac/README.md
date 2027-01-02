@@ -4,13 +4,13 @@
 
 Corda tiende bajo la barra de menús las capturas que haces y los textos, enlaces, imágenes y archivos que copias. Acerca el puntero arriba y la cuerda baja; apártalo y se recoge. Para macOS 13 o posterior, con Apple Silicon o Intel, en inglés, castellano y catalán, y sin cuentas. Además, si quieres, convierte los bordes del trackpad en mandos de volumen y luz, o en la forma de bajar y subir la cuerda, y te deja grabar tus propios gestos para abrir una aplicación, ver el escritorio y dos docenas de cosas más.
 
-![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
+![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](../docs/mac/imagenes/cuerda.png)
 
-Hasta la 1.1.0 se llamaba Cuerda. También hay [Corda para Windows](https://github.com/mr-d0nuT/cuerda-windows).
+Hasta la 1.1.0 se llamaba Cuerda. También hay [Corda para Windows](../windows/README.md).
 
 ## Instalar
 
-1. Descarga `CordaInstalador.pkg` desde [Releases](../../releases/latest) y ábrelo. macOS lo bloqueará, porque la app no está firmada con una cuenta de desarrollador de Apple.
+1. Descarga `CordaInstalador.pkg` desde [Releases](https://github.com/mr-d0nuT/corda/releases/latest) y ábrelo. macOS lo bloqueará, porque la app no está firmada con una cuenta de desarrollador de Apple.
 2. Entra en **Ajustes del Sistema › Privacidad y seguridad**, baja hasta **Seguridad** y pulsa **Abrir igualmente**.
 3. Sigue los pasos. Corda queda en Aplicaciones y se abre sola.
 
@@ -51,17 +51,17 @@ Para desinstalar, saca antes de la cuerda los originales que hayas movido a ella
 
 Los atajos sin `⌃` `⌥` funcionan con la cuerda abierta y activa: ábrela con el teclado o haz clic en ella.
 
-![La prenda se suelta de una pinza, luego de la otra, cae y se desvanece](docs/imagenes/caida.png)
+![La prenda se suelta de una pinza, luego de la otra, cae y se desvanece](../docs/mac/imagenes/caida.png)
 
 ## Archivos
 
-![Un PDF arrastrado sobre la cuerda, convertido en una hoja de papel que aparta a las demás prendas](docs/imagenes/soltar.png)
+![Un PDF arrastrado sobre la cuerda, convertido en una hoja de papel que aparta a las demás prendas](../docs/mac/imagenes/soltar.png)
 
 Los archivos no cuelgan como una tela, sino como una hoja de papel, más pequeña y de una sola pinza. Si es un documento se ve su primera página, y si es una foto, la foto entera. Cuando macOS no tiene vista previa, como en un zip o una carpeta, sale su icono. La etiqueta dice el nombre y si es un acceso directo, una copia o el original.
 
 ## Los bordes del trackpad
 
-![Un trackpad con sus cuatro bordes marcados: luz de la pantalla a la izquierda, volumen a la derecha, luz del teclado arriba y canciones abajo](docs/imagenes/bordes.png)
+![Un trackpad con sus cuatro bordes marcados: luz de la pantalla a la izquierda, volumen a la derecha, luz del teclado arriba y canciones abajo](../docs/mac/imagenes/bordes.png)
 
 Desliza un dedo por un borde y regula lo que tenga asignado; de esquina a esquina va de 0 a 100. Viene desactivado: enciéndelo en el menú de Corda, en **Bordes del trackpad › Activar**, o elige ahí cualquier opción y se enciende solo. No pide ningún permiso.
 
@@ -117,13 +117,14 @@ Ningún gesto cuenta mientras escribes, con un botón pulsado o con la palma apo
 Hace falta Xcode 15 o posterior.
 
 ```sh
+cd mac
 swift test                      # pruebas
-bash instalador/empaquetar.sh   # crea dist/CordaInstalador.pkg
+bash instalador/empaquetar.sh   # crea mac/dist/CordaInstalador.pkg
 ```
 
-Cada cambio en `main` se compila, se prueba instalándolo en un Mac de GitHub y actualiza la web. Para publicar una versión, cambia `VERSION` y sube una etiqueta con el mismo número, por ejemplo `v1.2.1`. Las novedades que enseña la app salen de `instalador/novedades.md`.
+Cómo se publica está en la [portada del repositorio](../README.md#publicar).
 
-| En `Sources/CordaKit` | De qué se ocupa |
+| En `mac/Sources/CordaKit` | De qué se ocupa |
 | :--- | :--- |
 | `CordaApp` | Arranque: crea las piezas y las conecta |
 | `Clothesline`, `Garment` | Qué cuelga, en qué orden, mover, fijar y deshacer |
@@ -148,4 +149,4 @@ Cada cambio en `main` se compila, se prueba instalándolo en un Mac de GitHub y 
 
 ## Licencia
 
-[MIT](LICENSE)
+[MIT](../LICENSE)

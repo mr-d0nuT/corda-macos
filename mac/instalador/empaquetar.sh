@@ -1,10 +1,10 @@
 #!/bin/bash
-# Compila Corda.app para Apple Silicon e Intel y crea dist/CordaInstalador.pkg, que se instala
-# a mano, y dist/Corda.zip (más Cuerda.zip, para la 1.1.0), que descarga la propia app para actualizarse.
+# Compila Corda.app para Apple Silicon e Intel y crea mac/dist/CordaInstalador.pkg, que se
+# instala a mano, y mac/dist/Corda.zip (más Cuerda.zip, para la 1.1.0), que descarga la propia app para actualizarse.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-version=$(tr -d '[:space:]' < VERSION)
+version=$(tr -d '[:space:]' < ../VERSION)
 work=.build/paquete
 app="$work/raiz/Corda.app"
 rm -rf "$work" dist
@@ -35,7 +35,7 @@ ditto --norsrc --noextattr "$app" "$former"
 ditto -c -k --norsrc --noextattr --keepParent "$former" dist/Cuerda.zip
 if [ -n "${CLAVE_ACTUALIZACIONES:-}" ]; then swift run CordaArte firmar dist/Cuerda.zip; fi
 
-cp -R instalador/recursos/*.lproj LICENSE "$work/recursos/"
+cp -R instalador/recursos/*.lproj ../LICENSE "$work/recursos/"
 cp instalador/scripts/* "$work/scripts/"
 chmod +x "$work/scripts/"*
 sed "s/__VERSION__/$version/g" instalador/distribucion.xml > "$work/distribucion.xml"

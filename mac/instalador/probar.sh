@@ -2,7 +2,7 @@
 # Instala el paquete en este Mac y comprueba que Corda se abre. Pensado para GitHub Actions.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=$(tr -d '[:space:]' < VERSION)
+version=$(tr -d '[:space:]' < ../VERSION)
 app=/Applications/Corda.app
 
 fail() { echo "::error::$1"; exit 1; }
@@ -10,7 +10,7 @@ running() { pgrep -x Corda > /dev/null; }
 
 # Quien tenía la 1.1.0, cuando se llamaba Cuerda.
 old=$(mktemp -d)
-curl -fsSL --retry 3 -o "$old/anterior.pkg" "https://github.com/${GITHUB_REPOSITORY:-mr-d0nuT/corda-macos}/releases/download/v1.1.0/CuerdaInstalador.pkg"
+curl -fsSL --retry 3 -o "$old/anterior.pkg" "https://github.com/${GITHUB_REPOSITORY:-mr-d0nuT/corda}/releases/download/v1.1.0/CuerdaInstalador.pkg"
 sudo installer -pkg "$old/anterior.pkg" -target /
 sleep 6
 pgrep -x Cuerda > /dev/null || fail "La versión anterior no se ha abierto"

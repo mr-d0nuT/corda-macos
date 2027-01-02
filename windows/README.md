@@ -1,16 +1,16 @@
-# Corda
+# Corda para Windows
 
 **Tu portapapeles, tendido al sol.**
 
 Corda tiende en el borde superior de la pantalla las capturas que haces, los textos, enlaces, imágenes y archivos que copias, y los archivos que arrastras hasta ella. Acerca el ratón arriba y la cuerda baja; apártalo y se recoge. Para Windows 10 y 11, en castellano, catalán e inglés, y sin cuentas. Además, si quieres, convierte los bordes del panel táctil en mandos de volumen y luz, o en la forma de bajar y subir la cuerda, y te deja grabar tus propios gestos para abrir una aplicación, ver el escritorio y dos docenas de cosas más.
 
-![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](docs/imagenes/cuerda.png)
+![La cuerda con notas, capturas y un enlace sujetos con pinzas de madera](../docs/windows/imagenes/cuerda.png)
 
-Hasta la 2.2 se llamaba Cuerda. También hay [Corda para Mac](https://github.com/mr-d0nuT/corda-macos).
+Hasta la 2.2 se llamaba Cuerda. También hay [Corda para Mac](../mac/README.md).
 
 ## Instalar
 
-Descarga `CordaSetup.exe` desde [Releases](../../releases/latest) y ejecútalo. No necesita nada más ni permisos de administrador.
+Descarga `CordaSetup.exe` desde [Releases](https://github.com/mr-d0nuT/corda/releases/latest) y ejecútalo. No necesita nada más ni permisos de administrador.
 
 El instalador te pregunta si quieres que arranque con Windows. Puedes cambiarlo cuando quieras con «Arrancar con Windows», en el menú del icono junto al reloj.
 
@@ -51,11 +51,11 @@ Corda usa el idioma con el que la instalas. Para cambiarlo, elige «Idioma» en 
 
 Los atajos sin `Alt` funcionan con la cuerda abierta y activa: ábrela con el teclado o haz clic en ella.
 
-![La prenda se suelta de una pinza, luego de la otra, cae y se desvanece](docs/imagenes/caida.png)
+![La prenda se suelta de una pinza, luego de la otra, cae y se desvanece](../docs/windows/imagenes/caida.png)
 
 ## Archivos
 
-![Un PDF con su primera página, un texto, un plano, una imagen, una carpeta y una hoja de cálculo; los apaisados, con dos pinzas](docs/imagenes/archivos.png)
+![Un PDF con su primera página, un texto, un plano, una imagen, una carpeta y una hoja de cálculo; los apaisados, con dos pinzas](../docs/windows/imagenes/archivos.png)
 
 Los archivos no son tela, sino papel: los verticales cuelgan de una pinza y los apaisados de dos, con su nombre debajo. Enseñan la primera página de los PDF, los documentos de Word y los textos, y las fotos y los vídeos en miniatura, con un borde blanco. De los demás tipos se ve la vista previa que tenga Windows o, si no hay, su icono.
 
@@ -73,7 +73,7 @@ Arrastra archivos o carpetas hasta arriba, en el centro de la pantalla. Cuando b
 
 ## Los bordes del panel táctil
 
-![El aviso en pantalla: una pinza que corre por una cuerda corta marca el volumen o la luz](docs/imagenes/nivel.png)
+![El aviso en pantalla: una pinza que corre por una cuerda corta marca el volumen o la luz](../docs/windows/imagenes/nivel.png)
 
 Desliza un dedo por un borde y regula lo que tenga asignado; de esquina a esquina va de 0 a 100. Viene desactivado: enciéndelo en el menú del icono, en «Bordes del panel táctil › Activar», o elige ahí cualquier opción y se enciende solo.
 
@@ -127,14 +127,15 @@ En el menú del icono, junto al reloj, puedes elegir si se cuelgan imágenes, te
 Hace falta el [SDK de .NET 8](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```powershell
+cd windows
 dotnet run --project src
 dotnet run --project tests
 dotnet run --project tests -- imagenes CARPETA   # las del README
 ```
 
-Cada cambio en `main` pasa las pruebas, genera el instalador, lo publica en Releases con la versión de `src/Corda.csproj` y actualiza la web de `docs`. Al cambiar de versión, cámbiala también en `installer/Corda.iss`.
+Cómo se publica está en la [portada del repositorio](../README.md#publicar).
 
-| Archivo de `src` | De qué se ocupa |
+| Archivo de `windows/src` | De qué se ocupa |
 | :--- | :--- |
 | `App.cs` | Arranque: crea las piezas y las conecta |
 | `Clothesline.cs`, `Garment.cs` | Qué cuelga, en qué orden, fijar y deshacer |
@@ -167,4 +168,4 @@ La herramienta Recortes escribe cada recorte dos veces en el portapapeles y adem
 
 ## Licencia
 
-[MIT](LICENSE)
+[MIT](../LICENSE)

@@ -1,6 +1,7 @@
 name: Compilar, probar y publicar
 
-# Cada cambio en main se compila y se prueba. Una etiqueta v1.2.3 publica además la versión.
+# Cada cambio en main compila y prueba las dos apps y actualiza la web.
+# Una etiqueta v3.0.0 publica además la versión, siempre con las dos.
 on:
   push:
     branches: [ main ]
@@ -19,6 +20,9 @@ concurrency:
 jobs:
   mac:
     runs-on: macos-15-intel
+    defaults:
+      run:
+        working-directory: mac
     steps:
       - uses: actions/checkout@v4
 
@@ -26,7 +30,7 @@ jobs:
         run: swift test
 
       - name: Dibujar las imágenes de la documentación
-        run: swift run CordaArte imagenes docs/imagenes
+        run: swift run CordaArte imagenes ../docs/mac/imagenes
 
       - name: Crear el instalador
         env:
@@ -36,33 +40,226 @@ jobs:
       - name: Probar el instalador
         run: bash instalador/probar.sh
 
-      - name: Publicar la versión
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(tr -d '[:space:]' < VERSION)
-          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::La etiqueta no coincide con VERSION ($version)"; exit 1; }
-          [ -s dist/Corda.zip.firma ] && [ -s dist/Cuerda.zip.firma ] || { echo "::error::Falta la firma: revisa el secreto CLAVE_ACTUALIZACIONES"; exit 1; }
-          # La app enseña como novedades lo que hay antes de «## Instalar».
-          { cat instalador/novedades.md; printf '\n## Instalar\n\n'; cat instalador/notas.md; } > dist/notas.md
-          cp dist/CordaInstalador.pkg dist/CuerdaInstalador.pkg   # los enlaces compartidos antes del cambio de nombre
-          gh release create "$GITHUB_REF_NAME" dist/CordaInstalador.pkg dist/CuerdaInstalador.pkg dist/Corda.zip dist/Corda.zip.firma dist/Cuerda.zip dist/Cuerda.zip.firma --title "Corda $version para macOS" --notes-file dist/notas.md
-
       - uses: actions/upload-artifact@v4
         with:
           name: CordaInstalador
-          path: dist/CordaInstalador.pkg
+          path: mac/dist/CordaInstalador.pkg
+
+      - name: Guardar lo que se publica
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: publicar-mac
+          path: mac/dist
+          if-no-files-found: error
 
       - name: Enlazar la web con este repositorio
-        run: sed -i '' "s|__GITHUB_REPOSITORY__|$GITHUB_REPOSITORY|g" docs/index.html
+        run: sed -i '' "s|__GITHUB_REPOSITORY__|$GITHUB_REPOSITORY|g" ../docs/index.html ../docs/mac/index.html ../docs/windows/index.html
 
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
 
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Pasar las pruebas
+        run: dotnet run --project tests -c Release
+
+      - name: Dibujar las imágenes del README
+        run: dotnet run --project tests -c Release -- imagenes imagenes
+
+      - name: Guardar las imágenes en Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: imagenes
+          path: windows/imagenes
+
+      - name: Generar icono de la aplicación
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $bmp = New-Object System.Drawing.Bitmap(64, 64)
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+          $g.Clear([System.Drawing.Color]::Transparent)
+          $g.FillEllipse((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 250, 245, 234))), 1, 1, 62, 62)
+          $rope = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 176, 136, 82), 3.5)
+          $g.DrawLine($rope, 4, 19, 60, 19)
+          [System.Drawing.Point[]]$shirt = @(@(20,19),@(27,19),@(32,24),@(37,19),@(44,19),@(54,29),@(48,36),@(43,32),@(43,52),@(21,52),@(21,32),@(16,36),@(10,29)) | ForEach-Object { New-Object System.Drawing.Point($_[0], $_[1]) }
+          $g.FillPolygon((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 58, 88, 134))), $shirt)
+          $pin = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 214, 160, 92))
+          $g.FillRectangle($pin, 20, 11, 6, 15)
+          $g.FillRectangle($pin, 38, 11, 6, 15)
+          $g.Dispose()
+          $ms = New-Object System.IO.MemoryStream
+          $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+          $png = $ms.ToArray()
+          $ms.Dispose(); $bmp.Dispose()
+          $fs = [System.IO.File]::Create("src/corda.ico")
+          $bw = New-Object System.IO.BinaryWriter($fs)
+          $bw.Write([UInt16]0); $bw.Write([UInt16]1); $bw.Write([UInt16]1)
+          $bw.Write([Byte]64); $bw.Write([Byte]64); $bw.Write([Byte]0); $bw.Write([Byte]0)
+          $bw.Write([UInt16]1); $bw.Write([UInt16]32); $bw.Write([UInt32]$png.Length); $bw.Write([UInt32]22)
+          $bw.Write($png); $bw.Close(); $fs.Close()
+
+      - name: Compilar Corda.exe (Autocontenido + OCR Offline)
+        run: >
+          dotnet publish src/Corda.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -o publish
+
+      - name: Empaquetar único instalador CordaSetup.exe
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "installer\Corda.iss"
+
+      - name: Probar el instalador (instalar, arrancar con Windows, desinstalar)
+        shell: pwsh
+        run: |
+          $app = "$env:LOCALAPPDATA\Programs\Corda"
+          $link = Join-Path ([Environment]::GetFolderPath("Startup")) "Corda.lnk"
+          function Install($tasks) {
+            $p = Start-Process "dist\CordaSetup.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=`"$tasks`"" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "El instalador ha terminado con código $($p.ExitCode)" }
+            if (-not (Test-Path "$app\Corda.exe")) { throw "No se ha instalado Corda.exe" }
+            $version = (Get-Content ../VERSION -Raw).Trim()
+            $built = (Get-Item "$app\Corda.exe").VersionInfo.ProductVersion
+            if (($built -split '\+')[0] -ne $version) { throw "Corda.exe dice ser la $built, no la $version" }
+            $listed = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8E3C6C3A-4F92-4D90-9F5B-5B1E6E7D4A21}_is1").DisplayVersion
+            if ($listed -ne $version) { throw "El instalador dice ser la $listed, no la $version" }
+          }
+          Install ""
+          if (Test-Path $link) { throw "Arranca con Windows sin haberlo pedido" }
+          $p = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          Install "startup"
+          if (-not (Test-Path $link)) { throw "No arranca con Windows aunque se ha pedido" }
+          $corda = Start-Process "$app\Corda.exe" -PassThru
+          Start-Sleep 8
+          if ($corda.HasExited) { throw "Corda se ha cerrado sola al abrirla" }
+          # Como se actualiza sola: con Corda abierta, sin preguntas y volviendo a abrirla.
+          function Update($tasks) {
+            $p = Start-Process "dist\CordaSetup.exe" -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/REABRIR=1", "/MERGETASKS=$tasks" -PassThru
+            $null = $p.Handle   # sin esto no se conserva el código de salida
+            if (-not $p.WaitForExit(120000)) { throw "La actualización no termina" }
+            if ($p.ExitCode -ne 0) { throw "La actualización ha terminado con código $($p.ExitCode)" }
+            Start-Sleep 8
+            $open = @(Get-Process Corda -ErrorAction SilentlyContinue)
+            if ($open.Count -ne 1) { throw "Tras actualizar hay $($open.Count) Cordas abiertas" }
+            $open[0]
+          }
+          $new = Update "startup"
+          if ($new.Id -eq $corda.Id) { throw "La actualización no ha cerrado la versión abierta" }
+          if (-not (Test-Path $link)) { throw "Al actualizar ha dejado de arrancar con Windows" }
+          $new = Update "!startup"
+          if (Test-Path $link) { throw "Al actualizar ha vuelto a arrancar con Windows" }
+          Stop-Process -Id $new.Id -Force
+          $new.WaitForExit()
+          $p = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          Start-Sleep 3
+          if ((Test-Path "$app\Corda.exe") -or (Test-Path $link)) { throw "La desinstalación deja restos" }
+          Write-Host "Instalador correcto"
+
+      - name: Probar el paso de Cuerda 2.2.0 a Corda
+        shell: pwsh
+        run: |
+          # La prueba anterior ha abierto Corda aquí. Quien tiene la 2.2.0 aún no tiene esta carpeta.
+          Remove-Item "$env:LOCALAPPDATA\Corda" -Recurse -Force -ErrorAction SilentlyContinue
+          $old = Join-Path $env:RUNNER_TEMP "CuerdaSetup.exe"
+          Invoke-WebRequest "https://github.com/mr-d0nuT/cuerda-windows/releases/download/v2.2.0/CuerdaSetup.exe" -OutFile $old
+          $app = "$env:LOCALAPPDATA\Programs\Cuerda"   # se instala encima, en la misma carpeta
+          $startup = [Environment]::GetFolderPath("Startup")
+          $desktop = [Environment]::GetFolderPath("Desktop")
+          $programs = [Environment]::GetFolderPath("Programs")
+          $documents = [Environment]::GetFolderPath("MyDocuments")
+          $p = Start-Process $old -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=`"startup,desktopicon`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "No se ha podido instalar la 2.2.0" }
+          New-Item -ItemType Directory -Force "$documents\Cuerda", "$env:LOCALAPPDATA\Cuerda" | Out-Null
+          Set-Content "$documents\Cuerda\original.txt" "original"
+          Set-Content "$env:LOCALAPPDATA\Cuerda\prueba.txt" "ajustes"
+          $null = Start-Process "$app\Cuerda.exe" -PassThru
+          Start-Sleep 8
+          if (-not (Get-Process Cuerda -ErrorAction SilentlyContinue)) { throw "La 2.2.0 no se ha abierto" }
+          # Lo mismo que lanza la 2.2.0 al pulsar «Actualizar».
+          $p = Start-Process "dist\CordaSetup.exe" -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/REABRIR=1", "/MERGETASKS=startup" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(120000)) { throw "La actualización no termina" }
+          if ($p.ExitCode -ne 0) { throw "La actualización ha terminado con código $($p.ExitCode)" }
+          Start-Sleep 8
+          if (Get-Process Cuerda -ErrorAction SilentlyContinue) { throw "Sigue abierta Cuerda" }
+          if (@(Get-Process Corda -ErrorAction SilentlyContinue).Count -ne 1) { throw "Corda no se ha abierto" }
+          foreach ($gone in "$app\Cuerda.exe", "$startup\Cuerda.lnk", "$desktop\Cuerda.lnk", "$programs\Cuerda", "$documents\Cuerda", "$env:LOCALAPPDATA\Cuerda") {
+            if (Test-Path $gone) { throw "Queda del nombre de antes: $gone" }
+          }
+          foreach ($kept in "$app\Corda.exe", "$startup\Corda.lnk", "$desktop\Corda.lnk", "$programs\Corda\Corda.lnk", "$documents\Corda\original.txt", "$env:LOCALAPPDATA\Corda\prueba.txt") {
+            if (-not (Test-Path $kept)) { throw "Falta tras el cambio de nombre: $kept" }
+          }
+          Stop-Process -Name Corda -Force
+          Start-Sleep 2
+          $p = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          Start-Sleep 3
+          if ((Test-Path "$app\Corda.exe") -or (Test-Path "$startup\Corda.lnk") -or (Test-Path "$desktop\Corda.lnk")) { throw "La desinstalación deja restos" }
+          if (-not (Test-Path "$documents\Corda\original.txt")) { throw "La desinstalación ha borrado un original" }
+          Write-Host "Cambio de nombre correcto"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CordaSetup
+          path: windows/dist/CordaSetup.exe
+          if-no-files-found: error
+
+  publicar:
+    needs: [ mac, windows ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: publicar-mac
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: CordaSetup
+          path: dist
+
+      - name: Publicar la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::La etiqueta no coincide con VERSION ($version)"; exit 1; }
+          cd dist
+          cp CordaInstalador.pkg CuerdaInstalador.pkg   # los enlaces compartidos antes del cambio de nombre
+          files=(CordaInstalador.pkg CuerdaInstalador.pkg CordaSetup.exe Corda.zip Corda.zip.firma Cuerda.zip Cuerda.zip.firma)
+          # Las apps miran la última versión: si faltara algo, las de ese sistema no podrían actualizarse.
+          for file in "${files[@]}"; do [ -s "$file" ] || { echo "::error::Falta $file. Si es una firma, revisa el secreto CLAVE_ACTUALIZACIONES"; exit 1; }; done
+          # Corda para Mac enseña como novedades lo que hay antes de «## Instalar».
+          { cat ../publicacion/novedades.md; printf '\n## Instalar\n\n'; cat ../publicacion/instalar.md; } > notas.md
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --title "Corda $version" --notes-file notas.md
+
   web:
-    needs: mac
+    needs: [ mac, windows ]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:

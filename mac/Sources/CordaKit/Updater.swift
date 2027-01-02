@@ -20,9 +20,10 @@ enum UpdateError: Error {
 
 /// Busca versiones nuevas en GitHub, comprueba que son auténticas y sustituye la app.
 struct Updater {
-    static let releases = URL(string: "https://github.com/mr-d0nuT/corda-macos/releases/latest")!
+    static let releases = URL(string: "https://github.com/mr-d0nuT/corda/releases/latest")!
 
-    var feed = URL(string: "https://api.github.com/repos/mr-d0nuT/corda-macos/releases/latest")!
+    /// El número del repositorio, que no cambia aunque cambie de nombre.
+    var feed = URL(string: "https://api.github.com/repositories/1515029346/releases/latest")!
     var key = UpdateSignature.publicKey
     var app = Bundle.main.bundleURL
     var identifier = Bundle.main.bundleIdentifier ?? ""

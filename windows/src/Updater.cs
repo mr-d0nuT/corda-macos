@@ -20,12 +20,8 @@ namespace CordaWin
     internal sealed class Updater
     {
         /// <summary>El número del repositorio, que no cambia aunque cambie de nombre.</summary>
-        private const string Latest = "https://api.github.com/repositories/1514943235/releases/latest";
-        private static readonly string[] Downloads =
-        {
-            "https://github.com/mr-d0nuT/corda-windows/releases/download/",
-            "https://github.com/mr-d0nuT/cuerda-windows/releases/download/"   // como se llamaba el repositorio
-        };
+        private const string Latest = "https://api.github.com/repositories/1515029346/releases/latest";
+        private const string Downloads = "https://github.com/mr-d0nuT/corda/releases/download/";
         private const string Installer = "CordaSetup.exe";
 
         private readonly HttpClient _http;
@@ -60,7 +56,7 @@ namespace CordaWin
                     if (asset.GetProperty("name").GetString() != Installer) continue;
                     string address = asset.GetProperty("browser_download_url").GetString();
                     string digest = asset.TryGetProperty("digest", out JsonElement value) ? value.GetString() ?? "" : "";
-                    if (!Array.Exists(Downloads, d => address.StartsWith(d, StringComparison.OrdinalIgnoreCase)) || !digest.StartsWith("sha256:")) return null;
+                    if (!address.StartsWith(Downloads, StringComparison.OrdinalIgnoreCase) || !digest.StartsWith("sha256:")) return null;
                     return new Release(Short(version), address, digest.Substring(7), asset.GetProperty("size").GetInt64());
                 }
                 return null;

@@ -1835,7 +1835,7 @@ namespace CordaWin.Tests
             }
         }
 
-        private const string Published = "https://github.com/mr-d0nuT/corda-windows/releases/download/v9.0.0/CordaSetup.exe";
+        private const string Published = "https://github.com/mr-d0nuT/corda/releases/download/v9.0.0/CordaSetup.exe";
 
         private static string Answer(string tag, byte[] file, string address = Published, bool digest = true)
         {
@@ -1856,8 +1856,9 @@ namespace CordaWin.Tests
             Equal(null, Find(Answer("v2.1.9", file)));
             Equal(null, Find(Answer("nocturna", file)));
             Equal(null, Find(Answer("v9.0.0", file, digest: false)));
-            Equal(new Version(9, 0, 0), Find(Answer("v9.0.0", file, Published.Replace("corda-windows", "cuerda-windows"))).Version);
-            Equal(null, Find(Answer("v9.0.0", file, "https://github.com/otra-persona/corda-windows/releases/download/v9.0.0/CordaSetup.exe")));
+            Equal(new Version(9, 0, 0), Find(Answer("v9.0.0", file)).Version);
+            Equal(null, Find(Answer("v9.0.0", file, Published.Replace("/corda/", "/cuerda-windows/"))));
+            Equal(null, Find(Answer("v9.0.0", file, "https://github.com/otra-persona/corda/releases/download/v9.0.0/CordaSetup.exe")));
             Equal(null, Find("{\"tag_name\":\"v9.0.0\",\"assets\":[]}"));
             Equal(true, Updater.Command("x.exe", true).ArgumentList.Contains("/MERGETASKS=startup"));
             Equal(true, Updater.Command("x.exe", false).ArgumentList.Contains("/MERGETASKS=!startup"));
